@@ -3623,7 +3623,7 @@ dialog.tm-sheet[open][data-closing] { display: flex; flex-direction: column; }
 .th-pop-dot.is-worker.is-quiescent::after { display: none; }
 /* When a running topic renders its live .th-wk-sub spinner below, keep the title-row
    indicator a calm static live beacon so two spinning rings never stack vertically. */
-.th-card.has-worker-sub .th-pop-main > .th-pop-dot.is-worker:not(.is-stuck) {
+.th-card.has-worker-sub .th-pop-main > .th-pop-dot.is-worker:not(.is-stuck):not(.is-quiescent) {
   background: color-mix(in srgb, var(--fg) 5%, transparent);
   box-shadow: inset 0 0 0 1.2px color-mix(in srgb, var(--fg) 20%, transparent);
 }

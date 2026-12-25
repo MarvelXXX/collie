@@ -91,7 +91,7 @@
   }
   function isWorkerQuiescentStatus(w) {
     const st = w && !w.ended ? (typeof workerStatus === "function" ? workerStatus(w) : w.status) : "";
-    return st === "waiting" || st === "idle" || st === "done";
+    return st === "idle" || st === "done";
   }
   function workerStateLabel(w) {
     return isWorkerStuckStatus(w) ? tx("notes.stuckCue", "卡住")

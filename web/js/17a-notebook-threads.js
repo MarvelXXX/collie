@@ -180,7 +180,7 @@
       const hasBlockedWorker = !!topic.stuck;
       const activeWorkers = resolveTopicActiveWorkers(topic.active_workers);
       const hasActiveWorker = activeWorkers.length > 0;
-      const hasQuiescentWorker = hasActiveWorker && !activeWorkers.some((w) => isWorkerRunningStatus(w));
+      const hasQuiescentWorker = hasActiveWorker && activeWorkers.every(isWorkerQuiescentStatus);
       const hasCollieBusy = !!topic.router_busy;
       const waitingTimerNextRun = validWaitingTimerTime(topic.waiting_timer_next_run);
       const hasWaitingTimer = !!topic.has_waiting_timer && !!waitingTimerNextRun;

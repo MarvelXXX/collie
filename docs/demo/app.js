@@ -54184,7 +54184,7 @@
   }
   function isWorkerQuiescentStatus(w) {
     const st = w && !w.ended ? (typeof workerStatus === "function" ? workerStatus(w) : w.status) : "";
-    return st === "waiting" || st === "idle" || st === "done";
+    return st === "idle" || st === "done";
   }
   function workerStateLabel(w) {
     return isWorkerStuckStatus(w) ? tx("notes.stuckCue", "卡住")
@@ -55958,7 +55958,7 @@
       const hasBlockedWorker = !!topic.stuck;
       const activeWorkers = resolveTopicActiveWorkers(topic.active_workers);
       const hasActiveWorker = activeWorkers.length > 0;
-      const hasQuiescentWorker = hasActiveWorker && !activeWorkers.some((w) => isWorkerRunningStatus(w));
+      const hasQuiescentWorker = hasActiveWorker && activeWorkers.every(isWorkerQuiescentStatus);
       const hasCollieBusy = !!topic.router_busy;
       const waitingTimerNextRun = validWaitingTimerTime(topic.waiting_timer_next_run);
       const hasWaitingTimer = !!topic.has_waiting_timer && !!waitingTimerNextRun;

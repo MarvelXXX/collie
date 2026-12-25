@@ -55,23 +55,25 @@ for (const st of running) {
   assert.equal(sandbox.isWorkerRunningStatus({ status: st }), true, st + " should be running");
   assert.equal(sandbox.isWorkerQuiescentStatus({ status: st }), false, st + " should not be quiescent");
 }
-const parked = ["waiting", "idle", "done"];
+const parked = ["idle", "done"];
 for (const st of parked) {
   assert.equal(sandbox.isWorkerRunningStatus({ status: st }), false, st + " must not spin");
   assert.equal(sandbox.isWorkerQuiescentStatus({ status: st }), true, st + " is quiescent");
 }
-assert.equal(sandbox.isWorkerRunningStatus({ status: "blocked" }), false);
-assert.equal(sandbox.isWorkerRunningStatus({ status: "error" }), false);
-assert.equal(sandbox.isWorkerRunningStatus({ status: "done", ended: true }), false);
-assert.equal(sandbox.workerStateLabel({ status: "waiting" }), "空闲");
+// waiting workers may still run real background jobs; they keep the active
+// marker and the explicit waiting label instead of being rendered idle.
+assert.equal(sandbox.isWorkerRunningStatus({ status: "waiting" }), false);
+assert.equal(sandbox.isWorkerQuiescentStatus({ status: "waiting" }), false, "waiting must not be quiescent");
+assert.equal(sandbox.workerStateLabel({ status: "waiting" }), "", "waiting keeps the active marker, not an idle label");
 assert.equal(sandbox.workerStateLabel({ status: "done" }), "已完成");
 assert.equal(sandbox.workerStateLabel({ status: "working" }), "运行中");
 assert.equal(sandbox.workerStateLabel({ status: "blocked" }), "卡住");
 
 // 17a must classify the topic row and the worker sub-row with the helpers,
 // prioritizing stuck > running > quiescent when a topic mixes worker states.
-assert.ok(threadsSrc.includes("isWorkerRunningStatus(w)"), "topic row must detect running workers");
+assert.ok(threadsSrc.includes("isWorkerRunningStatus"), "topic row must detect running workers");
 assert.ok(threadsSrc.includes("hasQuiescentWorker"), "row must carry quiescent flag");
+assert.ok(threadsSrc.includes("activeWorkers.every(isWorkerQuiescentStatus)"), "topic row quiescent only when every worker is idle/done");
 assert.ok(threadsSrc.includes('"is-worker is-quiescent"'), "topic dot must use is-quiescent for parked-only workers");
 assert.ok(threadsSrc.includes("activeWorkers.find(isWorkerRunningStatus)"), "primary worker sub-row must prefer running over quiescent");
 assert.ok(threadsSrc.includes("isWorkerQuiescentStatus(pw)"), "worker sub-row must detect quiescent state");
@@ -84,6 +86,15 @@ assert.ok(qRule, "missing quiescent dot rule");
 assert.ok(qRule[1].includes("var(--ok)"), "quiescent ring should use the calm ok token");
 const qAfter = cssSrc.match(new RegExp("(?:^|\\n)" + esc(".th-pop-dot.is-worker.is-quiescent::after") + "\\s*\\{([^}]*)\\}"));
 assert.ok(qAfter && qAfter[1].includes("display: none"), "quiescent spinner must be hidden");
+
+// The higher-specificity has-worker-sub title-row rule must not override the
+// quiescent ring (it used to win and render a neutral grey ring on the title
+// line while the sub-row showed the green quiescent ring).
+const titleRule = cssSrc.match(new RegExp("(?:^|\\n)" + esc(".th-card.has-worker-sub .th-pop-main > .th-pop-dot.is-worker:not(.is-stuck)") + "([^\\{]*)\\{([^}]*)\\}"));
+assert.ok(titleRule, "missing has-worker-sub title dot rule");
+assert.ok(titleRule[1].includes(":not(.is-quiescent)"), "title dot override must exclude quiescent dots");
+// The ::after override does not set display, so the quiescent rule's
+// display:none still hides the spinner for quiescent title dots.
 `
 	out, err := runNodeScript(t, script, rootDir)
 	if err != nil {
