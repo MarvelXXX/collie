@@ -31,8 +31,16 @@ const (
 	// workers (e.g. an unrecognized resident helper) and still passes the live
 	// status, footer/process-tree quiet and transcript gates before closing.
 	defaultWorkerOneShotWaitingGC = 15 * time.Minute
-	workerGCMaxPerCycle          = 2
-	workerGCCloseTimeout         = 30 * time.Second
+	workerGCMaxPerCycle           = 2
+	workerGCCloseTimeout          = 30 * time.Second
+	// Ambiguous workspace.close recovery. When HibernationClosePending is
+	// persisted and the pane is still alive (crash before the RPC, or a
+	// transport error with unknown outcome), reconcile retries the idempotent
+	// close for a bounded window and then rolls hibernation back so the
+	// prompt/topic fences cannot wedge the worker forever, including across
+	// hub restarts.
+	defaultClosePendingRetryInterval = 2 * time.Second
+	defaultClosePendingRecoverWindow = 30 * time.Second
 )
 
 // gcRuleOneShotWaiting marks GC candidates reclaimed through the
@@ -47,6 +55,8 @@ type workerGCState struct {
 	closing              map[string]*Worker   // worker name -> worker generation being closed
 	closingPane          map[string]*Worker   // paneID -> worker generation being closed
 	closingPending       map[string]*Worker   // paneID -> worker with ambiguous workspace.close outcome
+	closeRecoverSince    map[string]time.Time // worker name -> first live observation of that ambiguity
+	closeRetryAt         map[string]time.Time // worker name -> earliest next close retry
 	pendingTermText      map[string]bool      // paneID -> non-whitespace terminal text awaiting submit key
 	prompting            map[string]int       // paneID -> in-flight interactive input count
 	closingRPC           map[string]bool      // paneID -> irreversible Phase 2 workspace.close in flight
@@ -55,7 +65,7 @@ type workerGCState struct {
 	recentlyClosed       map[string]time.Time // paneID -> closedAt
 
 	// Test overrides (0 = default, <0 = 0).
-	interval, gracePeriod, activityCooldown, recentCloseTTL time.Duration
+	interval, gracePeriod, activityCooldown, recentCloseTTL, closeRetryInterval, closeRecoverWindow time.Duration
 }
 
 type gcReconcile struct {
@@ -404,11 +414,12 @@ func (s *Server) resolvePaneInputBinding(ctx context.Context, target string) (pa
 				return paneInputBinding{}, errTargetBindingChanged
 			}
 		}
-		if cachedPane != "" {
-			if cc, _, ok := canonicalPaneTarget(cachedPane); !ok || cc != canonResolved {
-				return paneInputBinding{}, errTargetBindingChanged
-			}
-		}
+		// The name index (h.names) is a stale-by-nature cache refreshed by the
+		// live agent.list above: an agent that restarted/moved onto a new pane
+		// can still be cached under its old pane ID. The fresh resolution is
+		// authoritative; comparing it to the pre-lookup cache here falsely
+		// rejects valid prompts. beginPaneInput re-checks the cache after the
+		// close exclusion is reserved, which covers a change during lookup.
 		b.paneID = canonResolved
 		b.machine = mac
 		b.fromCached = cachedPane != ""
@@ -1931,9 +1942,158 @@ func (sp *Super) reconcileHibernatingWorker(ctx context.Context, r gcReconcile, 
 		return
 	}
 	if closePending {
-		// workspace.close was already submitted with an ambiguous outcome; a
-		// live pane snapshot cannot prove the close did not execute.
+		// workspace.close was already submitted with an ambiguous outcome.
+		// The pane is still alive, so recover: re-verify quietness and retry
+		// the idempotent close within a bounded window, then roll hibernation
+		// back instead of fencing prompt/topic operations forever.
+		sp.recoverClosePendingHibernation(ctx, r.ref, paneID, now)
 		return
 	}
 	sp.abortWorkerHibernation(r.ref, true, now)
+}
+
+// recoverClosePendingHibernation resolves an ambiguous or crash-interrupted
+// workspace.close. It never re-closes a pane that shows new work: in that case
+// hibernation is rolled back and the worker becomes usable again. A definite
+// HerdrError also rolls back. Transport errors (or a still-busy pane) retry
+// after a short interval until the recovery window elapses, at which point the
+// fence is released via rollback so a persisted close-pending row cannot wedge
+// the worker across hub restarts.
+func (sp *Super) recoverClosePendingHibernation(ctx context.Context, ref workerRef, paneID string, now time.Time) {
+	if sp == nil || sp.s == nil || sp.s.herdr == nil {
+		sp.abortWorkerHibernation(ref, true, now)
+		return
+	}
+	sp.mu.Lock()
+	w := sp.workerForRefLocked(ref)
+	if w == nil || !w.Hibernating || w.Stopped || w.Ended {
+		sp.mu.Unlock()
+		return
+	}
+	name := w.Name
+	wsID := w.WorkspaceID
+	kind := w.Kind
+	// An in-process owner (oneshot/topic release/GC phase 2) already holds the
+	// irreversible-close RPC for this pane; wait for its outcome instead of
+	// issuing a concurrent workspace.close.
+	if paneID != "" && sp.gc.closingRPC[paneID] {
+		sp.mu.Unlock()
+		return
+	}
+	if sp.gc.closeRetryAt == nil {
+		sp.gc.closeRetryAt = map[string]time.Time{}
+	}
+	if until := sp.gc.closeRetryAt[name]; !until.IsZero() && now.Before(until) {
+		sp.mu.Unlock()
+		return
+	}
+	if sp.gc.closeRecoverSince == nil {
+		sp.gc.closeRecoverSince = map[string]time.Time{}
+	}
+	since, ok := sp.gc.closeRecoverSince[name]
+	if !ok || since.IsZero() {
+		since = now
+		sp.gc.closeRecoverSince[name] = now
+	}
+	window := gcDur(sp.gc.closeRecoverWindow, defaultClosePendingRecoverWindow)
+	if now.Sub(since) >= window {
+		sp.clearCloseRecoveryLocked(name)
+		sp.mu.Unlock()
+		log.Printf("worker gc: close-pending recovery window elapsed for %s, rolling hibernation back", name)
+		sp.abortWorkerHibernation(ref, true, now)
+		return
+	}
+	if wsID == "" {
+		sp.clearCloseRecoveryLocked(name)
+		sp.mu.Unlock()
+		sp.abortWorkerHibernation(ref, true, now)
+		return
+	}
+	// Repopulate the in-memory pane fence after a hub restart: the persisted
+	// flag alone keeps the 409 fence via the Hibernating fallback, but keep
+	// the pane-indexed map consistent for this generation.
+	if paneID != "" {
+		if sp.gc.closingPending == nil {
+			sp.gc.closingPending = map[string]*Worker{}
+		}
+		if cur := sp.gc.closingPending[paneID]; cur == nil {
+			sp.gc.closingPending[paneID] = w
+		}
+	}
+	sp.mu.Unlock()
+
+	// Re-verify the pane is still quiet before retrying the destructive RPC.
+	cand := workerGCCandidate{workerRef: ref, kind: kind}
+	screen, quiet := sp.workerGCQuietScreen(ctx, cand)
+	if !quiet {
+		if screen != "" {
+			log.Printf("worker gc: close-pending retry saw active work for %s, rolling back", name)
+		}
+		sp.abortWorkerHibernation(ref, true, now)
+		return
+	}
+	if probeExpired(ctx) {
+		return
+	}
+	if paneID != "" {
+		sp.mu.Lock()
+		if sp.gc.closingRPC[paneID] {
+			sp.mu.Unlock()
+			return
+		}
+		if sp.gc.closingRPC == nil {
+			sp.gc.closingRPC = map[string]bool{}
+		}
+		sp.gc.closingRPC[paneID] = true
+		sp.mu.Unlock()
+		defer func() {
+			sp.mu.Lock()
+			delete(sp.gc.closingRPC, paneID)
+			sp.mu.Unlock()
+		}()
+	}
+	closeErr := sp.s.herdr.Call(ctx, "workspace.close", map[string]any{"workspace_id": wsID}, nil)
+	if closeErr != nil && !isHerdrNotFoundErr(closeErr) {
+		var he *HerdrError
+		if errors.As(closeErr, &he) {
+			log.Printf("worker gc: close-pending retry rejected for %s: %v, rolling back", name, closeErr)
+			sp.abortWorkerHibernation(ref, true, now)
+			return
+		}
+		// Ambiguous transport outcome: keep the fence and retry with backoff.
+		sp.mu.Lock()
+		if w2 := sp.workerForRefLocked(ref); w2 != nil && w2.Hibernating && !w2.Stopped && !w2.Ended {
+			if paneID != "" && sp.gc.closingPending != nil && sp.gc.closingPending[paneID] == nil {
+				sp.gc.closingPending[paneID] = w2
+			}
+			if sp.gc.closeRetryAt == nil {
+				sp.gc.closeRetryAt = map[string]time.Time{}
+			}
+			interval := gcDur(sp.gc.closeRetryInterval, defaultClosePendingRetryInterval)
+			sp.gc.closeRetryAt[name] = now.Add(interval)
+		}
+		sp.mu.Unlock()
+		return
+	}
+	sp.clearCloseRecovery(ref.name)
+	sp.finalizeHibernatedWorker(ref, "oneshot 自动休眠", false, now)
+}
+
+// clearCloseRecovery removes retry/deadline bookkeeping for one worker.
+func (sp *Super) clearCloseRecovery(name string) {
+	if sp == nil || name == "" {
+		return
+	}
+	sp.mu.Lock()
+	sp.clearCloseRecoveryLocked(name)
+	sp.mu.Unlock()
+}
+
+func (sp *Super) clearCloseRecoveryLocked(name string) {
+	if sp.gc.closeRecoverSince != nil {
+		delete(sp.gc.closeRecoverSince, name)
+	}
+	if sp.gc.closeRetryAt != nil {
+		delete(sp.gc.closeRetryAt, name)
+	}
 }

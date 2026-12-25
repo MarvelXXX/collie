@@ -102,11 +102,11 @@ const (
 	maxTailTurnMessages      = 240      // bounded lookback for a single long turn without a user boundary in the last maxMessages
 	maxTailTurnBytes         = 4 << 20  // max tail byte window grown while looking back for a single long turn's starting user
 	maxStrictTranscriptBytes = 64 << 20 // upper bound for full-file shutdown transcript verification
-	maxOutput           = 1600
-	maxInput            = 400
-	maxDetail           = 2400
-	maxThought          = 8000
-	maxDiff             = 4000
+	maxOutput                = 1600
+	maxInput                 = 400
+	maxDetail                = 2400
+	maxThought               = 8000
+	maxDiff                  = 4000
 )
 
 // resolveTranscriptPath maps Antigravity's compact transcript.jsonl to its
@@ -318,7 +318,14 @@ func strictJSONString(raw json.RawMessage) (string, bool) {
 
 func strictJSONStringOrArray(raw json.RawMessage) bool {
 	trimmed := bytes.TrimSpace(raw)
-	if len(trimmed) == 0 || (trimmed[0] != '"' && trimmed[0] != '[') {
+	if len(trimmed) == 0 {
+		return false
+	}
+	// Tool-call-only assistant/user records legitimately carry "content": null.
+	if bytes.Equal(trimmed, []byte("null")) {
+		return true
+	}
+	if trimmed[0] != '"' && trimmed[0] != '[' {
 		return false
 	}
 	if trimmed[0] == '"' {
@@ -383,6 +390,10 @@ func strictValidateJSONLine(format string, line []byte) bool {
 		}
 		if typ == "PLANNER_RESPONSE" || typ == "GENERIC" || typ == "ERROR_MESSAGE" {
 			if raw, exists := obj["content"]; exists {
+				// Tool-call-only planner records may use content: null.
+				if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+					return true
+				}
 				if _, ok := strictJSONString(raw); !ok {
 					return false
 				}

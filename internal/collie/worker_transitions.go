@@ -676,6 +676,7 @@ func (sp *Super) abortWorkerHibernationWithOptsLocked(ref workerRef, opts worker
 				delete(sp.gc.closingPending, p)
 			}
 		}
+		sp.clearCloseRecoveryLocked(w.Name)
 	} else if !opts.invalidateReportAt.IsZero() && w.ReportAt.Equal(opts.invalidateReportAt) {
 		if sp.invalidateWorkerReportLocked(w, opts.invalidateReportAt) {
 			changed = true
@@ -728,6 +729,7 @@ func (sp *Super) completeWorkerHibernationLocked(ref workerRef, fault bool, last
 		}
 		delete(sp.gc.pendingTermText, ref.paneID)
 	}
+	sp.clearCloseRecoveryLocked(w.Name)
 	sp.recordRecentlyClosedPaneLocked(ref.paneID, now)
 	for _, th := range sp.st.Threads {
 		if th != nil {

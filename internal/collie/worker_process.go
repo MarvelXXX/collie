@@ -546,10 +546,9 @@ func paneMCPServerArgvInCwd(argv []string, cwd string, requireCwdForRelative boo
 			return false
 		}
 		if cmd == "bun" && (script == "x" || script == "run") {
-			if !requireCwdForRelative && slices.ContainsFunc(argv[1:], server) {
-				return true
-			}
-			return false
+			// `bun x @modelcontextprotocol/server-*` and package-name runs do not
+			// resolve a local entrypoint; the MCP-shaped package token is enough.
+			return slices.ContainsFunc(argv[1:], server)
 		}
 		resolved, ok := resolveJSEntrypointPath(script, cwd, requireCwdForRelative)
 		if !ok {
@@ -563,11 +562,11 @@ func paneMCPServerArgvInCwd(argv []string, cwd string, requireCwdForRelative boo
 		if server(resolved) && (!requireCwdForRelative || server(lexClean)) {
 			return true
 		}
-		if requireCwdForRelative {
-			// In live process inspection, an ordinary JS script's trailing
-			// arguments (including after `--`) cannot prove it is an MCP server.
-			return false
-		}
+		// Fall through to the explicit flag/subcommand checks below. In live
+		// inspection an absolute entrypoint is resolved and verified above, and
+		// protocol flags such as --mcp must still identify common Node/Bun MCP
+		// servers (node /path/cli.js --mcp); relative scripts were already
+		// rejected by resolveJSEntrypointPath because /proc cwd may have changed.
 	} else {
 		if paneAgentMemorySidecarArgvWithMode(argv, cwd, requireCwdForRelative) {
 			return true
@@ -645,34 +644,6 @@ func pathHasParentTraversal(p string) bool {
 	return false
 }
 
-// hasSymlinkComponent reports whether absPath traverses any symlink along its
-// prefix components or at the final entry itself (checking raw segments before
-// folding ".." so symlinked parent directories cannot be bypassed).
-func hasSymlinkComponent(absPath string) (bool, error) {
-	if !filepath.IsAbs(absPath) {
-		return true, nil
-	}
-	cur := string(filepath.Separator)
-	for _, seg := range strings.Split(absPath, string(filepath.Separator)) {
-		if seg == "" || seg == "." {
-			continue
-		}
-		if seg == ".." {
-			cur = filepath.Dir(cur)
-			continue
-		}
-		cur = filepath.Join(cur, seg)
-		fi, err := os.Lstat(cur)
-		if err != nil {
-			return false, err
-		}
-		if fi.Mode()&os.ModeSymlink != 0 {
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
 // resolveExistingRegularFile resolves absPath via EvalSymlinks and verifies
 // that the resolved target currently exists and is a regular file (rejecting
 // directories such as folder/index.js packages, deleted/dangling symlinks,
@@ -689,21 +660,18 @@ func resolveExistingRegularFile(absPath string) (string, bool) {
 	return resolved, true
 }
 
-// resolveAbsolutePathNoDangling resolves symlinks for an absolute path.
-// When liveFS is true (live process inspection), paths containing any mutable
-// symlink component are conservatively rejected (since post-launch resolution
-// cannot prove which file the process actually loaded at startup) and only
-// existing regular files are accepted. When liveFS is false (offline
-// classifier unit tests with synthetic paths), existing paths must still be
-// regular files, dangling links and nonexistent ".." paths are rejected, and
-// nonexistent synthetic paths have their deepest existing ancestor resolved to
-// prevent parent-symlink spoofing.
+// resolveAbsolutePathNoDangling resolves an absolute path and verifies it is
+// an existing regular file. In live process inspection the path is the
+// argument the user's own local agent process was launched with; ordinary
+// symlinks (macOS /tmp -> /private/tmp, Homebrew/nvm/fnm shims, a symlinked
+// home directory) are normal and must resolve through EvalSymlinks rather
+// than reject the whole path. The resolved target must still be an existing
+// regular file, and callers additionally compare raw vs cleaned ".."
+// resolution and exact agentmemory path segments. Offline classifier tests
+// may use nonexistent synthetic paths, so their deepest existing ancestor is
+// resolved to prevent parent-symlink spoofing.
 func resolveAbsolutePathNoDangling(absPath string, liveFS bool) (string, bool) {
 	if liveFS {
-		hasSym, err := hasSymlinkComponent(absPath)
-		if err != nil || hasSym {
-			return "", false
-		}
 		return resolveExistingRegularFile(absPath)
 	}
 	resolved, err := filepath.EvalSymlinks(absPath)
@@ -941,12 +909,10 @@ func panePersistentHelperInCwd(argv []string, cwd string, requireCwdForRelative 
 			if (!requireCwdForRelative || isLSPName(filepath.Clean(script))) && isLSPName(resolved) {
 				return true
 			}
-			if requireCwdForRelative {
-				// In live process inspection, an ordinary JS script's trailing
-				// data arguments (including after `--`) cannot prove it is a
-				// persistent stdio protocol helper.
-				return false
-			}
+			// Explicit stdio protocol flags identify persistent helper servers
+			// even when the entrypoint name is generic (node /path/cli.js
+			// --stdio). Relative scripts were rejected above; only verified
+			// absolute entrypoints reach this scan.
 			flagArgs := argsBeforeDoubleDash(norm[1:])
 			for i := 0; i < len(flagArgs); i++ {
 				if flagArgs[i] == "--stdio" || flagArgs[i] == "--transport=stdio" ||

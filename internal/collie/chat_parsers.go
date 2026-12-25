@@ -516,8 +516,19 @@ func (t *transcript) codexLine(line []byte) bool {
 		if len(parts) == 0 {
 			return false
 		}
+		body := strings.Join(parts, "\n\n")
+		// Strict parsing also consumes the paired event_msg.user_message
+		// record emitted immediately before this response_item for the same
+		// turn. Skip the duplicate so userCount and the transcript do not count
+		// one user turn twice.
+		if t.strict && len(t.msgs) > 0 {
+			prev := t.msgs[len(t.msgs)-1]
+			if prev.Kind == "user" && strings.TrimSpace(prev.Text) == strings.TrimSpace(body) {
+				return true
+			}
+		}
 		t.finishRunningThoughts(tsMs)
-		t.add(&Message{Kind: p.Role, Text: strings.Join(parts, "\n\n"), StartedAt: tsMs})
+		t.add(&Message{Kind: p.Role, Text: body, StartedAt: tsMs})
 		return true
 	case "function_call", "custom_tool_call", "local_shell_call":
 		t.noteRawAssistant(tsMs)
