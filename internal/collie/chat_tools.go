@@ -764,6 +764,7 @@ func buildToolMessage(name string, raw json.RawMessage) *Message {
 		}
 	}
 	if m == nil {
+		msg.rawCmd = plain
 		cleanPlain := plain
 		if hasExecDirectivePrefix(plain) {
 			cleanPlain = firstCodeIntentLine(plain)
@@ -916,8 +917,11 @@ func buildToolMessage(name string, raw json.RawMessage) *Message {
 			continue
 		}
 		msg.Input = clip(s, maxInput)
-		if (k == "command" || k == "cmd" || k == "CommandLine") && (len(s) > maxInput || strings.Contains(s, "\n")) {
-			msg.Detail = clip(s, maxDetail)
+		if k == "command" || k == "cmd" || k == "CommandLine" {
+			msg.rawCmd = s
+			if len(s) > maxInput || strings.Contains(s, "\n") {
+				msg.Detail = clip(s, maxDetail)
+			}
 		}
 		return msg
 	}

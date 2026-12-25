@@ -16,7 +16,7 @@ import (
 )
 
 const topicUsage = `usage: collie topic ls [--live] [--limit N] [--json]
-       collie topic close <topic> [--json]
+       collie topic close <topic> [--release-done-oneshots] [--json]
        collie topic reopen <topic> [--json]
        collie topic mv <from> <to> [--force] [--dry-run] [--json]
        collie topic set <to> [--entry ID]... [--worker NAME]... [--timer ID]... [--force] [--dry-run] [--json]
@@ -27,6 +27,7 @@ Commands:
                    pinned topics, and open memory/tasks/*.md).
   close <topic>    Archive a finished topic (auto-reopens on new messages, active workers,
                    or waiting timers; refuses topics with live workers/timers; never edits tasks/).
+                   --release-done-oneshots first losslessly stops quiescent reported-done oneshots.
   reopen <topic>   Remove a topic from closed_topics so it returns to active views.
   mv <from> <to>   Rename or merge topics across history, workers, timers, pins, and closed state
                    (requires --force to overwrite existing topics).
@@ -50,6 +51,7 @@ func runTopicCLI(args []string, call cliAPICaller, out, errOut io.Writer) error 
 	fs.SetOutput(errOut)
 	fs.Usage = func() { fmt.Fprint(errOut, topicUsage) }
 	asJSON := fs.Bool("json", false, "output raw JSON")
+	releaseDoneOneShots := false
 	valueFlags := map[string]bool{}
 	boolFlags := map[string]bool{"json": true, "h": true, "help": true}
 	var req topicOrganizeRequest
@@ -65,6 +67,11 @@ func runTopicCLI(args []string, call cliAPICaller, out, errOut io.Writer) error 
 		boolFlags["live"] = true
 	case "close", "reopen":
 		positionalCount = 1
+		if cmd == "close" {
+			fs.BoolVar(&releaseDoneOneShots, "release-done-oneshots", false,
+				"losslessly stop quiescent reported-done oneshot workers in the topic before closing")
+			boolFlags["release-done-oneshots"] = true
+		}
 	case "mv", "set":
 		positionalCount = 2
 		fs.BoolVar(&req.DryRun, "dry-run", false, "preview changes")
@@ -135,8 +142,9 @@ func runTopicCLI(args []string, call cliAPICaller, out, errOut io.Writer) error 
 	if cmd == "close" || cmd == "reopen" {
 		wantClosed := cmd == "close"
 		raw, err := call(http.MethodPost, topicClosePath, topicCloseRequest{
-			Topic:  positional[0],
-			Closed: &wantClosed,
+			Topic:               positional[0],
+			Closed:              &wantClosed,
+			ReleaseDoneOneShots: wantClosed && releaseDoneOneShots,
 		})
 		if err != nil {
 			return err
@@ -152,6 +160,10 @@ func runTopicCLI(args []string, call cliAPICaller, out, errOut io.Writer) error 
 			at := ""
 			if result.EntryID != "" {
 				at = " (at " + result.EntryID + ")"
+			}
+			if len(result.ReleasedWorkers) > 0 {
+				fmt.Fprintf(out, "Released %d done oneshot worker(s) losslessly: %s\n",
+					len(result.ReleasedWorkers), strings.Join(result.ReleasedWorkers, ", "))
 			}
 			if !result.Changed {
 				_, err = fmt.Fprintf(out, "Topic %q is already closed%s\n", result.Topic, at)

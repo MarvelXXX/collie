@@ -3764,7 +3764,7 @@
       activeWorkerKey = key ?? null;
       wdWorkerName = worker;
       wdArchiveOnly = !!archiveOnly;
-      wdPaneId = paneId;
+      wdPaneId = paneId || "";
       wdHistId = histId;
       wdFromThread = fromThread;
       wdTaskTitle = title;
@@ -3773,7 +3773,7 @@
       wdPeekMode = "";
       wdComposerOpen = false;
     },
-    setWorkerPaneId(paneId) { wdPaneId = paneId || ""; },
+    setWorkerPaneId(paneId) { if ((wdPaneId = paneId || "") && wdDrawer && !wdDrawer.hidden) restoreUnsent(wdPaneId); },
     clearWorkerTarget() {
       activeWorkerKey = null;
       wdPaneId = "";

@@ -8,12 +8,14 @@ package nodetest
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -114,6 +116,104 @@ func WithNodeMemoryLimitEnv(baseEnv []string, maxOldSpaceMB int) []string {
 		out = append(out, "NODE_OPTIONS="+flag)
 	}
 	return out
+}
+
+// Process represents a running caged Node process started via Start.
+type Process struct {
+	Cmd    *exec.Cmd
+	PID    int
+	Stdin  io.WriteCloser
+	Stdout io.ReadCloser
+	cancel context.CancelFunc
+	once   sync.Once
+}
+
+// Close terminates the caged process group (if still running) and waits for exit.
+func (p *Process) Close() {
+	if p == nil {
+		return
+	}
+	p.once.Do(func() {
+		if p.Stdin != nil {
+			_ = p.Stdin.Close()
+		}
+		if p.cancel != nil {
+			p.cancel()
+		}
+		if p.Cmd != nil && p.Cmd.Process != nil {
+			_ = p.Cmd.Wait()
+		}
+	})
+}
+
+// Start launches a long-lived node process under the same memory, timeout,
+// process-group, and safety-guard cage as Run, returning its live PID and pipes.
+// Cleanup is registered on t so no orphan process can outlive the test.
+func Start(t testing.TB, opts Options, nodeArgs ...string) *Process {
+	t.Helper()
+	nodeBin := LookPath(t)
+
+	timeout := opts.Timeout
+	if timeout <= 0 {
+		timeout = DefaultTimeout
+	}
+	maxMB := opts.MaxOldSpaceMB
+	if maxMB <= 0 {
+		maxMB = DefaultMaxOldSpaceMB
+	}
+
+	fullArgs := make([]string, 0, len(nodeArgs)+2)
+	if !opts.SkipGuard {
+		guardPath, err := GuardPath()
+		if err != nil {
+			t.Fatalf("nodetest: %v", err)
+		}
+		fullArgs = append(fullArgs, "--require", guardPath)
+	}
+	fullArgs = append(fullArgs, nodeArgs...)
+
+	parent := t.Context()
+	if parent == nil {
+		parent = context.Background()
+	}
+	ctx, cancel := context.WithTimeout(parent, timeout)
+
+	cmd := exec.CommandContext(ctx, nodeBin, fullArgs...)
+	if opts.Dir != "" {
+		cmd.Dir = opts.Dir
+	}
+	baseEnv := os.Environ()
+	if len(opts.Env) > 0 {
+		baseEnv = append(baseEnv, opts.Env...)
+	}
+	cmd.Env = WithNodeMemoryLimitEnv(baseEnv, maxMB)
+	configureProcGroup(cmd)
+
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		cancel()
+		t.Fatalf("nodetest: StdinPipe: %v", err)
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		_ = stdin.Close()
+		cancel()
+		t.Fatalf("nodetest: StdoutPipe: %v", err)
+	}
+	if err := cmd.Start(); err != nil {
+		_ = stdin.Close()
+		cancel()
+		t.Fatalf("nodetest: Start: %v", err)
+	}
+	proc := &Process{
+		Cmd:    cmd,
+		PID:    cmd.Process.Pid,
+		Stdin:  stdin,
+		Stdout: stdout,
+		cancel: cancel,
+	}
+	t.Cleanup(proc.Close)
+	return proc
 }
 
 // Run executes node under the memory/timeout/process-group/guard cage.

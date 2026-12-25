@@ -1179,6 +1179,43 @@ func isUnpaintedBlankRow(line string) bool {
 
 // ---------------------------------------------------------------- actions
 
+func failPaneInputBinding(w http.ResponseWriter, err error) {
+	if errors.Is(err, errWorkerWorkspaceClosing) || errors.Is(err, errAmbiguousPaneTarget) || errors.Is(err, errTargetBindingChanged) {
+		writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error()})
+		return
+	}
+	var he *HerdrError
+	if errors.As(err, &he) && he.Code == "invalid_target" {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": he.Message})
+		return
+	}
+	if errors.As(err, &he) && he.Code == "agent_not_found" {
+		writeJSON(w, http.StatusNotFound, map[string]any{"error": he.Message})
+		return
+	}
+	fail(w, err)
+}
+
+func keysSubmitCommand(keys []string) bool {
+	for _, k := range keys {
+		switch strings.ToLower(strings.TrimSpace(k)) {
+		case "enter", "return":
+			return true
+		}
+	}
+	return false
+}
+
+func keysCancelCommand(keys []string) bool {
+	for _, k := range keys {
+		switch strings.ToLower(strings.TrimSpace(k)) {
+		case "ctrl+c", "esc", "escape":
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Server) sendText(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Text  string `json:"text"`
@@ -1189,20 +1226,43 @@ func (s *Server) sendText(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	ctx := r.Context()
+	binding, err := s.beginPaneInput(ctx, id)
+	if err != nil {
+		failPaneInputBinding(w, err)
+		return
+	}
+	if s.sup != nil {
+		defer s.sup.endPanePrompt(binding.coordKey)
+	}
+	hasText := strings.TrimSpace(body.Text) != ""
+	hasNewline := strings.ContainsAny(body.Text, "\r\n")
 	if body.Text != "" {
-		if err := s.herdr.Call(ctx, "pane.send_text", map[string]any{"pane_id": id, "text": body.Text}, nil); err != nil {
+		if err := s.herdr.Call(ctx, "pane.send_text", map[string]any{"pane_id": binding.paneID, "text": body.Text}, nil); err != nil {
 			fail(w, err)
 			return
 		}
 	}
 	if body.Enter {
-		if err := s.herdr.Call(ctx, "pane.send_keys", map[string]any{"pane_id": id, "keys": []string{"enter"}}, nil); err != nil {
+		if err := s.herdr.Call(ctx, "pane.send_keys", map[string]any{"pane_id": binding.paneID, "keys": []string{"enter"}}, nil); err != nil {
+			if s.sup != nil && body.Text != "" {
+				subOnErr := hasNewline && (hasText || s.sup.hasPendingTermText(binding))
+				_ = s.sup.notePaneInputDelivered(binding, subOnErr, hasText)
+			}
 			fail(w, err)
 			return
 		}
 	}
+	submitted := false
+	if hasText && (body.Enter || hasNewline) {
+		submitted = true
+	} else if s.sup != nil && !hasText && (body.Enter || hasNewline) {
+		submitted = s.sup.hasPendingTermText(binding)
+	}
 	if s.sup != nil {
-		s.sup.touchPaneActivity(id)
+		if err := s.sup.notePaneInputDelivered(binding, submitted, hasText); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "input delivered, failed to persist report invalidation: " + err.Error()})
+			return
+		}
 	}
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
@@ -1219,12 +1279,30 @@ func (s *Server) sendKeys(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	if err := s.herdr.Call(r.Context(), "pane.send_keys", map[string]any{"pane_id": id, "keys": body.Keys}, nil); err != nil {
+	ctx := r.Context()
+	binding, err := s.beginPaneInput(ctx, id)
+	if err != nil {
+		failPaneInputBinding(w, err)
+		return
+	}
+	if s.sup != nil {
+		defer s.sup.endPanePrompt(binding.coordKey)
+	}
+	if err := s.herdr.Call(ctx, "pane.send_keys", map[string]any{"pane_id": binding.paneID, "keys": body.Keys}, nil); err != nil {
 		fail(w, err)
 		return
 	}
 	if s.sup != nil {
-		s.sup.touchPaneActivity(id)
+		submitted := false
+		if keysSubmitCommand(body.Keys) {
+			submitted = s.sup.hasPendingTermText(binding)
+		} else if keysCancelCommand(body.Keys) {
+			s.sup.clearPendingTermText(binding)
+		}
+		if err := s.sup.notePaneInputDelivered(binding, submitted, false); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "input delivered, failed to persist report invalidation: " + err.Error()})
+			return
+		}
 	}
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
@@ -1241,11 +1319,19 @@ func (s *Server) promptAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	target := r.PathValue("target")
-	if err := s.herdr.Prompt(r.Context(), target, body.Text); err != nil {
+	binding, err := s.beginPaneInput(r.Context(), target)
+	if err != nil {
+		failPaneInputBinding(w, err)
+		return
+	}
+	if s.sup != nil {
+		defer s.sup.endPanePrompt(binding.coordKey)
+	}
+	if err := s.herdr.Prompt(r.Context(), binding.paneID, body.Text); err != nil {
 		var he *HerdrError
 		if s.sup != nil && errors.As(err, &he) && (isAgentBlockedWorkingErr(he) || he.Code == "agent_not_ready") {
-			if pane, stale := s.sup.workerStalePane(target); stale && pane != "" {
-				err = s.herdr.PromptPaneDirect(r.Context(), pane, body.Text)
+			if pane, stale := s.sup.workerStalePane(binding.paneID); stale && pane != "" && pane == binding.paneID {
+				err = s.herdr.PromptPaneDirect(r.Context(), binding.paneID, body.Text)
 			}
 		}
 		if err != nil {
@@ -1254,8 +1340,10 @@ func (s *Server) promptAgent(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if s.sup != nil {
-		s.sup.touchPaneActivity(target)
-		s.sup.noteWorkerPrompted(target)
+		if err := s.sup.notePaneInputDelivered(binding, true, true); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "prompt delivered, failed to persist report invalidation: " + err.Error()})
+			return
+		}
 	}
 	writeJSON(w, 200, map[string]any{"ok": true})
 }

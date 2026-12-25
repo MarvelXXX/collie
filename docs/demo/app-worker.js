@@ -2986,6 +2986,7 @@ window.__collieRegisterWorker = function(__H) {
     if (curWdMode() === "chat") resetWdScreen();
     const wasHidden = !!wdDrawer.hidden;
     if (wasHidden) wdDrawer.hidden = false;
+    if (wdInputEl && __S.wdPaneId) DrawerShell.setWorkerPaneId(__S.wdPaneId);
     if ("inert" in wdDrawer) wdDrawer.inert = false;
     if (!desktopMode && !hadWorker && !opts.immediate) {
       const openScrim = (handoffScrim || closingSideOverlay) ? null : wdScrim;

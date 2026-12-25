@@ -100,25 +100,17 @@
     const hasPending = _nbTopicPendingRows > 0 || action > 0;
     const hasAttention = hasStuck || hasPending || _nbTopicUnreadRows > 0;
     const unreadOnly = !hasStuck && !hasPending && _nbTopicUnreadRows > 0;
-    const tdDot = $("#collie-threads-dot");
-    const nbDot = $("#open-notes-dot");
     const nbBtn = $("#open-notes-btn");
-    if (tdDot) {
-      if (tdDot.hidden !== !hasAttention) tdDot.hidden = !hasAttention;
-      if (tdDot.classList && tdDot.classList.contains("is-stuck") !== hasStuck) tdDot.classList.toggle("is-stuck", hasStuck);
-      if (tdDot.classList && tdDot.classList.contains("is-unread-only") !== unreadOnly) tdDot.classList.toggle("is-unread-only", unreadOnly);
-    }
-    if (nbDot) {
-      if (nbDot.hidden !== !hasAttention) nbDot.hidden = !hasAttention;
-      if (nbDot.classList && nbDot.classList.contains("is-stuck") !== hasStuck) nbDot.classList.toggle("is-stuck", hasStuck);
-      if (nbDot.classList && nbDot.classList.contains("is-unread-only") !== unreadOnly) nbDot.classList.toggle("is-unread-only", unreadOnly);
+    for (const dot of [$("#collie-threads-dot"), $("#open-notes-dot")]) {
+      if (!dot) continue;
+      if (dot.hidden !== !hasAttention) dot.hidden = !hasAttention;
+      setElCls(dot, "is-stuck", hasStuck);
+      setElCls(dot, "is-unread-only", unreadOnly);
     }
     if (nbBtn) {
-      if (nbBtn.classList.contains("has-stuck") !== hasStuck) nbBtn.classList.toggle("has-stuck", hasStuck);
-      const hasPendOrStuck = hasPending || hasStuck;
-      if (nbBtn.classList.contains("has-pending") !== hasPendOrStuck) nbBtn.classList.toggle("has-pending", hasPendOrStuck);
-      const hasUnread = _nbTopicUnreadRows > 0;
-      if (nbBtn.classList.contains("has-unread") !== hasUnread) nbBtn.classList.toggle("has-unread", hasUnread);
+      setElCls(nbBtn, "has-stuck", hasStuck);
+      setElCls(nbBtn, "has-pending", hasPending || hasStuck);
+      setElCls(nbBtn, "has-unread", _nbTopicUnreadRows > 0);
       if (total > 0) {
         const nextCnt = String(total);
         if (nbBtn.dataset.pendingCount !== nextCnt) nbBtn.dataset.pendingCount = nextCnt;
@@ -131,9 +123,7 @@
           : _nbTopicUnreadRows > 0
             ? tx("notes.btnUnreadAria", "{label}（有未读话题）", { label: baseLabel })
             : baseLabel;
-      if (nbBtn.getAttribute("aria-label") !== nextAria) {
-        nbBtn.setAttribute("aria-label", nextAria);
-      }
+      setElAttr(nbBtn, "aria-label", nextAria);
     }
   }
   function collectNotebookTopicRows(now = Date.now(), pre = null) {
@@ -190,6 +180,7 @@
       const hasBlockedWorker = !!topic.stuck;
       const activeWorkers = resolveTopicActiveWorkers(topic.active_workers);
       const hasActiveWorker = activeWorkers.length > 0;
+      const hasQuiescentWorker = hasActiveWorker && !activeWorkers.some((w) => isWorkerRunningStatus(w));
       const hasCollieBusy = !!topic.router_busy;
       const waitingTimerNextRun = validWaitingTimerTime(topic.waiting_timer_next_run);
       const hasWaitingTimer = !!topic.has_waiting_timer && !!waitingTimerNextRun;
@@ -208,7 +199,7 @@
         : unread && !isStub ? 3 : unread ? 3.5 : hasWaitingTimer ? 4
           : progress && progress.done < progress.total ? 5 : recent ? 5.5 : progress ? 6 : isStub ? 8 : 7;
       allRows.push({ th, tier, isClosed, isPinned, isStub, pending, pendingKind, unread, hasCollieBusy,
-        hasBlockedWorker, hasActiveWorker, activeWorkers, hasWaitingTimer, waitingTimerNextRun, latestAt,
+        hasBlockedWorker, hasActiveWorker, hasQuiescentWorker, activeWorkers, hasWaitingTimer, waitingTimerNextRun, latestAt,
         isRecentlyActive: recent, inProgress, progress,
         urgentTargetId: (hasBlockedWorker ? topic.focus_id : pendingTargetId) || th.latest.id || th.rootId,
       });
@@ -245,7 +236,7 @@
     const collieBusyTone = hasCollieBusy ? (routerHealthKey === "stuck" ? "stuck" : routerHealthKey === "slow" ? "slow" : "busy") : "";
     const dotCls = r?.isClosed ? "is-idle" : stuck ? "is-stuck" : pending ? "is-attn"
       : hasCollieBusy ? (collieBusyTone === "stuck" ? "is-collie-stuck" : collieBusyTone === "slow" ? "is-collie-slow" : "is-collie-busy")
-      : hasActiveWorker ? "is-worker" : unread ? "is-unread" : hasWaitingTimer ? "is-waiting" : r?.inProgress ? "" : "is-idle";
+      : hasActiveWorker ? (r?.hasQuiescentWorker ? "is-worker is-quiescent" : "is-worker") : unread ? "is-unread" : hasWaitingTimer ? "is-waiting" : r?.inProgress ? "" : "is-idle";
     const urgentCue = notebookUrgentCue(stuck, r?.pendingKind);
     const unreadCueActive = !!(unread && !r?.inProgress && !pending && !stuck && !hasCollieBusy);
     const waitingCueActive = !!(hasWaitingTimer && !stuck && !pending && !hasCollieBusy && !hasActiveWorker);
@@ -393,7 +384,7 @@
       const cueHtml = tail.length > 1 ? `<span class="th-tail">${tail.join("")}</span>` : (tail[0] || "");
       let workerSubHtml = "";
       const primaryActiveWorker = (Array.isArray(activeWorkers) && activeWorkers.length > 0)
-        ? (activeWorkers.find(isWorkerStuckStatus) || activeWorkers[0])
+        ? (activeWorkers.find(isWorkerStuckStatus) || activeWorkers.find(isWorkerRunningStatus) || activeWorkers[0])
         : null;
       if (primaryActiveWorker?.name) {
         const pw = primaryActiveWorker;
@@ -402,9 +393,10 @@
         const wkDisp = wkLabel || stripNotebookInternalPrefix(pw.name) || pw.name;
         const wkBase = wkLabel && wkLabel !== pw.name ? `${wkLabel} (${pw.name})` : wkDisp;
         const wkExtraTip = extraWorkers > 0 ? ` (+${extraWorkers})` : "";
-        const wkTitle = `${wkBase}${wkExtraTip} · ${tx("notes.workerRunDetailsTitle", "点击查看后台任务只读运行详情")}`;
+        const wkStuck = isWorkerStuckStatus(pw), wkState = workerStateLabel(pw);
+        const wkTitle = `${wkBase}${wkExtraTip}${wkState ? ` · ${wkState}` : ""} · ${tx("notes.workerRunDetailsTitle", "点击查看后台任务只读运行详情")}`;
         const moreWkHtml = extraWorkers > 0 ? `<span class="th-wk-sub-more" aria-hidden="true">+${extraWorkers}</span>` : "";
-        workerSubHtml = `<button type="button" class="th-wk-sub" data-th-worker="${esc(pw.name)}" data-np-title="${esc(dispTitle)}" title="${esc(wkTitle)}"><span class="th-pop-dot is-worker${isWorkerStuckStatus(pw) ? " is-stuck" : ""}" aria-hidden="true"></span><span class="th-wk-sub-txt">${esc(wkDisp)}</span>${moreWkHtml}</button>`;
+        workerSubHtml = `<button type="button" class="th-wk-sub" data-th-worker="${esc(pw.name)}" data-np-title="${esc(dispTitle)}" title="${esc(wkTitle)}"><span class="th-pop-dot is-worker${wkStuck ? " is-stuck" : isWorkerQuiescentStatus(pw) ? " is-quiescent" : ""}" aria-hidden="true"></span><span class="th-wk-sub-txt">${esc(wkDisp)}</span>${moreWkHtml}</button>`;
       }
       const showPreview = (stuck || pending) && !!th.preview;
       const progCurrent = (!showPreview && !isClosed && progress?.current) ? String(progress.current).trim() : "";

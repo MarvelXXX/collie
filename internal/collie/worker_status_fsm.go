@@ -219,7 +219,8 @@ func isAllowedWorkerStatusTransition(from, to, reason string) bool {
 	case workerTransitionGCStarted, workerTransitionGCAborted:
 		return from == to
 	case workerTransitionGCHibernated:
-		return (from == workerStatusIdle || from == workerStatusDone) && (to == workerStatusIdle || to == workerStatusDone)
+		return (from == workerStatusIdle || from == workerStatusDone || (from == workerStatusWaiting && to == workerStatusDone)) &&
+			(to == workerStatusIdle || to == workerStatusDone)
 	case workerTransitionGCReapFault:
 		return to == workerStatusFailed && workerStatusTransitions[from][to]
 	}
@@ -285,6 +286,7 @@ func (sp *Super) clearWorkerEndedRuntimeLocked(name string) {
 	delete(sp.workerStartupWarned, name)
 	delete(sp.lastScreen, name)
 	delete(sp.workerReportState, name)
+	delete(sp.workerReportRetireVetoes, name)
 	delete(sp.workerStaleWorking, name)
 	delete(sp.workerBridgeIdleProbe, name)
 	delete(sp.authWallPending, name)
@@ -315,7 +317,8 @@ func (sp *Super) commitWorkerTransitionLocked(w *Worker, candidate Worker, next,
 	}
 	w.Status = candidate.Status
 	w.Ended, w.EndedAt, w.Stopped, w.Aborted = candidate.Ended, candidate.EndedAt, candidate.Stopped, candidate.Aborted
-	w.Hibernating, w.StartupFailed, w.IdleSince = candidate.Hibernating, candidate.StartupFailed, candidate.IdleSince
+	w.Hibernating, w.HibernationClosePending, w.PendingTermText = candidate.Hibernating, candidate.HibernationClosePending, candidate.PendingTermText
+	w.StartupFailed, w.IdleSince = candidate.StartupFailed, candidate.IdleSince
 	w.PaneID, w.WorkspaceID, w.WorkspaceHistory = candidate.PaneID, candidate.WorkspaceID, candidate.WorkspaceHistory
 	if w.Machine != candidate.Machine {
 		w.Machine = candidate.Machine
@@ -323,6 +326,8 @@ func (sp *Super) commitWorkerTransitionLocked(w *Worker, candidate Worker, next,
 	w.Session, w.stopEpoch = candidate.Session, candidate.stopEpoch
 	w.LastError, w.Note, w.RetryCount = candidate.LastError, candidate.Note, candidate.RetryCount
 	w.LastReport, w.ReportAt = candidate.LastReport, candidate.ReportAt
+	w.ReportSession, w.ReportPaneID = candidate.ReportSession, candidate.ReportPaneID
+	w.ReportWorkspaceID, w.ReportInvalidatedAt = candidate.ReportWorkspaceID, candidate.ReportInvalidatedAt
 	if sp == nil || reason == workerTransitionStopRequested || reason == workerTransitionStopRollback {
 		return true
 	}
@@ -382,6 +387,9 @@ func workerFieldViolations(w *Worker, reason string) []string {
 		if w.Hibernating {
 			errs = append(errs, "Stopped=true requires Hibernating=false")
 		}
+	}
+	if w.HibernationClosePending && !w.Hibernating {
+		errs = append(errs, "HibernationClosePending=true requires Hibernating=true")
 	}
 	if w.Hibernating && !isStartupEmptyShell(w) && !canFinishWorkerHibernation(w, false) {
 		errs = append(errs, "Hibernating=true requires a bound idle worker or a startup fault")

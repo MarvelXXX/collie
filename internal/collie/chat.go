@@ -54,6 +54,7 @@ type Message struct {
 	Truncated  bool          `json:"truncated,omitempty"`   // thought body clipped at maxThought
 	at         int64         // where in the log its line starts
 	background bool          // Claude task-notification response, for worker settlement
+	rawCmd     string        // unexported full command before display clipping
 }
 
 // transcript incrementally parses an agent's JSONL session log.
@@ -61,6 +62,7 @@ type transcript struct {
 	path               string
 	format             string // claude | codex | agy | acp | cursor-store | cursor-transcript
 	offset             int64
+	fileMod            int64 // file-backed logs: last stat mtime (unix nano)
 	storeMod           int64 // cursor-store: stat fingerprint of last SQLite read
 	msgs               []*Message
 	tools              map[string]*Message
@@ -80,6 +82,8 @@ type transcript struct {
 	began              int64    // where reading started (0: the top of the log)
 	lineAt             int64    // where the line being parsed starts
 	limit              int64    // stop reading here (0: at the end)
+	parseErr           bool     // true when a non-blank JSONL line failed JSON or field-type decoding
+	strict             bool     // true during shutdown full-file verification
 }
 
 func (t *transcript) noteRawAssistant(tsMs int64) {
@@ -94,9 +98,10 @@ func (t *transcript) noteRawAssistant(tsMs int64) {
 }
 
 const (
-	maxMessages         = 60      // what a viewer gets first; older ones load on demand
-	maxTailTurnMessages = 240     // bounded lookback for a single long turn without a user boundary in the last maxMessages
-	maxTailTurnBytes    = 4 << 20 // max tail byte window grown while looking back for a single long turn's starting user
+	maxMessages              = 60       // what a viewer gets first; older ones load on demand
+	maxTailTurnMessages      = 240      // bounded lookback for a single long turn without a user boundary in the last maxMessages
+	maxTailTurnBytes         = 4 << 20  // max tail byte window grown while looking back for a single long turn's starting user
+	maxStrictTranscriptBytes = 64 << 20 // upper bound for full-file shutdown transcript verification
 	maxOutput           = 1600
 	maxInput            = 400
 	maxDetail           = 2400
@@ -173,19 +178,19 @@ func (t *transcript) update() bool {
 			}
 		}
 	}
-	if fi, err := os.Stat(t.path); err != nil || fi.Size() == t.offset {
+	if fi, err := os.Stat(t.path); err != nil || (fi.Size() == t.offset && fi.ModTime().UnixNano() == t.fileMod && t.fileMod != 0) {
 		return false
 	}
-	f, err := os.Open(t.path)
+	f, fi, err := openRegularFileNoBlock(t.path)
 	if err != nil {
 		return false
 	}
 	defer f.Close()
-	fi, err := f.Stat()
-	if err != nil || fi.Size() == t.offset {
+	modNano := fi.ModTime().UnixNano()
+	if fi.Size() == t.offset && modNano == t.fileMod && t.fileMod != 0 {
 		return false
 	}
-	if fi.Size() < t.offset { // rewritten
+	if fi.Size() < t.offset || (fi.Size() == t.offset && modNano != t.fileMod && t.fileMod != 0) { // rewritten
 		*t = *newTranscript(t.path, t.format)
 	}
 	f.Seek(t.offset, io.SeekStart)
@@ -209,6 +214,7 @@ func (t *transcript) update() bool {
 		t.offset += int64(len(line))
 		changed = t.line(line) || changed
 	}
+	t.fileMod = modNano
 	if len(t.msgs) > maxMessages*2 && t.limit == 0 { // a bounded read keeps all it reads
 		if len(t.msgs) > maxTailTurnMessages || t.hasUserInLast(maxMessages) {
 			if keepFrom := t.tailStart(); keepFrom > 0 {
@@ -218,6 +224,233 @@ func (t *transcript) update() bool {
 		}
 	}
 	return changed
+}
+
+// readFreshStrictTranscript independently re-opens and validates a transcript
+// file from disk for shutdown verification. It uses non-blocking open on Unix
+// so FIFOs never stall before regular-file verification, rejects missing/
+// unreadable/non-regular/empty/oversized files, rejects unterminated or
+// malformed/wrong-type JSONL lines, and reads the entire file so long turns
+// exceeding UI display limits are never truncated.
+func readFreshStrictTranscript(path, format string) (*transcript, bool) {
+	path = resolveTranscriptPath(path, format)
+	if path == "" {
+		return nil, false
+	}
+	if format == "cursor-store" {
+		fi, err := os.Stat(path)
+		if err != nil || !fi.Mode().IsRegular() || fi.Size() <= 0 {
+			return nil, false
+		}
+		tr := newTranscript(path, format)
+		tr.loadCursorStore(false)
+		if tr.parseErr || len(tr.msgs) == 0 {
+			return nil, false
+		}
+		return tr, true
+	}
+	f, fi, err := openRegularFileNoBlock(path)
+	if err != nil {
+		return nil, false
+	}
+	defer f.Close()
+	if fi.Size() <= 0 || fi.Size() > maxStrictTranscriptBytes {
+		return nil, false
+	}
+	tr := newTranscript(path, format)
+	tr.strict = true
+	r := bufio.NewReaderSize(f, 1<<20)
+	for {
+		line, err := r.ReadBytes('\n')
+		if err != nil {
+			if err == io.EOF {
+				if len(line) > 0 {
+					// Unterminated trailing line: write in flight or truncated.
+					return nil, false
+				}
+				break
+			}
+			return nil, false
+		}
+		tr.lineAt = tr.offset
+		tr.offset += int64(len(line))
+		if len(bytes.TrimSpace(line)) == 0 {
+			continue
+		}
+		if !strictValidateJSONLine(tr.format, line) {
+			return nil, false
+		}
+		tr.line(line)
+		if tr.parseErr {
+			return nil, false
+		}
+	}
+	if tr.offset != fi.Size() || tr.parseErr || len(tr.msgs) == 0 {
+		return nil, false
+	}
+	tr.fileMod = fi.ModTime().UnixNano()
+	return tr, true
+}
+
+func strictJSONObject(raw json.RawMessage) (map[string]json.RawMessage, bool) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return nil, false
+	}
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(trimmed, &obj); err != nil || obj == nil {
+		return nil, false
+	}
+	return obj, true
+}
+
+func strictJSONString(raw json.RawMessage) (string, bool) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || trimmed[0] != '"' {
+		return "", false
+	}
+	var s string
+	if err := json.Unmarshal(trimmed, &s); err != nil {
+		return "", false
+	}
+	return s, true
+}
+
+func strictJSONStringOrArray(raw json.RawMessage) bool {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || (trimmed[0] != '"' && trimmed[0] != '[') {
+		return false
+	}
+	if trimmed[0] == '"' {
+		var s string
+		return json.Unmarshal(trimmed, &s) == nil
+	}
+	var arr []json.RawMessage
+	return json.Unmarshal(trimmed, &arr) == nil
+}
+
+// strictValidateJSONLine rejects non-object JSONL rows (including bare null)
+// and null or wrong-type required fields on known event types before Go's
+// struct unmarshaler silently coerces JSON null into zero values.
+func strictValidateJSONLine(format string, line []byte) bool {
+	obj, ok := strictJSONObject(line)
+	if !ok {
+		return false
+	}
+	switch format {
+	case "codex":
+		typ, ok := strictJSONString(obj["type"])
+		if !ok {
+			return false
+		}
+		if typ != "response_item" && typ != "event_msg" {
+			return true
+		}
+		payload, ok := strictJSONObject(obj["payload"])
+		if !ok {
+			return false
+		}
+		pType, ok := strictJSONString(payload["type"])
+		if !ok {
+			return false
+		}
+		if typ == "event_msg" {
+			if pType == "user_message" || pType == "error" {
+				_, ok := strictJSONString(payload["message"])
+				return ok
+			}
+			return true
+		}
+		if pType == "message" {
+			role, ok := strictJSONString(payload["role"])
+			if !ok {
+				return false
+			}
+			if role == "user" || role == "assistant" {
+				raw, exists := payload["content"]
+				return exists && strictJSONStringOrArray(raw)
+			}
+		}
+		return true
+	case "agy":
+		typ, ok := strictJSONString(obj["type"])
+		if !ok {
+			return false
+		}
+		if typ == "USER_INPUT" {
+			_, ok := strictJSONString(obj["content"])
+			return ok
+		}
+		if typ == "PLANNER_RESPONSE" || typ == "GENERIC" || typ == "ERROR_MESSAGE" {
+			if raw, exists := obj["content"]; exists {
+				if _, ok := strictJSONString(raw); !ok {
+					return false
+				}
+			}
+		}
+		return true
+	case "cursor-transcript":
+		typRaw, hasType := obj["type"]
+		roleRaw, hasRole := obj["role"]
+		if !hasType && !hasRole {
+			return false
+		}
+		if hasType {
+			if _, ok := strictJSONString(typRaw); !ok {
+				return false
+			}
+		}
+		if hasRole {
+			role, ok := strictJSONString(roleRaw)
+			if !ok {
+				return false
+			}
+			if role == "user" || role == "assistant" {
+				msg, ok := strictJSONObject(obj["message"])
+				if !ok {
+					return false
+				}
+				raw, exists := msg["content"]
+				return exists && strictJSONStringOrArray(raw)
+			}
+		}
+		return true
+	case "doubao", "cursor", "pi", "omp", "acp":
+		typ, ok := strictJSONString(obj["type"])
+		if !ok {
+			return false
+		}
+		switch typ {
+		case "user", "thought_chunk", "thought", "assistant_chunk", "assistant", "error":
+			_, ok := strictJSONString(obj["text"])
+			return ok
+		case "tool":
+			for _, k := range []string{"id", "title", "kind", "status", "input", "output", "diff"} {
+				if raw, exists := obj[k]; exists {
+					if _, ok := strictJSONString(raw); !ok {
+						return false
+					}
+				}
+			}
+		}
+		return true
+	default: // claude
+		typ, ok := strictJSONString(obj["type"])
+		if !ok {
+			return false
+		}
+		if typ == "user" || typ == "assistant" {
+			msg, ok := strictJSONObject(obj["message"])
+			if !ok {
+				return false
+			}
+			raw, exists := msg["content"]
+			if typ == "user" || exists {
+				return exists && strictJSONStringOrArray(raw)
+			}
+		}
+		return true
+	}
 }
 
 // openTail reads only the end of a long log: enough of it to fill the view,

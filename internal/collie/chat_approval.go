@@ -12,11 +12,13 @@ import (
 // ---------------------------------------------------------------- locating
 
 type agentDetail struct {
-	Name    *string `json:"name"`
-	Agent   *string `json:"agent"`
-	Status  string  `json:"agent_status"`
-	Cwd     *string `json:"cwd"`
-	Session *struct {
+	Name        *string `json:"name"`
+	PaneID      string  `json:"pane_id"`
+	WorkspaceID string  `json:"workspace_id"`
+	Agent       *string `json:"agent"`
+	Status      string  `json:"agent_status"`
+	Cwd         *string `json:"cwd"`
+	Session     *struct {
 		Kind  string `json:"kind"`
 		Value string `json:"value"`
 	} `json:"agent_session"`

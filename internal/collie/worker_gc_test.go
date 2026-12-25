@@ -10,14 +10,84 @@ import (
 	"net"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"testing/fstest"
 	"time"
 )
+
+var (
+	testIdleRootOnce sync.Once
+	testIdleRootPID  int
+	testIdleRootPipe *os.File
+)
+
+// testIdleShellPID returns the PID of a verified-alive, childless process that
+// is detached from os.Getpid()'s process tree (reparented via intermediate sh)
+// and exits automatically via stdin pipe EOF when the test binary terminates.
+// This lets mock quiet-pane tests supply a real idle root PID without being
+// polluted by parallel tests spawning children under os.Getpid().
+func testIdleShellPID() int {
+	testIdleRootOnce.Do(func() {
+		if runtime.GOOS == "linux" || runtime.GOOS == "darwin" {
+			pr, pw, err := os.Pipe()
+			if err == nil {
+				cmd := exec.Command("sh", "-c", "exec 3<&0; cat <&3 >/dev/null 2>&1 & echo $!")
+				cmd.Stdin = pr
+				out, runErr := cmd.Output()
+				_ = pr.Close()
+				if runErr == nil {
+					if pid, perr := strconv.Atoi(strings.TrimSpace(string(out))); perr == nil && pid > 1 {
+						if desc, derr := listDescendantProcsErr(context.Background(), pid); derr == nil && len(desc) == 0 {
+							testIdleRootPipe = pw
+							testIdleRootPID = pid
+							return
+						}
+					}
+				}
+				_ = pw.Close()
+			}
+		}
+		testIdleRootPID = os.Getpid()
+	})
+	return testIdleRootPID
+}
+
+// startTestIdleShellPID starts a dedicated, verified-alive, childless process
+// detached from os.Getpid()'s tree and registers t.Cleanup to terminate it via
+// stdin pipe EOF. Useful when a test needs distinct live idle PIDs per pane
+// without relying on arbitrary host PIDs.
+func startTestIdleShellPID(t *testing.T) int {
+	t.Helper()
+	if runtime.GOOS == "linux" || runtime.GOOS == "darwin" {
+		pr, pw, err := os.Pipe()
+		if err != nil {
+			t.Fatalf("startTestIdleShellPID pipe: %v", err)
+		}
+		cmd := exec.Command("sh", "-c", "exec 3<&0; cat <&3 >/dev/null 2>&1 & echo $!")
+		cmd.Stdin = pr
+		out, runErr := cmd.Output()
+		_ = pr.Close()
+		if runErr != nil {
+			_ = pw.Close()
+			t.Fatalf("startTestIdleShellPID spawn: %v", runErr)
+		}
+		pid, perr := strconv.Atoi(strings.TrimSpace(string(out)))
+		if perr != nil || pid <= 1 {
+			_ = pw.Close()
+			t.Fatalf("startTestIdleShellPID bad pid %q: %v", string(out), perr)
+		}
+		t.Cleanup(func() { _ = pw.Close() })
+		return pid
+	}
+	return testIdleShellPID()
+}
 
 type gcMockPane struct {
 	name   string
@@ -40,6 +110,7 @@ type gcMockNode struct {
 	startedCwds  []string
 	readErr      error
 	processInfo  map[string]PaneProcessInfo
+	processErr   error
 	processCalls int
 	closeErr     error
 	onClose      func(wsID string) (dropPane bool, err error)
@@ -107,6 +178,29 @@ func (n *gcMockNode) handle(method string, params map[string]any) (any, error) {
 			as = append(as, item)
 		}
 		return map[string]any{"agents": as}, nil
+	case "agent.get":
+		target, _ := params["target"].(string)
+		for _, p := range n.panes {
+			if p.paneID == target || (p.name != "" && p.name == target) {
+				item := map[string]any{
+					"name":              p.name,
+					"pane_id":           p.paneID,
+					"workspace_id":      p.wsID,
+					"agent":             p.kind,
+					"agent_status":      p.status,
+					"cwd":               p.cwd,
+					"interactive_ready": true,
+				}
+				if p.kind == "" {
+					item["agent"] = nil
+				}
+				if p.sess != "" {
+					item["agent_session"] = map[string]any{"kind": "id", "value": p.sess}
+				}
+				return map[string]any{"agent": item}, nil
+			}
+		}
+		return nil, &HerdrError{Code: "agent_not_found", Message: "agent not found"}
 	case "pane.list":
 		ps := make([]map[string]any, 0, len(n.panes))
 		for _, p := range n.panes {
@@ -139,8 +233,19 @@ func (n *gcMockNode) handle(method string, params map[string]any) (any, error) {
 		return nil, &HerdrError{Code: "pane_not_found", Message: "pane not found"}
 	case "pane.process_info":
 		n.processCalls++
+		if n.processErr != nil {
+			return nil, n.processErr
+		}
 		pid, _ := params["pane_id"].(string)
-		return map[string]any{"process_info": n.processInfo[pid]}, nil
+		if info, ok := n.processInfo[pid]; ok {
+			return map[string]any{"process_info": info}, nil
+		}
+		for _, p := range n.panes {
+			if p.paneID == pid {
+				return map[string]any{"process_info": PaneProcessInfo{ShellPID: testIdleShellPID()}}, nil
+			}
+		}
+		return nil, &HerdrError{Code: "pane_not_found", Message: "pane not found"}
 	case "workspace.close":
 		wsID, _ := params["workspace_id"].(string)
 		n.closedWS = append(n.closedWS, wsID)

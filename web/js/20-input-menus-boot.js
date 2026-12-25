@@ -17,20 +17,31 @@
   }
   // Keystrokes go out one request at a time, in order; text typed while one
   // is on its way rides along in the next.
-  let sendChain = Promise.resolve(), sendTail = null;
+  let sendChain = Promise.resolve(), sendTail = null, sendN = 0;
+  const sendStop = new Set(), sendUnsent = new Map();
+  const paneInp = (p) => wdDrawer && !wdDrawer.hidden && wdPaneId === p ? $("#wd-input") || globalThis.wdInputEl : p === current ? $("#input") : null;
+  function restoreUnsent(p) {
+    const t = sendUnsent.get(p), el = t && paneInp(p);
+    if (el) { sendUnsent.delete(p); el.value += t; grow(el); }
+  }
+  const keepUnsent = (p, t, el = t && paneInp(p)) => el ? (el.value += t, grow(el)) : t && sendUnsent.set(p, (sendUnsent.get(p) || "") + t);
   function sendToTargetPane(paneId, kind, body) {
     if (!paneId) return;
     const url = paneURL(paneId, kind);
-    if (kind === "text" && sendTail && sendTail.url === url && !sendTail.started) {
+    if (kind === "text" && sendTail?.url === url && !sendTail.started) {
       sendTail.body.text += body.text;
       return sendTail.done;
     }
-    const op = { url, body, started: false };
+    const op = { url, body, started: false }, save = () => kind === "text" && keepUnsent(paneId, op.body.text);
+    sendN++;
     op.done = sendChain = sendChain.then(() => {
       op.started = true;
       if (sendTail === op) sendTail = null;
-      return api(url, { body: op.body });
-    }).catch((e) => toast(e.message));
+      return sendStop.has(paneId) ? save() : api(url, { body: op.body });
+    }).catch((e) => {
+      if (e.status === 409) { sendStop.add(paneId); save(); }
+      toast(e.message);
+    }).finally(() => { if (!--sendN) sendStop.clear(); });
     sendTail = kind === "text" ? op : null;
     return op.done;
   }
@@ -68,7 +79,7 @@
     }
     return err;
   }
-  async function sendMessageToPane(paneId, text) {
+  async function sendMessageToPane(paneId, text, scope) {
     if (!paneId) return;
     let v = find(paneId);
     if (!v) {
@@ -81,8 +92,7 @@
       else await api(paneURL(paneId, "text"), { body: { text, enter: true } });
     } catch (err) {
       if (err.message.includes("blocked")) {
-        const scope = (wdDrawer && !wdDrawer.hidden && wdPaneId === paneId) ? "wd" : "detail";
-        throw makeBlockedSendError(scope, paneId);
+        throw makeBlockedSendError(scope || ((wdDrawer && !wdDrawer.hidden && wdPaneId === paneId) ? "wd" : "detail"), paneId);
       }
       throw new Error(err.message);
     }
@@ -101,57 +111,27 @@
   function applyNoCollapseTextareaHeight(el, maxH) {
     if (!el) return;
     if (typeof document?.createElement === "function" && typeof getComputedStyle === "function" && el.offsetWidth > 0 && typeof document.body?.appendChild === "function") {
-      if (!_taMeasureMirror || !_taMeasureMirror.isConnected) {
-        _taMeasureMirror = document.createElement("textarea");
-        _taMeasureMirror.setAttribute("aria-hidden", "true");
-        _taMeasureMirror.tabIndex = -1;
-        _taMeasureMirror.readOnly = true;
-        Object.assign(_taMeasureMirror.style, {
-          position: "fixed",
-          top: "-9999px",
-          left: "-9999px",
-          visibility: "hidden",
-          pointerEvents: "none",
-          overflow: "hidden",
-          height: "0px",
-          minHeight: "0px",
-          maxHeight: "none",
-          resize: "none",
-          contain: "layout style",
-        });
-        document.body.appendChild(_taMeasureMirror);
+      let m = _taMeasureMirror;
+      if (!m || !m.isConnected) {
+        m = _taMeasureMirror = document.createElement("textarea");
+        m.setAttribute("aria-hidden", "true");
+        m.tabIndex = -1;
+        m.readOnly = true;
+        m.style.cssText = "position:fixed;top:-9999px;left:-9999px;visibility:hidden;pointer-events:none;overflow:hidden;height:0;min-height:0;max-height:none;resize:none";
+        Object.assign(m.style, { contain: "layout style" });
+        document.body.appendChild(m);
       }
-      const cs = getComputedStyle(el);
-      const ms = _taMeasureMirror.style;
-      ms.boxSizing = cs.boxSizing;
+      const cs = getComputedStyle(el), ms = m.style;
       ms.width = el.offsetWidth + "px";
-      ms.fontFamily = cs.fontFamily;
-      ms.fontSize = cs.fontSize;
-      ms.fontWeight = cs.fontWeight;
-      ms.fontStyle = cs.fontStyle;
-      ms.letterSpacing = cs.letterSpacing;
-      ms.paddingTop = cs.paddingTop;
-      ms.paddingRight = cs.paddingRight;
-      ms.paddingBottom = cs.paddingBottom;
-      ms.paddingLeft = cs.paddingLeft;
-      ms.borderTopWidth = cs.borderTopWidth;
-      ms.borderRightWidth = cs.borderRightWidth;
-      ms.borderBottomWidth = cs.borderBottomWidth;
-      ms.borderLeftWidth = cs.borderLeftWidth;
-      ms.borderStyle = cs.borderStyle;
-      ms.lineHeight = cs.lineHeight;
-      ms.textIndent = cs.textIndent;
-      ms.wordBreak = cs.wordBreak;
-      ms.overflowWrap = cs.overflowWrap;
-      ms.whiteSpace = cs.whiteSpace;
-      _taMeasureMirror.value = el.value;
+      for (const k of "boxSizing,fontFamily,fontSize,fontWeight,fontStyle,letterSpacing,paddingTop,paddingRight,paddingBottom,paddingLeft,borderTopWidth,borderRightWidth,borderBottomWidth,borderLeftWidth,borderStyle,lineHeight,textIndent,wordBreak,overflowWrap,whiteSpace".split(",")) ms[k] = cs[k];
+      m.value = el.value;
       const borderExtra = cs.boxSizing === "border-box"
         ? (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0)
         : 0;
       const minH = parseFloat(cs.minHeight) || 0;
       const cssMaxH = parseFloat(cs.maxHeight);
       const effMaxH = (Number.isFinite(cssMaxH) && cssMaxH > 0) ? Math.min(maxH, cssMaxH) : maxH;
-      const measured = Math.ceil(_taMeasureMirror.scrollHeight + borderExtra);
+      const measured = Math.ceil(m.scrollHeight + borderExtra);
       const target = Math.max(minH, Math.min(measured, effMaxH));
       const next = target + "px";
       if (el.style.height !== next) el.style.height = next;
@@ -162,11 +142,7 @@
   }
   function grow(el) {
     if (!el) return;
-    if (el.closest?.(".cbox") && typeof CSS !== "undefined" && CSS.supports?.("field-sizing", "content")) {
-      if (el.style.height) el.style.height = "";
-      return;
-    }
-    if (!el.value) {
+    if (!el.value || (el.closest?.(".cbox") && typeof CSS !== "undefined" && CSS.supports?.("field-sizing", "content"))) {
       if (el.style.height) el.style.height = "";
       return;
     }
@@ -182,15 +158,10 @@
   const FILE_SVG = '<svg class="fi-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
   const IMG_SVG = '<svg class="fi-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-4.5-4.5L7 20"/></svg>';
   const VIDEO_SVG = '<svg class="fi-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.5l5 2.5-5 2.5z"/></svg>';
-  const EXT_MIME = {
-    png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif",
-    webp: "image/webp", bmp: "image/bmp", svg: "image/svg+xml", avif: "image/avif",
-    ico: "image/x-icon", heic: "image/heic", heif: "image/heif", tif: "image/tiff", tiff: "image/tiff",
-  };
-  const MIME_EXT = {
-    "image/png": ".png", "image/jpeg": ".jpg", "image/jpg": ".jpg", "image/gif": ".gif",
-    "image/webp": ".webp", "image/bmp": ".bmp", "image/svg+xml": ".svg", "image/avif": ".avif",
-  };
+  const EXT_MIME = { jpg: "image/jpeg", svg: "image/svg+xml", ico: "image/x-icon", tif: "image/tiff" };
+  for (const e of ["png", "jpeg", "gif", "webp", "bmp", "avif", "heic", "heif", "tiff"]) EXT_MIME[e] = "image/" + e;
+  const MIME_EXT = { "image/jpg": ".jpg", "image/jpeg": ".jpg", "image/svg+xml": ".svg" };
+  for (const e of ["png", "gif", "webp", "bmp", "avif"]) MIME_EXT["image/" + e] = "." + e;
   const extOf = (name) => {
     const m = String(name || "").match(/\.([a-z0-9]{1,8})$/i);
     return m ? m[1].toLowerCase() : "";
@@ -554,41 +525,30 @@
     return /未连上\s*Hub|这台电脑现在不在线|machine.*not connected|node offline/i.test(err);
   }
   function friendlyUploadError(err, status, serverErr, hub, serverData = null) {
+    const mk = (msg, tag = tx("up.failTag", "失败"), retryable = true) => ({ msg, tag, retryable });
     const raw = String(serverErr || err?.message || "").trim();
     const hasCJK = /[\u4e00-\u9fff]/.test(raw);
-    if (status === 413) return { msg: tx("up.tooBig", "文件太大了（最多 25 MB）"), tag: tx("up.tooBigTag", "过大"), retryable: false };
+    if (status === 413) return mk(tx("up.tooBig", "文件太大了（最多 25 MB）"), tx("up.tooBigTag", "过大"), false);
     if (status === 401 || status === 403) {
-      return {
-        msg: hub ? tx("up.hubAuthLost", "{hub} 登录已失效，请在「设备」里重新连接", { hub: hub.name }) : tx("up.authLost", "登录已失效，请刷新页面后重试"),
-        tag: tx("up.failTag", "失败"),
-        retryable: false,
-      };
+      return mk(
+        hub ? tx("up.hubAuthLost", "{hub} 登录已失效，请在「设备」里重新连接", { hub: hub.name }) : tx("up.authLost", "登录已失效，请刷新页面后重试"),
+        tx("up.failTag", "失败"),
+        false,
+      );
     }
     if (status === 503 && (serverData?.code === "machine_offline" || /未连上\s*Hub|这台电脑现在不在线/i.test(raw))) {
       const mName = machineOfflineLabel(serverData?.machine || "");
-      if (mName) {
-        return {
-          msg: tx("up.machineOffline", "所选执行机器 {machine} 未连上 Hub（可切换机器或检查该机 collie node）", { machine: mName }),
-          tag: tx("up.failTag", "失败"),
-          retryable: true,
-        };
-      }
+      if (mName) return mk(tx("up.machineOffline", "所选执行机器 {machine} 未连上 Hub（可切换机器或检查该机 collie node）", { machine: mName }));
     }
-    if (hasCJK) return { msg: raw, tag: tx("up.failTag", "失败"), retryable: true };
-    if (status === 408 || status === 504) return { msg: tx("up.timeout", "上传超时，请点重试"), tag: tx("up.timeoutTag", "超时"), retryable: true };
-    if (status === 502 || status === 503) return { msg: tx("up.unavailable", "服务正在重启或暂时不可用，请稍后重试"), tag: tx("up.failTag", "失败"), retryable: true };
-    if (status >= 500) return { msg: tx("up.serverErr", "服务暂时出错了，请稍后重试"), tag: tx("up.failTag", "失败"), retryable: true };
-    if (status >= 400) return { msg: tx("up.rejected", "上传请求被拒绝，请重试"), tag: tx("up.failTag", "失败"), retryable: true };
-    if (typeof navigator !== "undefined" && navigator.onLine === false) {
-      return { msg: tx("up.offline", "网络已断开，连上网络后点重试"), tag: tx("up.offlineTag", "断网"), retryable: true };
-    }
-    if (err?.name === "AbortError" || /timeout|timed out/i.test(raw)) {
-      return { msg: tx("up.timeout", "上传超时，请点重试"), tag: tx("up.timeoutTag", "超时"), retryable: true };
-    }
-    if (/failed to fetch|load failed|networkerror|network request failed|fetch failed|err_|net::/i.test(raw)) {
-      return { msg: tx("up.netInterrupted", "网络中断或服务正在重启，请点重试"), tag: tx("up.failTag", "失败"), retryable: true };
-    }
-    return { msg: tx("up.failed", "上传失败，请稍后重试"), tag: tx("up.failTag", "失败"), retryable: true };
+    if (hasCJK) return mk(raw);
+    if (status === 408 || status === 504) return mk(tx("up.timeout", "上传超时，请点重试"), tx("up.timeoutTag", "超时"));
+    if (status === 502 || status === 503) return mk(tx("up.unavailable", "服务正在重启或暂时不可用，请稍后重试"));
+    if (status >= 500) return mk(tx("up.serverErr", "服务暂时出错了，请稍后重试"));
+    if (status >= 400) return mk(tx("up.rejected", "上传请求被拒绝，请重试"));
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return mk(tx("up.offline", "网络已断开，连上网络后点重试"), tx("up.offlineTag", "断网"));
+    if (err?.name === "AbortError" || /timeout|timed out/i.test(raw)) return mk(tx("up.timeout", "上传超时，请点重试"), tx("up.timeoutTag", "超时"));
+    if (/failed to fetch|load failed|networkerror|network request failed|fetch failed|err_|net::/i.test(raw)) return mk(tx("up.netInterrupted", "网络中断或服务正在重启，请点重试"));
+    return mk(tx("up.failed", "上传失败，请稍后重试"));
   }
   const fileErrHint = (files) => files.some((f) => f.err && f.retryable && f.blob)
     ? tx("up.pendingRetry", "有附件没传上去，点重试或移除后再发")
@@ -1938,25 +1898,7 @@
     return { isSending: () => sending, syncBtn };
   }
 
-  bindComposer($("#composer"), $("#input"), async (text) => {
-    if (!current) return;
-    let v = find(current);
-    if (!v) {
-      // The page may be behind (e.g. the hub restarted); look again before giving up.
-      try { setLocalState(await api("/api/state")); renderSide(); } catch {}
-      v = find(current) || { pane_id: current, is_agent: false };
-    }
-    if (!text.trim()) { sendKeys(["enter"]); return; }
-    try {
-      if (v.is_agent) await api(`/api/agents/${encodeURIComponent(current)}/prompt`, { body: { text } });
-      else await api(paneURL(current, "text"), { body: { text, enter: true } });
-    } catch (err) {
-      if (err.message.includes("blocked")) {
-        throw makeBlockedSendError("detail", current);
-      }
-      throw new Error(err.message);
-    }
-  }, () => (current || "").includes("@") ? current.slice(current.lastIndexOf("@") + 1) : "", { allowEmpty: true });
+  bindComposer($("#composer"), $("#input"), (text) => sendMessageToPane(current, text, "detail"), () => (current || "").includes("@") ? current.slice(current.lastIndexOf("@") + 1) : "", { allowEmpty: true });
 
   // ───────────────────────────── menus
   document.addEventListener("click", (e) => {
@@ -4116,29 +4058,24 @@
   }
   function loadShareCardStyle(url) {
     const existing = document.querySelector?.('link[rel="stylesheet"][data-share-card-css], link[rel="stylesheet"][href*="share-card.css"]');
-    if (existing) {
-      if (existing.dataset?.loaded === "1" || existing.sheet) return Promise.resolve();
-      return new Promise((resolve, reject) => {
-        existing.addEventListener("load", () => { if (existing.dataset) existing.dataset.loaded = "1"; resolve(); }, { once: true });
-        existing.addEventListener("error", () => {
-          try { existing.remove?.(); } catch {}
-          reject(new Error("share-card.css failed"));
-        }, { once: true });
-      });
-    }
+    if (existing && (existing.dataset?.loaded === "1" || existing.sheet)) return Promise.resolve();
     return new Promise((resolve, reject) => {
-      const link = document.createElement("link");
-      link.rel = "stylesheet";
-      link.href = url;
-      if (link.dataset) link.dataset.shareCardCss = "1";
+      const link = existing || document.createElement("link");
+      if (!existing) {
+        link.rel = "stylesheet";
+        link.href = url;
+        if (link.dataset) link.dataset.shareCardCss = "1";
+      }
       link.addEventListener("load", () => { if (link.dataset) link.dataset.loaded = "1"; resolve(); }, { once: true });
       link.addEventListener("error", () => {
         try { link.remove?.(); } catch {}
         reject(new Error("share-card.css failed"));
       }, { once: true });
-      const customLink = document.querySelector?.('link[rel="stylesheet"][href*="custom.css"]');
-      if (customLink?.parentNode) customLink.parentNode.insertBefore(link, customLink);
-      else (document.head || document.documentElement).appendChild(link);
+      if (!existing) {
+        const customLink = document.querySelector?.('link[rel="stylesheet"][href*="custom.css"]');
+        if (customLink?.parentNode) customLink.parentNode.insertBefore(link, customLink);
+        else (document.head || document.documentElement).appendChild(link);
+      }
     });
   }
   function loadShareCardScript(url) {
@@ -4191,9 +4128,10 @@
   function openShareCardForEntry(entryId) {
     const id = String(entryId || "");
     const opts = arguments[1] && typeof arguments[1] === "object" ? arguments[1] : null;
-    if (window.__collieShareCard?.open && isShareCardStyleReady()) {
-      window.__collieShareCard?.init?.({ getContext: resolveShareCardContext, toast });
-      window.__collieShareCard?.open?.(id, opts);
+    const sc = window.__collieShareCard;
+    if (sc?.open && isShareCardStyleReady()) {
+      sc.init?.({ getContext: resolveShareCardContext, toast });
+      sc.open(id, opts);
       return Promise.resolve(true);
     }
     const seq = ++shareCardOpenSeq;
@@ -6035,26 +5973,21 @@
   function syncSuperCiteSuggest(opts = null) {
     const inp = $("#super-input");
     if (!inp) return false;
-    if (view !== "collie") {
+    const closeCite = () => {
       if (citeSuggestState.open || citeSuggestState.dismissedHashPos !== -1) closeSuperCiteSuggest({ clearDismiss: true });
       return false;
-    }
+    };
+    if (view !== "collie") return closeCite();
     const ime = inp._imeTracker;
     if (!opts?.force && (ime?.composing || superComposing)) {
       return isSuperCiteSuggestOpen();
     }
     const val = String(inp.value || "");
-    if (!val.includes("#")) {
-      if (citeSuggestState.open || citeSuggestState.dismissedHashPos !== -1) closeSuperCiteSuggest({ clearDismiss: true });
-      return false;
-    }
+    if (!val.includes("#")) return closeCite();
     const caretStart = typeof inp.selectionStart === "number" ? inp.selectionStart : val.length;
     const caretEnd = typeof inp.selectionEnd === "number" ? inp.selectionEnd : caretStart;
     const trig = extractHashCiteTrigger(val, caretStart, caretEnd);
-    if (!trig) {
-      if (citeSuggestState.open || citeSuggestState.dismissedHashPos !== -1) closeSuperCiteSuggest({ clearDismiss: true });
-      return false;
-    }
+    if (!trig) return closeCite();
     if (isCompetingSlashMenuOpen(inp)) {
       if (citeSuggestState.open) closeSuperCiteSuggest();
       return false;

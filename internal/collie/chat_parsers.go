@@ -1,6 +1,7 @@
 package collie
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"regexp"
@@ -138,7 +139,11 @@ func (t *transcript) claudeLine(line []byte) bool {
 			} `json:"origin"`
 		} `json:"attachment"`
 	}
-	if json.Unmarshal(line, &e) != nil || e.Sidechain {
+	if err := json.Unmarshal(line, &e); err != nil {
+		t.parseErr = true
+		return false
+	}
+	if e.Sidechain {
 		return false
 	}
 	tsMs := parseTimestampMs(e.Timestamp)
@@ -229,7 +234,10 @@ func (t *transcript) claudeLine(line []byte) bool {
 			IsError   bool            `json:"is_error"`
 			Source    imageSource     `json:"source"`
 		}
-		json.Unmarshal(e.Message.Content, &blocks)
+		if json.Unmarshal(e.Message.Content, &blocks) != nil {
+			t.parseErr = true
+			return false
+		}
 		changed := false
 		var text []string
 		for _, b := range blocks {
@@ -275,7 +283,15 @@ func (t *transcript) claudeLine(line []byte) bool {
 			Name     string          `json:"name"`
 			Input    json.RawMessage `json:"input"`
 		}
-		json.Unmarshal(e.Message.Content, &blocks)
+		if raw := bytes.TrimSpace(e.Message.Content); len(raw) > 0 && !bytes.Equal(raw, []byte("null")) {
+			if json.Unmarshal(raw, &blocks) != nil {
+				var s string
+				if json.Unmarshal(raw, &s) != nil {
+					t.parseErr = true
+					return false
+				}
+			}
+		}
 		changed := false
 		for bi, b := range blocks {
 			switch b.Type {
@@ -392,12 +408,25 @@ func (t *transcript) codexLine(line []byte) bool {
 			Output    json.RawMessage `json:"output"`
 		} `json:"payload"`
 	}
-	if json.Unmarshal(line, &e) != nil {
+	if err := json.Unmarshal(line, &e); err != nil {
+		t.parseErr = true
 		return false
 	}
 	tsMs := parseTimestampMs(e.Timestamp)
 	p := e.Payload
 	if e.Type == "event_msg" {
+		if p.Type == "user_message" {
+			if !t.strict {
+				return false
+			}
+			msg := strings.TrimSpace(p.Message)
+			if msg == "" || noise(msg) {
+				return false
+			}
+			t.finishRunningThoughts(tsMs)
+			t.add(&Message{Kind: "user", Text: p.Message, StartedAt: tsMs})
+			return true
+		}
 		if p.Type != "error" {
 			return false
 		}
@@ -458,15 +487,29 @@ func (t *transcript) codexLine(line []byte) bool {
 		if p.Role == "assistant" {
 			t.noteRawAssistant(tsMs)
 		}
-		var blocks []struct {
-			Text string `json:"text"`
-		}
-		json.Unmarshal(p.Content, &blocks)
 		var parts []string
-		for _, b := range blocks {
-			if p.Role == "assistant" || !noise(b.Text) {
-				if strings.TrimSpace(b.Text) != "" {
-					parts = append(parts, b.Text)
+		if raw := bytes.TrimSpace(p.Content); len(raw) > 0 && !bytes.Equal(raw, []byte("null")) {
+			var blocks []struct {
+				Text string `json:"text"`
+			}
+			if json.Unmarshal(raw, &blocks) == nil {
+				for _, b := range blocks {
+					if p.Role == "assistant" || !noise(b.Text) {
+						if strings.TrimSpace(b.Text) != "" {
+							parts = append(parts, b.Text)
+						}
+					}
+				}
+			} else {
+				var s string
+				if json.Unmarshal(raw, &s) != nil {
+					t.parseErr = true
+					return false
+				}
+				if p.Role == "assistant" || !noise(s) {
+					if strings.TrimSpace(s) != "" {
+						parts = append(parts, s)
+					}
 				}
 			}
 		}
@@ -549,7 +592,8 @@ func (t *transcript) agyLine(line []byte) bool {
 			Args json.RawMessage `json:"args"`
 		} `json:"tool_calls"`
 	}
-	if json.Unmarshal(line, &e) != nil {
+	if err := json.Unmarshal(line, &e); err != nil {
+		t.parseErr = true
 		return false
 	}
 	tsMs := parseTimestampMs(e.CreatedAt)
@@ -691,7 +735,8 @@ func agyOutput(s string) string {
 // acpLine parses one incremental event line persisted by `collie _bridge <kind>`.
 func (t *transcript) acpLine(line []byte) bool {
 	var e acpLogEntry
-	if json.Unmarshal(line, &e) != nil {
+	if err := json.Unmarshal(line, &e); err != nil {
+		t.parseErr = true
 		return false
 	}
 	switch e.Type {
@@ -813,6 +858,9 @@ func (t *transcript) acpLine(line []byte) bool {
 			m.Category = cat
 		}
 		if strings.TrimSpace(e.Input) != "" || len(e.Locations) > 0 {
+			if trimmed := strings.TrimSpace(e.Input); trimmed != "" {
+				m.rawCmd = trimmed
+			}
 			sum, det := acpToolSummary(m.Name, m.Category, e.Input, e.Locations)
 			if sum != "" {
 				m.Input = sum
@@ -892,7 +940,8 @@ func (t *transcript) cursorTranscriptLine(line []byte) bool {
 			Content json.RawMessage `json:"content"`
 		} `json:"message"`
 	}
-	if json.Unmarshal(line, &e) != nil {
+	if err := json.Unmarshal(line, &e); err != nil {
+		t.parseErr = true
 		return false
 	}
 	if e.Type == "turn_ended" {
@@ -931,6 +980,7 @@ func (t *transcript) cursorTranscriptLine(line []byte) bool {
 			Input json.RawMessage `json:"input"`
 		}
 		if json.Unmarshal(e.Message.Content, &blocks) != nil {
+			t.parseErr = true
 			return false
 		}
 		changed := false

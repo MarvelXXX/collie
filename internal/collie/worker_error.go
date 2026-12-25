@@ -1831,9 +1831,15 @@ func (sp *Super) noteWorkerPrompted(paneOrName string) {
 	if w == nil {
 		return
 	}
-	before, retries, lastError := w.Status, w.RetryCount, w.LastError
+	before, retries, lastError, invBefore := w.Status, w.RetryCount, w.LastError, w.ReportInvalidatedAt
+	if w.Hibernating {
+		if sp.recordWorkerPromptDuringHibernationLocked(w, now) || !w.ReportInvalidatedAt.Equal(invBefore) {
+			sp.changedLocked()
+		}
+		return
+	}
 	if sp.transitionWorkerPromptLocked(w, workerTransitionManualPrompt, now) &&
-		(w.Status != before || w.RetryCount != retries || w.LastError != lastError) {
+		(w.Status != before || w.RetryCount != retries || w.LastError != lastError || !w.ReportInvalidatedAt.Equal(invBefore)) {
 		sp.changedLocked()
 	}
 }

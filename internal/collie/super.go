@@ -64,6 +64,7 @@ type Super struct {
 	nowFn                     func() time.Time                                                                                  // optional deterministic test clock (defaults to time.Now)
 	hubStartAt                time.Time                                                                                         // process startup time; bounds post-restart screen-silence detection
 	flushSaveFn               func(db *sql.DB, st *State, deletedTimers []string, cache *flushCache) (map[string]string, error) // optional test hook; defaults to saveStateCachedWithSearchDelta
+	flushInSaveFn             atomic.Bool
 	herdrWasDown              bool                                                                                              // local herdr was unreachable on a prior tick
 	hubBinding                hubDBBinding
 	workerRecoveryBlocked     bool
@@ -204,6 +205,7 @@ type workerRuntime struct {
 	workerBaseline             map[string]workerTurnBaseline     // worker → watermark before current turn (blocks stale resume replay)
 	workerPendingAck           map[string]pendingWorkerDelivery  // worker → post-delivery consumption verification state
 	workerReportState          map[string]workerReportTrack      // worker → post-report activity tracker for automatic mid-turn vs closing detection
+	workerReportRetireVetoes   map[string]workerReportRetireVeto // worker → post-report auto-release veto that survives settlement until a newer report or generation
 	workerStaleWorking         map[string]workerStaleWorkingMark // worker → stale herdr "working" status override after mid-response API error
 	workerBridgeIdleProbe      map[string]workerBridgeIdleState  // bridge/ACP/Pi worker → static clean-prompt observation while herdr reports "working"
 	workerBridgeStaleThreshold time.Duration                     // optional test override for bridge/ACP/Pi worker stale-working self-heal threshold
@@ -219,6 +221,8 @@ type workerRuntime struct {
 	workerOneShotGen           map[string]uint64             // worker → monotonic generation for pending oneshot auto-hibernate
 	workerOneShotTimers        map[string]*time.Timer        // worker → grace timer before oneshot auto-hibernate
 	workerOneShotCancels       map[string]context.CancelFunc // worker → cancels in-flight oneshot drain/hibernation
+	workerOneShotReportAt      map[string]time.Time          // worker → reportAt bound to pending/in-flight oneshot retire
+	workerOneShotRef           map[string]workerRef          // worker → workerRef bound to pending/in-flight oneshot retire
 	workerOneShotGrace         time.Duration                 // optional test override for oneshot post-report grace window
 	workerOneShotWG            sync.WaitGroup                // tracks active oneshot auto-hibernate goroutines
 	autoInFlight               map[string]int                // machine ID -> in-flight --machine auto spawns not yet in st.Workers
@@ -444,7 +448,8 @@ type workerReportTrack struct {
 	turnAt            time.Time // sp.workerTurnAt[name] at the time of Report()
 	paneID            string    // worker's pane ID when tracked
 	oneShotDone       bool      // true when `report --done` requested oneshot auto-hibernate for this report
-	lifecycleWorked   bool      // authoritative post-report lifecycle activity (blocked dialog, waiting bg work)
+	lifecycleWorked   bool      // confirmed post-report work (new turn, blocked dialog, prompt, retry, tool activity)
+	waitingBg         bool      // transiently settled into waiting due to detected background work (clears dedup, does not veto oneshot retire)
 	screenWorked      bool      // screen-level post-report work observed while no local transcript is available
 	screenInitialized bool      // true once first post-report working screen was sampled
 	sawReportOnScreen bool      // true if a `collie report` command line was observed on screen
@@ -452,6 +457,19 @@ type workerReportTrack struct {
 	lastRev           uint64    // latest observed pane revision while working after Report()
 	lastTool          string    // bottom-most non-report tool header observed on screen
 	screenChanges     int       // distinct progressHash updates after the initial post-report working sample
+}
+
+// workerReportRetireVeto decouples auto-release authorization veto from
+// workerReportState's turn-settlement notification dedup lifecycle. Once
+// substantive post-report work is confirmed for (generation, reportAt), a
+// subsequent waiting->idle/done settlement clears workerReportState for future
+// turns while retaining the veto here so the stale report cannot authorize
+// topic release, oneshot retirement, or waiting GC.
+type workerReportRetireVeto struct {
+	generation    uint64
+	reportAt      time.Time
+	confirmedWork bool // lifecycleWorked or confirmed post-report tool work (cannot be overridden by transcript)
+	screenWorked  bool // screen-level post-report activity (vetoes when no transcript confirms idle)
 }
 
 const (
@@ -766,9 +784,10 @@ func newSuper(s *Server, dir string) (*Super, error) {
 			workerPromptAt:        map[string]time.Time{},
 			workerBlockedActivity: map[string]workerBlockedActivity{},
 			workerBaseline:        map[string]workerTurnBaseline{},
-			workerPendingAck:      map[string]pendingWorkerDelivery{},
-			workerReportState:     map[string]workerReportTrack{},
-			gc:                    workerGCState{startedAt: time.Now()},
+			workerPendingAck:         map[string]pendingWorkerDelivery{},
+			workerReportState:        map[string]workerReportTrack{},
+			workerReportRetireVetoes: map[string]workerReportRetireVeto{},
+			gc:                       workerGCState{startedAt: time.Now()},
 		},
 		deliveryQueue: deliveryQueue{
 			routerWakeCh: make(chan struct{}, 1),
@@ -1361,10 +1380,17 @@ func (sp *Super) flushLocked(force bool, mutateSnap func(*State), applyOnSuccess
 	}
 	sp.mu.Unlock()
 
+	isHook := saveFn != nil
 	if saveFn == nil {
 		saveFn = saveStateCachedWithSearchDelta
 	}
+	if isHook {
+		sp.flushInSaveFn.Store(true)
+	}
 	searchDelta, err := saveFn(sp.db, snap, delTimers, workCache)
+	if isHook {
+		sp.flushInSaveFn.Store(false)
+	}
 	if err != nil {
 		log.Printf("save state: %v", err)
 		return err

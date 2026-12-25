@@ -40,6 +40,8 @@ func (sp *Super) cancelWorkerOneShotRetireLocked(name string) {
 		cancel()
 		delete(sp.workerOneShotCancels, name)
 	}
+	delete(sp.workerOneShotReportAt, name)
+	delete(sp.workerOneShotRef, name)
 }
 
 func (sp *Super) cancelAllWorkerOneShotRetires() {
@@ -76,11 +78,25 @@ func (sp *Super) scheduleWorkerOneShotRetireLocked(w *Worker, reportAt time.Time
 		sp.workerOneShotTimers = map[string]*time.Timer{}
 		sp.workerOneShotCancels = map[string]context.CancelFunc{}
 	}
+	if sp.workerOneShotReportAt == nil {
+		sp.workerOneShotReportAt = map[string]time.Time{}
+	}
+	if sp.workerOneShotRef == nil {
+		sp.workerOneShotRef = map[string]workerRef{}
+	}
 	name := w.Name
+	ref := sp.workerRefLocked(w)
+	// Idempotent re-entry for the same worker generation/binding and report:
+	// frequent waiting rechecks must not postpone or reset an armed grace timer.
+	if (sp.workerOneShotTimers[name] != nil || sp.workerOneShotCancels[name] != nil) &&
+		sp.workerOneShotRef[name] == ref && sp.workerOneShotReportAt[name].Equal(reportAt) {
+		return
+	}
 	sp.cancelWorkerOneShotRetireLocked(name)
 	sp.workerOneShotGen[name]++
 	gen := sp.workerOneShotGen[name]
-	ref := sp.workerRefLocked(w)
+	sp.workerOneShotReportAt[name] = reportAt
+	sp.workerOneShotRef[name] = ref
 	grace := sp.workerOneShotGraceLocked()
 	sp.workerOneShotWG.Add(1)
 	sp.workerOneShotTimers[name] = time.AfterFunc(grace, func() {
@@ -103,55 +119,99 @@ func (sp *Super) verifyOneShotRetireLocked(ref workerRef, gen uint64, reportAt t
 	if !allowOwnClosing && sp.gc.closing[ref.name] != nil {
 		return nil, false
 	}
-	if w.ReportAt.IsZero() || !w.ReportAt.Equal(reportAt) || isBlockedWorkerReport(w.LastReport) {
+	if !workerReportMatchesBinding(w, reportAt) || isBlockedWorkerReport(w.LastReport) {
 		return nil, false
 	}
+	// `waiting` is allowed: it means the settlement probe observed background
+	// activity, which can be a false positive (e.g. a resident agent MCP/relay
+	// sidecar). The retire run re-validates with waitForPostReportDrain, the
+	// live pane status, workerGCQuiet (footer + process tree) and, for local
+	// panes, the structured transcript before hibernating.
 	switch w.Status {
-	case workerStatusStarting, workerStatusBlocked, workerStatusWaiting, workerStatusError, workerStatusRetrying:
+	case workerStatusStarting, workerStatusBlocked, workerStatusError, workerStatusRetrying:
 		return nil, false
+	}
+	if w.Status == workerStatusWaiting {
+		// Ordinary waiting workers are reusable session pools and must not be
+		// retired through the oneshot path. Only spawn --oneshot workers or a
+		// non-oneshot worker that explicitly submitted `report --done` may pass.
+		if !w.OneShot {
+			rt, ok := sp.workerReportState[ref.name]
+			if !ok || !rt.reportAt.Equal(reportAt) || !rt.oneShotDone {
+				return nil, false
+			}
+		}
 	}
 	if sp.workerTurnAt[ref.name].After(reportAt) ||
 		sp.workerPromptAt[ref.name].After(reportAt) ||
 		sp.gc.activity[ref.name].After(reportAt) ||
-		hasTriggerForWorkerAfterLocked(sp.st.Triggers, ref.name, reportAt) {
+		hasTriggerForWorkerAfterLocked(sp.st.Triggers, ref.name, reportAt) ||
+		sp.workerHasQueuedTriggerLocked(ref.name) {
 		return nil, false
 	}
-	if rt, ok := sp.workerReportState[ref.name]; ok && rt.reportAt.Equal(reportAt) {
-		if rt.lifecycleWorked {
-			return nil, false
-		}
-		if rt.screenWorked && !ignoreScreenWorked {
-			return nil, false
-		}
+	if sp.workerReportRetireVetoedLocked(w, reportAt, ignoreScreenWorked) {
+		return nil, false
 	}
 	return w, true
 }
 
 func (sp *Super) resolveWorkerSessionForRetire(ctx context.Context, wk *Worker) string {
+	sess, _, _ := sp.resolveWorkerSessionForRetireCheck(ctx, wk)
+	return sess
+}
+
+func (sp *Super) resolveWorkerSessionForRetireCheck(ctx context.Context, wk *Worker) (session string, liveWorked, sessionConflict bool) {
 	if wk == nil {
-		return ""
+		return "", false, false
 	}
 	if s := strings.TrimSpace(wk.Session); s != "" {
-		return s
+		return s, false, false
 	}
 	if sp == nil || sp.s == nil || wk.PaneID == "" {
-		return ""
+		return "", false, false
 	}
 	if sp.s.herdr != nil {
-		if agents, _, err := sp.s.herdr.AgentsWithStatus(ctx); err == nil {
+		machine := firstNonEmpty(wk.Machine, machineOf(wk.PaneID))
+		if agents, err := sp.s.herdr.AgentsOnMachine(ctx, machine); err == nil {
 			for _, a := range agents {
-				if a.PaneID == wk.PaneID && a.Session != nil {
-					if s := strings.TrimSpace(sessionID(a.Session.Kind, a.Session.Value)); s != "" {
-						return s
+				if a.PaneID != wk.PaneID {
+					continue
+				}
+				sessVal := ""
+				if a.Session != nil {
+					sessVal = sessionID(a.Session.Kind, a.Session.Value)
+				}
+				la := liveAgent{
+					Pane:      a.PaneID,
+					Name:      deref(a.Name),
+					Workspace: a.WorkspaceID,
+					Kind:      deref(a.Agent),
+					Status:    a.AgentStatus,
+					Session:   sessVal,
+				}
+				if !workerMatchesLivePane(wk, la, time.Time{}) || !sp.s.workerKindMatchesLive(wk.Kind, la.Kind) {
+					continue
+				}
+				if la.Status == workerStatusWorking || la.Status == workerStatusBlocked {
+					liveWorked = true
+				}
+				if s := strings.TrimSpace(la.Session); s != "" {
+					if session == "" {
+						session = s
+					} else if session != s {
+						sessionConflict = true
 					}
 				}
+			}
+			if liveWorked || sessionConflict || session != "" {
+				return session, liveWorked, sessionConflict
 			}
 		}
 	}
 	local, m := split(wk.PaneID)
 	sess := strings.TrimSpace(sp.s.titlesFor(m, ctx)[local].Session)
 	if sess != "" || m != "" {
-		return sess
+		return sess, liveWorked, sessionConflict
 	}
 	txKind := sp.s.resolveTranscriptKind(wk.Kind)
 	switch txKind {
@@ -174,7 +234,7 @@ func (sp *Super) resolveWorkerSessionForRetire(ctx context.Context, wk *Worker) 
 			}
 		}
 	}
-	return strings.TrimSpace(sess)
+	return strings.TrimSpace(sess), liveWorked, sessionConflict
 }
 
 func (sp *Super) runWorkerOneShotRetire(ref workerRef, gen uint64, reportAt time.Time) {
@@ -194,8 +254,6 @@ func (sp *Super) runWorkerOneShotRetire(ref workerRef, gen uint64, reportAt time
 		sp.mu.Unlock()
 		return
 	}
-	rt, hasReportTrack := sp.workerReportState[name]
-	hasMatchingReportTrack := hasReportTrack && rt.reportAt.Equal(reportAt)
 	base := sp.workerBaseline[name]
 	turnAt := sp.workerTurnAt[name]
 	if sp.gc.closing == nil {
@@ -216,6 +274,8 @@ func (sp *Super) runWorkerOneShotRetire(ref workerRef, gen uint64, reportAt time
 		sp.mu.Lock()
 		if sp.workerOneShotGen[name] == gen {
 			delete(sp.workerOneShotCancels, name)
+			delete(sp.workerOneShotReportAt, name)
+			delete(sp.workerOneShotRef, name)
 		}
 		if cur := sp.gc.closing[name]; cur != nil && cur.generation == ref.generation {
 			delete(sp.gc.closing, name)
@@ -229,61 +289,91 @@ func (sp *Super) runWorkerOneShotRetire(ref workerRef, gen uint64, reportAt time
 	// Let the worker finish flushing its closing assistant reply cleanly.
 	// If drain times out, hits a blocked dialog, or gets canceled (e.g. via send),
 	// leave the worker alive rather than interrupting active work.
-	if needInterrupt := sp.s.waitForPostReportDrain(ctx, &wkCopy, cfg); ctx.Err() != nil || needInterrupt {
+	if needInterrupt, persistVeto := sp.s.waitForPostReportDrainResult(ctx, &wkCopy, cfg); ctx.Err() != nil || needInterrupt {
+		if persistVeto {
+			sp.persistConfirmedPostReportWorkVeto(ref, reportAt)
+		}
 		return
 	}
 
-	panes, err := sp.s.herdr.PanesOnMachine(ctx, firstNonEmpty(wkCopy.Machine, machineOf(wkCopy.PaneID)))
-	if err != nil {
-		return
-	}
-	wsCount := 0
-	var target *Pane
-	for i := range panes {
-		if panes[i].WorkspaceID == wkCopy.WorkspaceID {
-			wsCount++
-			if panes[i].ID == wkCopy.PaneID {
-				target = &panes[i]
-			}
+	attemptSession := strings.TrimSpace(wkCopy.Session)
+	liveChk := sp.verifyLivePaneForHibernationCheck(ctx, &wkCopy, attemptSession, false)
+	if liveChk.err != nil || !liveChk.ok {
+		if liveChk.sessionConflict || liveChk.liveWorked {
+			sp.persistConfirmedPostReportWorkVeto(ref, reportAt)
 		}
-	}
-	if wsCount != 1 || target == nil || target.AgentStatus == "working" || target.AgentStatus == "waiting" || target.AgentStatus == "blocked" {
 		return
+	}
+	if attemptSession == "" && liveChk.observedSession != "" {
+		attemptSession = liveChk.observedSession
 	}
 	cand := workerGCCandidate{
 		workerRef: ref,
 		kind:      wkCopy.Kind,
 	}
-	if !sp.workerGCQuiet(ctx, cand) {
-		return
-	}
-
-	// When a hub-local worker still has an active post-report tracker (e.g.
-	// reported while already idle/done before workerSettled cleared it), verify
-	// against the structured local transcript: confirmed no post-report tool
-	// work overrides screenWorked, while real post-report tool work aborts.
-	txConfirmedIdle := false
-	if localPane && hasMatchingReportTrack {
-		outcome := sp.inspectWorkerTurnOutcome(ctx, &wkCopy, base, reportAt, turnAt, false)
-		if outcome.hasTranscript {
-			if outcome.txPostReportWorked {
-				return
+	screen, quiet := sp.workerGCQuietScreen(ctx, cand)
+	if !quiet {
+		if screen != "" {
+			wkProbe := cloneWorkerWithSession(&wkCopy, attemptSession)
+			if worked, sessConf := sp.confirmScreenPostReportWork(ctx, &wkProbe, base, reportAt, turnAt, screen); worked || sessConf {
+				sp.persistConfirmedPostReportWorkVeto(ref, reportAt)
 			}
-			txConfirmedIdle = true
 		}
-	}
-
-	sess := sp.resolveWorkerSessionForRetire(ctx, &wkCopy)
-	if sess == "" {
-		log.Printf("worker oneshot: skipping auto-hibernate for %s (no resumable session id yet)", name)
 		return
 	}
+
+	sess := strings.TrimSpace(wkCopy.Session)
+	if sess == "" {
+		var liveWorked, sessConf bool
+		sess, liveWorked, sessConf = sp.resolveWorkerSessionForRetireCheck(ctx, &wkCopy)
+		if liveWorked || sessConf {
+			sp.persistConfirmedPostReportWorkVeto(ref, reportAt)
+			return
+		}
+		if sess == "" {
+			log.Printf("worker oneshot: skipping auto-hibernate for %s (no resumable session id yet)", name)
+			return
+		}
+		if attemptSession != "" && sess != attemptSession {
+			// Observed two distinct non-empty sessions (A -> B) for the same
+			// report during provisional first fill: reject and invalidate.
+			sp.persistConfirmedPostReportWorkVeto(ref, reportAt)
+			return
+		}
+		attemptSession = sess
+	}
+
+	// Always verify hub-local panes against the structured local transcript for
+	// the current report — even when no in-memory tracker exists (e.g. waiting
+	// worker restored after a Hub restart) — and check screen post-report tool
+	// headers when confirmed that no structured transcript exists.
+	wkProbe := cloneWorkerWithSession(&wkCopy, attemptSession)
+	ev := sp.checkPostReportEvidence(ctx, &wkProbe, base, reportAt, turnAt, screen)
+	if !ev.clear {
+		if ev.confirmedWork || ev.sessionConflict {
+			sp.persistConfirmedPostReportWorkVeto(ref, reportAt)
+		}
+		return
+	}
+	var prevTx *postReportTxSnapshot
+	if ev.hasReliableTx {
+		snap := ev.txSnap
+		prevTx = &snap
+	}
+	txConfirmedIdle := ev.txConfirmedIdle
 
 	// Phase 1: re-verify and persist Hibernating=true BEFORE closing workspace.
+	// Keep `waiting` status intact across DB flush so any post-flush veto or
+	// late report rolls back cleanly without losing waiting state or overwriting
+	// newer updates.
 	now := sp.now()
 	sp.mu.Lock()
 	w, ok = sp.verifyOneShotRetireLocked(ref, gen, reportAt, true, txConfirmedIdle)
 	if !ok || ctx.Err() != nil {
+		sp.mu.Unlock()
+		return
+	}
+	if w.Session == "" && sp.sessionOwnedByOtherWorkerLocked(workerMachineID(w), w.Kind, attemptSession, w.Name) {
 		sp.mu.Unlock()
 		return
 	}
@@ -293,39 +383,102 @@ func (sp *Super) runWorkerOneShotRetire(ref workerRef, gen uint64, reportAt time
 			return
 		}
 	}
-	if !sp.beginWorkerHibernationLocked(w, sess, false) {
+	origSession := w.Session
+	if !sp.beginWorkerHibernationLocked(w, attemptSession, false) {
 		sp.mu.Unlock()
 		return
 	}
 	ref = sp.workerRefLocked(w)
+	wkCopy = cloneWorkerWithSession(w, "")
+	provisionalSession := origSession == "" && wkCopy.Session != ""
 	sp.changedLocked()
 	hasDB := sp.db != nil
 	sp.mu.Unlock()
+	preCloseAbort := func(sessionConflict, confirmedWork bool) workerHibernationAbortOpts {
+		opts := workerHibernationAbortOpts{
+			revert:         true,
+			restoreSession: provisionalSession,
+			prevSession:    origSession,
+		}
+		if (sessionConflict || confirmedWork) && !reportAt.IsZero() {
+			opts.invalidateReportAt = reportAt
+		}
+		return opts
+	}
 	if hasDB {
-		sp.flush()
+		if err := sp.flushErr(); err != nil {
+			log.Printf("worker oneshot: aborting hibernate for %s (phase 1 persist failed): %v", name, err)
+			sp.abortWorkerHibernationWithOpts(ref, preCloseAbort(false, false), sp.now())
+			return
+		}
 	}
 
-	// Re-check after DB flush in case `collie send` raced with Phase 1.
-	if ctx.Err() != nil || !sp.workerGCQuiet(ctx, cand) {
-		sp.abortWorkerHibernation(ref, true, sp.now())
+	// Re-check live pane, single-pane workspace, identity/session, footer/proc
+	// quietness, post-report transcript/screen evidence, and in-memory state
+	// after DB flush in case node state, transcripts, or reports changed while
+	// persistence was in flight.
+	if ctx.Err() != nil {
+		sp.abortWorkerHibernationWithOpts(ref, preCloseAbort(false, false), sp.now())
+		return
+	}
+	if liveChk := sp.verifyLivePaneForHibernationCheck(ctx, &wkCopy, wkCopy.Session, false); liveChk.err != nil || !liveChk.ok {
+		sp.abortWorkerHibernationWithOpts(ref, preCloseAbort(liveChk.sessionConflict, liveChk.liveWorked), sp.now())
+		return
+	}
+	screen, quiet = sp.workerGCQuietScreen(ctx, cand)
+	if !quiet {
+		worked, sessConf := sp.confirmScreenPostReportWork(ctx, &wkCopy, base, reportAt, turnAt, screen)
+		sp.abortWorkerHibernationWithOpts(ref, preCloseAbort(sessConf, worked), sp.now())
+		return
+	}
+	ev = sp.checkPostReportEvidenceWithPrev(ctx, &wkCopy, base, reportAt, turnAt, screen, prevTx)
+	txConfirmedIdle = ev.txConfirmedIdle
+	if !ev.clear {
+		sp.abortWorkerHibernationWithOpts(ref, preCloseAbort(ev.sessionConflict, ev.confirmedWork), sp.now())
 		return
 	}
 	sp.mu.Lock()
 	cur := sp.workerForRefLocked(ref)
-	stillReady := cur != nil && cur.Hibernating && !cur.Stopped && !cur.Ended &&
+	stillReady := cur != nil && cur.Hibernating && !cur.Stopped && !cur.Ended && !cur.Keep &&
 		sp.workerOneShotGen[name] == gen &&
+		workerReportMatchesBinding(cur, reportAt) && !isBlockedWorkerReport(cur.LastReport) &&
+		!sp.workerTurnAt[name].After(reportAt) &&
+		!sp.workerPromptAt[name].After(reportAt) &&
 		!sp.gc.activity[name].After(reportAt) &&
-		!hasTriggerForWorkerAfterLocked(sp.st.Triggers, name, reportAt)
+		!hasTriggerForWorkerAfterLocked(sp.st.Triggers, name, reportAt) &&
+		!sp.workerHasQueuedTriggerLocked(name) &&
+		!sp.workerReportRetireVetoedLocked(cur, reportAt, txConfirmedIdle) &&
+		ctx.Err() == nil
+	if stillReady {
+		stillReady = sp.enterIrreversibleCloseLocked(wkCopy.PaneID)
+	}
+	if stillReady {
+		cur.HibernationClosePending = true
+		sp.changedLocked()
+	}
 	sp.mu.Unlock()
 	if !stillReady {
-		sp.abortWorkerHibernation(ref, true, sp.now())
+		sp.abortWorkerHibernationWithOpts(ref, preCloseAbort(false, false), sp.now())
 		return
+	}
+	defer sp.leaveIrreversibleClose(wkCopy.PaneID)
+	if hasDB {
+		if err := sp.flushErr(); err != nil {
+			log.Printf("worker oneshot: aborting hibernate for %s (close-pending persist failed): %v", name, err)
+			sp.abortWorkerHibernationWithOpts(ref, preCloseAbort(false, false), sp.now())
+			return
+		}
 	}
 
 	// Phase 2: close herdr workspace (lossless; preserves Session & transcript).
 	if closeErr := sp.s.herdr.Call(ctx, "workspace.close", map[string]any{"workspace_id": wkCopy.WorkspaceID}, nil); closeErr != nil && !isHerdrNotFoundErr(closeErr) {
 		var he *HerdrError
-		sp.abortWorkerHibernation(ref, errors.As(closeErr, &he), sp.now())
+		if errors.As(closeErr, &he) {
+			sp.abortWorkerHibernationWithOpts(ref, preCloseAbort(false, false), sp.now())
+		} else {
+			sp.markClosePending(ref, wkCopy.PaneID)
+			sp.abortWorkerHibernation(ref, false, sp.now())
+		}
 		return
 	}
 	sp.finalizeHibernatedWorker(ref, "oneshot 自动休眠", false, sp.now())

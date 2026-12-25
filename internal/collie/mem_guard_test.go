@@ -518,8 +518,13 @@ func TestMemGuardWarningAndCriticalEndToEnd(t *testing.T) {
 		{name: "wk-busy", paneID: "w5:p1", wsID: "w5", kind: "claude", status: "working", sess: "s5", screen: "Working"},
 	}}
 	_, sp := newWorkerGCTestEnv(t, local, nil)
+	pid1 := startTestIdleShellPID(t)
+	pid2 := startTestIdleShellPID(t)
+	pid3 := startTestIdleShellPID(t)
+	pid4 := startTestIdleShellPID(t)
+	pid5 := startTestIdleShellPID(t)
 	sp.s.herdr.local.conn = newRSSMockConn(local, map[string]int{
-		"w1:p1": 101, "w2:p1": 102, "w3:p1": 103, "w4:p1": 104, "w5:p1": 105,
+		"w1:p1": pid1, "w2:p1": pid2, "w3:p1": pid3, "w4:p1": pid4, "w5:p1": pid5,
 	})
 	sp.st.Settings.NotifyWebhook = "http://127.0.0.1:1/noop"
 	sp.st.Workers = map[string]*Worker{
@@ -538,7 +543,7 @@ func TestMemGuardWarningAndCriticalEndToEnd(t *testing.T) {
 	warnSample := HostMemorySample{TotalBytes: 64 * herdrGiB, AvailableBytes: 7 * herdrGiB}
 	sp.memGuard.readHostFn = func() (HostMemorySample, bool) { return warnSample, true }
 	sp.memGuard.readTreeRSSFn = func(pids []int) map[int]uint64 {
-		return map[int]uint64{104: 2 * herdrGiB, 105: 9 * herdrGiB}
+		return map[int]uint64{pid4: 2 * herdrGiB, pid5: 9 * herdrGiB}
 	}
 	sp.evaluateMachineMemory(ctx, "", "hub", live, answered, now)
 	sp.evaluateMachineMemory(ctx, "", "hub", live, answered, now.Add(15*time.Second))

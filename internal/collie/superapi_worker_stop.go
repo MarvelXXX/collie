@@ -161,8 +161,16 @@ func (s *Server) probePaneStopState(ctx context.Context, paneID string) (alive, 
 // when the pane still needs an Esc interrupt (timeout, blocked dialog, or
 // canceled context) and false once the turn has settled cleanly.
 func (s *Server) waitForPostReportDrain(ctx context.Context, wk *Worker, cfg stopDrainTimings) bool {
+	needInterrupt, _ := s.waitForPostReportDrainResult(ctx, wk, cfg)
+	return needInterrupt
+}
+
+// waitForPostReportDrainResult behaves like waitForPostReportDrain and also
+// reports persistVeto=true when the drain observed an explicit blocked dialog
+// or timed out while the pane was still actively working.
+func (s *Server) waitForPostReportDrainResult(ctx context.Context, wk *Worker, cfg stopDrainTimings) (needInterrupt, persistVeto bool) {
 	if s.herdr == nil || wk.PaneID == "" || cfg.maxWait <= 0 {
-		return true
+		return true, false
 	}
 	deadline := time.Now().Add(cfg.maxWait)
 	canonKind := kinds[wk.Kind]
@@ -171,7 +179,7 @@ func (s *Server) waitForPostReportDrain(ctx context.Context, wk *Worker, cfg sto
 	}
 	localPane, machine := split(wk.PaneID)
 	var idleSince time.Time
-	var sawWorking bool
+	var sawWorking, sawBlocked bool
 
 	resolveAgyPath := func() string {
 		if machine != "" || canonKind != "agy" {
@@ -200,14 +208,15 @@ func (s *Server) waitForPostReportDrain(ctx context.Context, wk *Worker, cfg sto
 
 	for {
 		if ctx.Err() != nil {
-			return true
+			return true, sawBlocked
 		}
 		alive, working, blocked, known := s.probePaneStopState(ctx, wk.PaneID)
 		if known && !alive {
-			return false
+			return false, sawBlocked
 		}
 		if blocked {
-			return true
+			sawBlocked = true
+			return true, true
 		}
 		agySettled, agyPending := false, false
 		if canonKind == "agy" && machine == "" {
@@ -216,18 +225,18 @@ func (s *Server) waitForPostReportDrain(ctx context.Context, wk *Worker, cfg sto
 			}
 		}
 		if agySettled {
-			return false
+			return false, false
 		}
 		if known && !working {
 			if !agyPending {
 				if sawWorking || time.Since(wk.ReportAt) >= cfg.idleSettle {
-					return false
+					return false, false
 				}
 			}
 			if idleSince.IsZero() {
 				idleSince = time.Now()
 			} else if time.Since(idleSince) >= cfg.idleSettle {
-				return false
+				return false, false
 			}
 		} else {
 			if working {
@@ -235,12 +244,12 @@ func (s *Server) waitForPostReportDrain(ctx context.Context, wk *Worker, cfg sto
 			}
 			idleSince = time.Time{}
 			if !known && !agyPending {
-				return true
+				return true, sawBlocked
 			}
 		}
 		rem := time.Until(deadline)
 		if rem <= 0 {
-			return true
+			return true, sawBlocked || sawWorking
 		}
 		wait := cfg.poll
 		if wait <= 0 {
@@ -253,7 +262,7 @@ func (s *Server) waitForPostReportDrain(ctx context.Context, wk *Worker, cfg sto
 		select {
 		case <-ctx.Done():
 			timer.Stop()
-			return true
+			return true, sawBlocked
 		case <-timer.C:
 		}
 	}

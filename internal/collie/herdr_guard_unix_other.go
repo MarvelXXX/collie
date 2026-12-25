@@ -20,14 +20,23 @@ func configureHerdrChildSysProcAttr(cmd *exec.Cmd, _ bool) {
 }
 
 func listDescendantProcs(rootPID int) []procTreeEntry {
-	if rootPID <= 1 {
-		return nil
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
+	procs, _ := listDescendantProcsErr(ctx, rootPID)
+	return procs
+}
+
+func listDescendantProcsErr(ctx context.Context, rootPID int) ([]procTreeEntry, error) {
+	if rootPID <= 1 {
+		return nil, errRootProcessNotFound
+	}
 	out, err := exec.CommandContext(ctx, "ps", "-axo", "pid=,ppid=,pgid=,stat=").Output()
 	if err != nil {
-		return nil
+		return nil, err
 	}
-	return descendantsFromTable(rootPID, parsePSProcTable(string(out)))
+	desc, found := descendantsFromTableVerified(rootPID, parsePSProcTable(string(out)))
+	if !found {
+		return nil, errRootProcessNotFound
+	}
+	return desc, nil
 }

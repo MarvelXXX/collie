@@ -24,9 +24,20 @@ const (
 	defaultWorkerGCMaxLivePerMachine = 12
 	defaultWorkerGCFailBackoff       = 10 * time.Minute
 	defaultWorkerGCRecentCloseWindow = 15 * time.Second
-	workerGCMaxPerCycle              = 2
-	workerGCCloseTimeout             = 30 * time.Second
+	// defaultWorkerOneShotWaitingGC is the age after which a oneshot that has
+	// already submitted a successful (non-BLOCKED) report but remains stuck in
+	// `waiting` is eligible for the periodic GC safety net. The oneshot retire
+	// path normally hibernates within seconds; this only catches stranded
+	// workers (e.g. an unrecognized resident helper) and still passes the live
+	// status, footer/process-tree quiet and transcript gates before closing.
+	defaultWorkerOneShotWaitingGC = 15 * time.Minute
+	workerGCMaxPerCycle          = 2
+	workerGCCloseTimeout         = 30 * time.Second
 )
+
+// gcRuleOneShotWaiting marks GC candidates reclaimed through the
+// reported-done oneshot-waiting safety net rather than the idle/LRU tiers.
+const gcRuleOneShotWaiting = "oneshot-waiting"
 
 // workerGCState holds in-memory scheduling and anti-thrash guards for lossless
 // managed-worker hibernation GC. All fields are protected by Super.mu.
@@ -35,6 +46,10 @@ type workerGCState struct {
 	running              bool
 	closing              map[string]*Worker   // worker name -> worker generation being closed
 	closingPane          map[string]*Worker   // paneID -> worker generation being closed
+	closingPending       map[string]*Worker   // paneID -> worker with ambiguous workspace.close outcome
+	pendingTermText      map[string]bool      // paneID -> non-whitespace terminal text awaiting submit key
+	prompting            map[string]int       // paneID -> in-flight interactive input count
+	closingRPC           map[string]bool      // paneID -> irreversible Phase 2 workspace.close in flight
 	activity             map[string]time.Time // worker name -> last interaction
 	backoff              map[string]time.Time // worker name -> retry-after
 	recentlyClosed       map[string]time.Time // paneID -> closedAt
@@ -54,10 +69,12 @@ type workerGCCandidate struct {
 	fault, emergency                bool
 	idleLimit                       time.Duration
 	lastAct                         time.Time
+	reportAt                        time.Time
 }
 
 type workerGCOpts struct {
 	emergency     bool
+	uncapped      bool
 	filterMachine bool
 	machine       string
 	idleLimit     time.Duration
@@ -187,6 +204,445 @@ func (sp *Super) isWorkerGCClosingLocked(w *Worker) bool {
 	return w != nil && w.Name != "" && sp.gc.closing[w.Name] == w
 }
 
+// paneInputBinding pins the resolved delivery target (machine, paneID, worker)
+// before reservation, RPC delivery, and post-delivery activity/veto updates.
+type paneInputBinding struct {
+	target     string
+	machine    string
+	paneID     string
+	coordKey   string
+	ref        workerRef
+	fromCached bool
+}
+
+var (
+	errWorkerWorkspaceClosing = errors.New("worker workspace is closing")
+	errAmbiguousPaneTarget    = errors.New("ambiguous agent target")
+	errTargetBindingChanged   = errors.New("agent target binding changed")
+)
+
+func (sp *Super) workerForPaneInputBindingLocked(b paneInputBinding) *Worker {
+	if sp == nil || sp.st == nil {
+		return nil
+	}
+	if b.ref.name != "" && b.ref.generation != 0 {
+		w := sp.workerForGenerationLocked(b.ref)
+		if w == nil || w.Ended || w.Stopped || w.stopEpoch != b.ref.stopEpoch {
+			return nil
+		}
+		if w.PaneID != b.ref.paneID || w.WorkspaceID != b.ref.workspaceID || w.Machine != b.ref.machine {
+			return nil
+		}
+		// Permit legal empty -> non-empty first session fill and its symmetric
+		// non-empty -> empty provisional Phase 1 rollback on the exact same
+		// worker generation, pane, workspace, machine, and stop epoch; still
+		// reject any distinct non-empty session swap (A -> B).
+		if b.ref.session != "" && w.Session != "" && w.Session != b.ref.session {
+			return nil
+		}
+		return w
+	}
+	if b.paneID == "" {
+		return nil
+	}
+	var found *Worker
+	for _, w := range sp.st.Workers {
+		if w != nil && !w.Ended && !w.Stopped && w.PaneID == b.paneID {
+			if found != nil && found != w {
+				return nil
+			}
+			found = w
+		}
+	}
+	return found
+}
+
+func (sp *Super) activeWorkerForPaneUniqueLocked(paneID string) (*Worker, bool) {
+	if sp == nil || sp.st == nil || paneID == "" {
+		return nil, true
+	}
+	var found *Worker
+	for _, w := range sp.st.Workers {
+		if w == nil || w.Ended || w.Stopped || w.PaneID != paneID {
+			continue
+		}
+		if found != nil && found != w {
+			return nil, false
+		}
+		found = w
+	}
+	return found, true
+}
+
+func (sp *Super) isPaneCloseBlockedLocked(w *Worker, paneID string) bool {
+	if paneID != "" {
+		if sp.gc.closingRPC[paneID] {
+			return true
+		}
+		if pending := sp.gc.closingPending[paneID]; pending != nil && sp.ownsWorkerLocked(pending) && pending.Hibernating && !pending.Ended && !pending.Stopped {
+			return true
+		}
+	}
+	if w != nil && w.Hibernating && !w.Ended && !w.Stopped {
+		// In this process, Phase 1 hibernation is rollbackable only while the
+		// active shutdown owner holds gc.closing[w.Name] and has not entered
+		// Phase 2. Any other Hibernating=true row (e.g. after Hub restart or
+		// ambiguous close error) may already have an in-flight workspace.close.
+		if sp.gc.closing[w.Name] != w {
+			return true
+		}
+		if w.PaneID != "" && sp.gc.closingRPC[w.PaneID] {
+			return true
+		}
+		if w.PaneID != "" {
+			if pending := sp.gc.closingPending[w.PaneID]; pending != nil && sp.ownsWorkerLocked(pending) && pending.Hibernating && !pending.Ended && !pending.Stopped {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (sp *Super) markClosePending(ref workerRef, paneID string) {
+	if sp == nil || paneID == "" {
+		return
+	}
+	sp.mu.Lock()
+	if w := sp.workerForRefLocked(ref); w != nil && w.Hibernating && !w.Ended && !w.Stopped {
+		if sp.gc.closingPending == nil {
+			sp.gc.closingPending = map[string]*Worker{}
+		}
+		sp.gc.closingPending[paneID] = w
+	}
+	sp.mu.Unlock()
+}
+
+func livePaneUnnamed(agents []Agent, canonPane string) bool {
+	found := false
+	for _, a := range agents {
+		if a.PaneID == "" {
+			continue
+		}
+		ca, _, ok := canonicalPaneTarget(a.PaneID)
+		if !ok || ca != canonPane {
+			continue
+		}
+		if strings.TrimSpace(deref(a.Name)) != "" {
+			return false
+		}
+		found = true
+	}
+	return found
+}
+
+// resolvePaneInputBinding resolves target once into a pinned (machine, paneID,
+// worker) binding before reserving close exclusion or issuing Herdr RPCs.
+func (s *Server) resolvePaneInputBinding(ctx context.Context, target string) (paneInputBinding, error) {
+	if target == "" {
+		return paneInputBinding{}, &HerdrError{Code: "agent_not_found", Message: "empty target"}
+	}
+	b := paneInputBinding{target: target}
+	if strings.Contains(target, ":") {
+		canonPane, mac, ok := canonicalPaneTarget(target)
+		if !ok {
+			return paneInputBinding{}, &HerdrError{Code: "invalid_target", Message: "invalid pane target"}
+		}
+		b.paneID = canonPane
+		b.machine = mac
+	} else {
+		var workerPane string
+		if s.sup != nil {
+			s.sup.mu.Lock()
+			if s.sup.st != nil {
+				if w := s.sup.st.Workers[target]; w != nil && !w.Ended && !w.Stopped && w.PaneID != "" {
+					workerPane = w.PaneID
+					if m := workerMachineID(w); m != "" && machineOf(workerPane) == "" {
+						workerPane = join(workerPane, m)
+					}
+				}
+			}
+			s.sup.mu.Unlock()
+		}
+		cachedPane := s.herdr.cachedPaneOfName(target)
+		if workerPane != "" && cachedPane != "" {
+			cw, _, okW := canonicalPaneTarget(workerPane)
+			cc, _, okC := canonicalPaneTarget(cachedPane)
+			if !okW || !okC || cw != cc {
+				return paneInputBinding{}, errAmbiguousPaneTarget
+			}
+		}
+		resolved, agents, err := s.herdr.resolveUniquePaneByName(ctx, target)
+		if err != nil {
+			var he *HerdrError
+			if errors.As(err, &he) && he.Code == "agent_not_found" {
+				// No live agent currently claims target. Fall back to the local
+				// binding hint only when live agent.list still reports that exact
+				// pane with an omitted/empty name (legacy node). Never misdeliver
+				// to a vanished pane or one claimed by another named live agent.
+				hint := firstNonEmpty(cachedPane, workerPane)
+				if hint != "" {
+					if ch, mac, ok := canonicalPaneTarget(hint); ok && livePaneUnnamed(agents, ch) {
+						b.paneID = ch
+						b.machine = mac
+						// resolveUniquePaneByName refreshed h.names and dropped
+						// any unadvertised alias; keep fromCached false so
+						// beginPaneInput doesn't self-reject the hint it just used.
+						b.fromCached = false
+						b.coordKey = b.paneID
+						goto bindWorker
+					}
+				}
+			}
+			return paneInputBinding{}, err
+		}
+		canonResolved, mac, ok := canonicalPaneTarget(resolved)
+		if !ok {
+			return paneInputBinding{}, &HerdrError{Code: "invalid_target", Message: "invalid pane target"}
+		}
+		if workerPane != "" {
+			if cw, _, ok := canonicalPaneTarget(workerPane); !ok || cw != canonResolved {
+				return paneInputBinding{}, errTargetBindingChanged
+			}
+		}
+		if cachedPane != "" {
+			if cc, _, ok := canonicalPaneTarget(cachedPane); !ok || cc != canonResolved {
+				return paneInputBinding{}, errTargetBindingChanged
+			}
+		}
+		b.paneID = canonResolved
+		b.machine = mac
+		b.fromCached = cachedPane != ""
+	}
+	b.coordKey = b.paneID
+bindWorker:
+	if s.sup != nil {
+		s.sup.mu.Lock()
+		w, unique := s.sup.activeWorkerForPaneUniqueLocked(b.paneID)
+		if !unique {
+			s.sup.mu.Unlock()
+			return paneInputBinding{}, errAmbiguousPaneTarget
+		}
+		if w != nil {
+			b.ref = s.sup.workerRefLocked(w)
+		}
+		s.sup.mu.Unlock()
+	}
+	return b, nil
+}
+
+// beginPaneInput resolves target, coordinates exclusion against irreversible or
+// ambiguous workspace.close operations on the same pinned pane binding, and
+// increments prompting[coordKey] until endPanePrompt is called.
+func (s *Server) beginPaneInput(ctx context.Context, target string) (paneInputBinding, error) {
+	b, err := s.resolvePaneInputBinding(ctx, target)
+	if err != nil {
+		return paneInputBinding{}, err
+	}
+	if s.sup == nil {
+		return b, nil
+	}
+	s.sup.mu.Lock()
+	w, unique := s.sup.activeWorkerForPaneUniqueLocked(b.paneID)
+	if !unique {
+		s.sup.mu.Unlock()
+		return paneInputBinding{}, errAmbiguousPaneTarget
+	}
+	if w != nil {
+		b.ref = s.sup.workerRefLocked(w)
+	} else {
+		b.ref = workerRef{}
+	}
+	if s.sup.isPaneCloseBlockedLocked(w, b.paneID) {
+		s.sup.mu.Unlock()
+		return paneInputBinding{}, errWorkerWorkspaceClosing
+	}
+	if s.sup.gc.prompting == nil {
+		s.sup.gc.prompting = map[string]int{}
+	}
+	s.sup.gc.prompting[b.coordKey]++
+	s.sup.mu.Unlock()
+	if !strings.Contains(target, ":") && b.fromCached {
+		if cur := s.herdr.cachedPaneOfName(target); cur != b.paneID {
+			s.sup.endPanePrompt(b.coordKey)
+			return paneInputBinding{}, errTargetBindingChanged
+		}
+	}
+	return b, nil
+}
+
+// notePaneInputDelivered records confirmed interactive input against the pinned
+// binding. When submitted is true (agent prompt, text with Enter/newline, or
+// Enter completing buffered terminal text), report invalidation is flushed
+// synchronously to SQLite before returning so crashes/reloads cannot replay
+// the invalidated report.
+func (sp *Super) notePaneInputDelivered(b paneInputBinding, submitted, hasText bool) error {
+	if sp == nil || b.paneID == "" {
+		return nil
+	}
+	now := time.Now()
+	sp.mu.Lock()
+	if b.coordKey != "" {
+		if hasText && !submitted {
+			if sp.gc.pendingTermText == nil {
+				sp.gc.pendingTermText = map[string]bool{}
+			}
+			sp.gc.pendingTermText[b.coordKey] = true
+		} else if submitted {
+			delete(sp.gc.pendingTermText, b.coordKey)
+		}
+	}
+	w := sp.workerForPaneInputBindingLocked(b)
+	if w == nil || w.Ended || w.Stopped {
+		sp.mu.Unlock()
+		if submitted && b.ref.name != "" && b.ref.generation != 0 {
+			return errTargetBindingChanged
+		}
+		return nil
+	}
+	sp.recordWorkerActivityLocked(w.Name, now)
+	sp.setWorkerIdleSinceLocked(w, nil)
+	if !submitted {
+		pendingChanged := false
+		if hasText && !w.PendingTermText {
+			w.PendingTermText = true
+			pendingChanged = true
+			sp.changedLocked()
+		}
+		var wkSnap *Worker
+		if sp.db != nil && pendingChanged {
+			wkSnap = cloneWorker(w)
+		}
+		sp.mu.Unlock()
+		if wkSnap != nil {
+			if err := sp.flushWorkerInvalidation(wkSnap); err != nil {
+				log.Printf("pane input: persist pending term text failed for %s: %v", wkSnap.Name, err)
+			}
+		}
+		return nil
+	}
+	pendingCleared := false
+	if w.PendingTermText {
+		w.PendingTermText = false
+		pendingCleared = true
+	}
+	before, retries, lastError, invBefore := w.Status, w.RetryCount, w.LastError, w.ReportInvalidatedAt
+	changed := false
+	if w.Hibernating {
+		changed = sp.recordWorkerPromptDuringHibernationLocked(w, now) || !w.ReportInvalidatedAt.Equal(invBefore)
+	} else {
+		changed = sp.transitionWorkerPromptLocked(w, workerTransitionManualPrompt, now) &&
+			(w.Status != before || w.RetryCount != retries || w.LastError != lastError || !w.ReportInvalidatedAt.Equal(invBefore))
+	}
+	changed = changed || pendingCleared
+	if changed {
+		sp.changedLocked()
+	}
+	invPersisted := !w.ReportAt.IsZero() && w.ReportInvalidatedAt.Equal(w.ReportAt)
+	needFlush := sp.db != nil && (changed || (sp.dirty && invPersisted))
+	var wkSnap *Worker
+	if needFlush {
+		wkSnap = cloneWorker(w)
+	}
+	sp.mu.Unlock()
+	if needFlush {
+		if err := sp.flushWorkerInvalidation(wkSnap); err != nil {
+			log.Printf("pane input: persist report invalidation failed for %s: %v", wkSnap.Name, err)
+			return err
+		}
+	}
+	return nil
+}
+
+func (sp *Super) flushWorkerInvalidation(wkSnap *Worker) error {
+	if sp == nil || sp.db == nil {
+		return nil
+	}
+	if sp.flushMu.TryLock() {
+		defer sp.flushMu.Unlock()
+		return sp.flushLocked(false, nil, nil)
+	}
+	if sp.flushInSaveFn.Load() {
+		// Re-entrant call while a test flushSaveFn hook holds flushMu after
+		// committing Phase 1; persist the updated worker row directly without
+		// deadlocking on flushMu, leaving sp.dirty true for the next flush.
+		return saveWorkerRowDirect(sp.db, wkSnap)
+	}
+	return sp.flushErr()
+}
+
+func (sp *Super) hasPendingTermText(b paneInputBinding) bool {
+	if sp == nil || b.coordKey == "" {
+		return false
+	}
+	sp.mu.Lock()
+	defer sp.mu.Unlock()
+	if sp.gc.pendingTermText[b.coordKey] {
+		return true
+	}
+	if w := sp.workerForPaneInputBindingLocked(b); w != nil && w.PendingTermText {
+		return true
+	}
+	return false
+}
+
+func (sp *Super) clearPendingTermText(b paneInputBinding) {
+	if sp == nil || b.coordKey == "" {
+		return
+	}
+	sp.mu.Lock()
+	delete(sp.gc.pendingTermText, b.coordKey)
+	var wkSnap *Worker
+	if w := sp.workerForPaneInputBindingLocked(b); w != nil && w.PendingTermText {
+		w.PendingTermText = false
+		sp.changedLocked()
+		if sp.db != nil {
+			wkSnap = cloneWorker(w)
+		}
+	}
+	sp.mu.Unlock()
+	if wkSnap != nil {
+		if err := sp.flushWorkerInvalidation(wkSnap); err != nil {
+			log.Printf("pane input: clear pending term text failed for %s: %v", wkSnap.Name, err)
+		}
+	}
+}
+
+func (sp *Super) endPanePrompt(coordKey string) {
+	if sp == nil || coordKey == "" {
+		return
+	}
+	sp.mu.Lock()
+	defer sp.mu.Unlock()
+	if n := sp.gc.prompting[coordKey]; n <= 1 {
+		delete(sp.gc.prompting, coordKey)
+	} else {
+		sp.gc.prompting[coordKey] = n - 1
+	}
+}
+
+func (sp *Super) enterIrreversibleCloseLocked(paneID string) bool {
+	if sp == nil || paneID == "" {
+		return true
+	}
+	if sp.gc.prompting[paneID] > 0 || sp.gc.closingRPC[paneID] || sp.gc.closingPending[paneID] != nil {
+		return false
+	}
+	if sp.gc.closingRPC == nil {
+		sp.gc.closingRPC = map[string]bool{}
+	}
+	sp.gc.closingRPC[paneID] = true
+	return true
+}
+
+func (sp *Super) leaveIrreversibleClose(paneID string) {
+	if sp == nil || paneID == "" {
+		return
+	}
+	sp.mu.Lock()
+	delete(sp.gc.closingRPC, paneID)
+	sp.mu.Unlock()
+}
+
 func (sp *Super) recordRecentlyClosedPaneLocked(paneID string, now time.Time) {
 	if paneID == "" {
 		return
@@ -281,9 +737,9 @@ func (sp *Super) queuedTriggerVetoSetLocked() map[string]bool {
 	return vetoed
 }
 
-func (sp *Super) workerVetoedWithOptsLocked(name string, now time.Time, emergency bool) bool {
-	if sp.workerTimingVetoedLocked(name, now, emergency) {
-		return true
+func (sp *Super) workerHasQueuedTriggerLocked(name string) bool {
+	if sp == nil || sp.st == nil || name == "" {
+		return false
 	}
 	for _, t := range sp.st.Triggers {
 		if t == nil || t.Status != "queued" {
@@ -299,6 +755,34 @@ func (sp *Super) workerVetoedWithOptsLocked(name string, now time.Time, emergenc
 		}
 	}
 	return false
+}
+
+func (sp *Super) workerVetoedWithOptsLocked(name string, now time.Time, emergency bool) bool {
+	if sp.workerTimingVetoedLocked(name, now, emergency) {
+		return true
+	}
+	return sp.workerHasQueuedTriggerLocked(name)
+}
+
+// oneShotWaitingReportCurrentLocked verifies that reportAt is still the
+// worker's active non-BLOCKED completion report bound to its current session/
+// pane/workspace with no subsequent turn, prompt, interaction, trigger, or
+// confirmed post-report work.
+func (sp *Super) oneShotWaitingReportCurrentLocked(w *Worker, reportAt time.Time, ignoreScreenWorked bool) bool {
+	if sp == nil || w == nil || !workerReportMatchesBinding(w, reportAt) || isBlockedWorkerReport(w.LastReport) {
+		return false
+	}
+	name := w.Name
+	if sp.workerTurnAt[name].After(reportAt) ||
+		sp.workerPromptAt[name].After(reportAt) ||
+		sp.gc.activity[name].After(reportAt) ||
+		hasTriggerForWorkerAfterLocked(sp.st.Triggers, name, reportAt) {
+		return false
+	}
+	if sp.workerReportRetireVetoedLocked(w, reportAt, ignoreScreenWorked) {
+		return false
+	}
+	return true
 }
 
 func (sp *Super) workerIdleLocked(w *Worker, now time.Time) (time.Duration, time.Time, bool) {
@@ -376,7 +860,7 @@ func (sp *Super) selectWorkerGCCandidatesWithOptsLocked(live map[string]liveAgen
 		maxLive = gcInt(sp.st.Settings.WorkerMaxLivePerMachine, defaultWorkerGCMaxLivePerMachine)
 	}
 	liveByM, pickedByM := map[string]int{}, map[string]int{}
-	var tierFault, tierIdle, tierLRU []workerGCCandidate
+	var tierFault, tierIdle, tierLRU, tierOneShotWaiting []workerGCCandidate
 	lruPool := map[string][]workerGCCandidate{}
 
 	var eligible []*Worker
@@ -440,6 +924,46 @@ func (sp *Super) selectWorkerGCCandidatesWithOptsLocked(live map[string]liveAgen
 			}
 			continue
 		}
+		// Safety net for reported-done oneshot workers stranded in `waiting`
+		// (e.g. a resident MCP/relay helper misclassified as background work).
+		// Only spawn --oneshot workers with a current non-BLOCKED report,
+		// matching live pane/session identity, and no post-report work are
+		// eligible; ordinary waiting workers remain reusable session pools and
+		// are never reclaimed here.
+		if w.Status == workerStatusWaiting && w.OneShot && !w.ReportAt.IsZero() &&
+			!isBlockedWorkerReport(w.LastReport) && hasLive &&
+			w.PaneID != "" && w.WorkspaceID != "" &&
+			workerMatchesLivePane(w, a, time.Time{}) &&
+			sp.s.workerKindMatchesLive(w.Kind, a.Kind) &&
+			(a.Status == "idle" || a.Status == "done") {
+			if !sp.oneShotWaitingReportCurrentLocked(w, w.ReportAt, isHubLocalPane(w.PaneID)) {
+				continue
+			}
+			sess := strings.TrimSpace(w.Session)
+			if sess == "" {
+				if candSess := strings.TrimSpace(a.Session); candSess != "" && !sp.sessionOwnedByOtherWorkerLocked(m, w.Kind, candSess, w.Name) {
+					sess = candSess
+				}
+			}
+			lastAct := w.ReportAt
+			if act := sp.gc.activity[w.Name]; act.After(lastAct) {
+				lastAct = act
+			}
+			if sess != "" && now.Sub(lastAct) >= defaultWorkerOneShotWaitingGC {
+				tierOneShotWaiting = append(tierOneShotWaiting, workerGCCandidate{
+					workerRef:   sp.workerRefLocked(w),
+					kind:        w.Kind,
+					liveSession: sess,
+					reportAt:    w.ReportAt,
+					rule:        gcRuleOneShotWaiting,
+					reason:      "已完成回报的 oneshot 长期等待，安全回收",
+					emergency:   opts.emergency,
+					lastAct:     lastAct,
+				})
+				pickedByM[m]++
+			}
+			continue
+		}
 		if w.Ended || !hasLive || w.PaneID == "" || w.WorkspaceID == "" || a.Pane != w.PaneID ||
 			(w.Status != "idle" && w.Status != "done") || (a.Status != "idle" && a.Status != "done") {
 			continue
@@ -472,6 +996,7 @@ func (sp *Super) selectWorkerGCCandidatesWithOptsLocked(live map[string]liveAgen
 	}
 	slices.SortFunc(tierFault, cmpCandLRU)
 	slices.SortFunc(tierIdle, cmpCandLRU)
+	slices.SortFunc(tierOneShotWaiting, cmpCandLRU)
 	if maxLive > 0 {
 		for _, m := range slices.Sorted(maps.Keys(liveByM)) {
 			excess := liveByM[m] - maxLive - pickedByM[m]
@@ -486,8 +1011,8 @@ func (sp *Super) selectWorkerGCCandidatesWithOptsLocked(live map[string]liveAgen
 			}
 		}
 	}
-	out := append(append(tierFault, tierIdle...), tierLRU...)
-	if !opts.emergency && len(out) > workerGCMaxPerCycle {
+	out := slices.Concat(tierFault, tierOneShotWaiting, tierIdle, tierLRU)
+	if !opts.emergency && !opts.uncapped && len(out) > workerGCMaxPerCycle {
 		out = out[:workerGCMaxPerCycle]
 	}
 	return out
@@ -503,7 +1028,7 @@ func (sp *Super) maybeRunWorkerGC(parent context.Context, live map[string]liveAg
 		return
 	}
 	sp.gc.lastSweep = now
-	cands := sp.selectWorkerGCCandidatesLocked(live, answered, now)
+	cands := sp.selectWorkerGCCandidatesWithOptsLocked(live, answered, now, workerGCOpts{uncapped: true})
 	if len(cands) == 0 {
 		sp.mu.Unlock()
 		return
@@ -512,9 +1037,15 @@ func (sp *Super) maybeRunWorkerGC(parent context.Context, live map[string]liveAg
 	sp.mu.Unlock()
 	go func() {
 		defer func() { sp.mu.Lock(); sp.gc.running = false; sp.mu.Unlock() }()
+		closed := 0
 		for _, cand := range cands {
+			if closed >= workerGCMaxPerCycle {
+				break
+			}
 			cctx, cancel := context.WithTimeout(parent, workerGCCloseTimeout)
-			sp.hibernateWorker(cctx, cand, time.Now())
+			if sp.hibernateWorker(cctx, cand, time.Now()) {
+				closed++
+			}
 			cancel()
 		}
 	}()
@@ -561,10 +1092,13 @@ func (sp *Super) maybeRunEmergencyWorkerGC(parent context.Context, live map[stri
 // runWorkerGCSweep executes one GC sweep synchronously (used by tests).
 func (sp *Super) runWorkerGCSweep(ctx context.Context, live map[string]liveAgent, answered map[string]bool, now time.Time) int {
 	sp.mu.Lock()
-	cands := sp.selectWorkerGCCandidatesLocked(live, answered, now)
+	cands := sp.selectWorkerGCCandidatesWithOptsLocked(live, answered, now, workerGCOpts{uncapped: true})
 	sp.mu.Unlock()
 	closed := 0
 	for _, cand := range cands {
+		if closed >= workerGCMaxPerCycle {
+			break
+		}
 		if sp.hibernateWorker(ctx, cand, now) {
 			closed++
 		}
@@ -595,6 +1129,10 @@ func (sp *Super) runEmergencyWorkerGCSweep(ctx context.Context, live map[string]
 }
 
 func (sp *Super) reverifyCandidateLocked(cand workerGCCandidate, now time.Time) (*Worker, bool) {
+	return sp.reverifyCandidateWithOptsLocked(cand, now, false)
+}
+
+func (sp *Super) reverifyCandidateWithOptsLocked(cand workerGCCandidate, now time.Time, ignoreScreenWorked bool) (*Worker, bool) {
 	var idleLimit time.Duration
 	if cand.emergency {
 		if !sp.emergencyGCReadyLocked() {
@@ -621,6 +1159,26 @@ func (sp *Super) reverifyCandidateLocked(cand workerGCCandidate, now time.Time) 
 		}
 		return w, isStartupEmptyShell(w)
 	}
+	if cand.rule == gcRuleOneShotWaiting {
+		if w.Ended || w.Status != workerStatusWaiting || !w.OneShot {
+			return nil, false
+		}
+		reportAt := cand.reportAt
+		if reportAt.IsZero() {
+			reportAt = w.ReportAt
+		}
+		if !sp.oneShotWaitingReportCurrentLocked(w, reportAt, ignoreScreenWorked) {
+			return nil, false
+		}
+		lastAct := w.ReportAt
+		if act := sp.gc.activity[w.Name]; act.After(lastAct) {
+			lastAct = act
+		}
+		if now.Sub(lastAct) < defaultWorkerOneShotWaitingGC {
+			return nil, false
+		}
+		return w, true
+	}
 	if w.Ended || (w.Status != "idle" && w.Status != "done") {
 		return nil, false
 	}
@@ -632,15 +1190,54 @@ func (sp *Super) reverifyCandidateLocked(cand workerGCCandidate, now time.Time) 
 }
 
 func (sp *Super) abortWorkerHibernation(ref workerRef, revert bool, now time.Time) {
+	sp.abortWorkerHibernationWithOpts(ref, workerHibernationAbortOpts{revert: revert}, now)
+}
+
+func (sp *Super) abortWorkerHibernationWithSession(ref workerRef, revert, restoreSession bool, prevSession string, now time.Time) {
+	sp.abortWorkerHibernationWithOpts(ref, workerHibernationAbortOpts{
+		revert:         revert,
+		restoreSession: restoreSession,
+		prevSession:    prevSession,
+	}, now)
+}
+
+func (sp *Super) abortWorkerHibernationWithOpts(ref workerRef, opts workerHibernationAbortOpts, now time.Time) {
 	sp.mu.Lock()
-	changed := sp.abortWorkerHibernationLocked(ref, revert, now)
+	changed := sp.abortWorkerHibernationWithOptsLocked(ref, opts, now)
 	if changed {
 		sp.changedLocked()
 	}
 	hasDB := sp.db != nil
 	sp.mu.Unlock()
 	if changed && hasDB {
-		sp.flush()
+		if err := sp.flushErr(); err != nil {
+			log.Printf("worker hibernation: rollback flush failed for %s: %v", ref.name, err)
+		}
+	}
+}
+
+// persistConfirmedPostReportWorkVeto re-verifies generation, binding, and exact
+// reportAt under sp.mu and durably invalidates the report in SQLite so retries
+// and reloads cannot revive its automatic release authority.
+func (sp *Super) persistConfirmedPostReportWorkVeto(ref workerRef, reportAt time.Time) {
+	if sp == nil || reportAt.IsZero() {
+		return
+	}
+	sp.mu.Lock()
+	w := sp.workerForRefLocked(ref)
+	changed := false
+	if w != nil && w.ReportAt.Equal(reportAt) {
+		changed = sp.invalidateWorkerReportLocked(w, reportAt)
+		if changed {
+			sp.changedLocked()
+		}
+	}
+	hasDB := sp.db != nil
+	sp.mu.Unlock()
+	if changed && hasDB {
+		if err := sp.flushErr(); err != nil {
+			log.Printf("worker report veto: persist failed for %s: %v", ref.name, err)
+		}
 	}
 }
 
@@ -653,7 +1250,7 @@ func (sp *Super) hibernateWorker(ctx context.Context, cand workerGCCandidate, no
 		sp.mu.Unlock()
 		return false
 	}
-	w, ok := sp.reverifyCandidateLocked(cand, now)
+	w, ok := sp.reverifyCandidateWithOptsLocked(cand, now, isHubLocalPane(cand.paneID))
 	if !ok {
 		sp.mu.Unlock()
 		return false
@@ -663,6 +1260,13 @@ func (sp *Super) hibernateWorker(ctx context.Context, cand workerGCCandidate, no
 	}
 	sp.gc.closing[cand.name], sp.gc.closingPane[cand.paneID] = w, w
 	ref := sp.workerRefLocked(w)
+	wkCopy := *cloneWorker(w)
+	base := sp.workerBaseline[w.Name]
+	turnAt := sp.workerTurnAt[w.Name]
+	reportAt := cand.reportAt
+	if reportAt.IsZero() {
+		reportAt = w.ReportAt
+	}
 	sp.mu.Unlock()
 	defer func() {
 		sp.mu.Lock()
@@ -674,87 +1278,466 @@ func (sp *Super) hibernateWorker(ctx context.Context, cand workerGCCandidate, no
 		}
 		sp.mu.Unlock()
 	}()
-	panes, err := sp.s.herdr.PanesOnMachine(ctx, firstNonEmpty(cand.machine, machineOf(cand.paneID)))
-	if err != nil {
+	liveChk := sp.verifyLivePaneForHibernationCheck(ctx, &wkCopy, cand.liveSession, cand.fault)
+	if liveChk.err != nil {
+		if (liveChk.sessionConflict || liveChk.liveWorked) && cand.rule == gcRuleOneShotWaiting {
+			sp.persistConfirmedPostReportWorkVeto(ref, reportAt)
+		}
 		sp.abortWorkerHibernation(ref, false, now)
 		return false
 	}
-	wsCount := 0
-	var target *Pane
-	for i := range panes {
-		if panes[i].WorkspaceID == cand.workspaceID {
-			wsCount++
-			if panes[i].ID == cand.paneID {
-				target = &panes[i]
-			}
-		}
-	}
-	if cand.fault && target == nil {
+	if cand.fault && liveChk.paneGone {
 		return sp.finalizeHibernatedWorker(ref, cand.reason, true, now)
 	}
-	if wsCount != 1 || target == nil || target.AgentStatus == "working" || target.AgentStatus == "waiting" ||
-		(!cand.fault && target.AgentStatus != "idle" && target.AgentStatus != "done") {
+	if !liveChk.ok {
+		if (liveChk.sessionConflict || liveChk.liveWorked) && cand.rule == gcRuleOneShotWaiting {
+			sp.persistConfirmedPostReportWorkVeto(ref, reportAt)
+		}
 		return false
 	}
-	if !sp.workerGCQuiet(ctx, cand) {
+	screen, quiet := sp.workerGCQuietScreen(ctx, cand)
+	if !quiet {
+		if cand.rule == gcRuleOneShotWaiting && screen != "" {
+			wkProbe := cloneWorkerWithSession(&wkCopy, cand.liveSession)
+			if worked, sessConf := sp.confirmScreenPostReportWork(ctx, &wkProbe, base, reportAt, turnAt, screen); worked || sessConf {
+				sp.persistConfirmedPostReportWorkVeto(ref, reportAt)
+			}
+		}
 		return false
+	}
+	txConfirmedIdle := false
+	var prevTx *postReportTxSnapshot
+	if cand.rule == gcRuleOneShotWaiting {
+		wkProbe := cloneWorkerWithSession(&wkCopy, cand.liveSession)
+		ev := sp.checkPostReportEvidence(ctx, &wkProbe, base, reportAt, turnAt, screen)
+		txConfirmedIdle = ev.txConfirmedIdle
+		if ev.hasReliableTx {
+			snap := ev.txSnap
+			prevTx = &snap
+		}
+		if !ev.clear {
+			if ev.confirmedWork || ev.sessionConflict {
+				sp.persistConfirmedPostReportWorkVeto(ref, reportAt)
+			}
+			log.Printf("worker gc: keeping %s awake (post-report work evidence)", cand.name)
+			return false
+		}
 	}
 
 	// Phase 1: re-verify & persist Hibernating=true BEFORE closing workspace.
+	// Keep `waiting` intact across the DB flush so any post-flush veto or late
+	// update rolls back cleanly without losing waiting state.
 	sp.mu.Lock()
-	w, ok = sp.reverifyCandidateLocked(cand, now)
-	if !ok || sp.gc.activity[w.Name].After(cand.lastAct) || !sp.beginWorkerHibernationLocked(w, cand.liveSession, cand.fault) {
+	w, ok = sp.reverifyCandidateWithOptsLocked(cand, now, txConfirmedIdle)
+	if !ok || sp.gc.activity[w.Name].After(cand.lastAct) {
+		sp.mu.Unlock()
+		return false
+	}
+	if !cand.fault && w.Session == "" && cand.liveSession != "" &&
+		sp.sessionOwnedByOtherWorkerLocked(workerMachineID(w), w.Kind, cand.liveSession, w.Name) {
+		sp.mu.Unlock()
+		return false
+	}
+	origSession := w.Session
+	if !sp.beginWorkerHibernationLocked(w, cand.liveSession, cand.fault) {
 		sp.mu.Unlock()
 		return false
 	}
 	ref = sp.workerRefLocked(w)
+	wkCopy = cloneWorkerWithSession(w, "")
+	provisionalSession := !cand.fault && origSession == "" && wkCopy.Session != ""
 	sp.changedLocked()
 	hasDB := sp.db != nil
 	sp.mu.Unlock()
+	preCloseAbort := func(sessionConflict, confirmedWork bool) workerHibernationAbortOpts {
+		opts := workerHibernationAbortOpts{
+			revert:         true,
+			restoreSession: provisionalSession,
+			prevSession:    origSession,
+		}
+		if (sessionConflict || confirmedWork) && !cand.fault && !reportAt.IsZero() {
+			opts.invalidateReportAt = reportAt
+		}
+		return opts
+	}
 	if hasDB {
-		sp.flush()
+		if err := sp.flushErr(); err != nil {
+			log.Printf("worker gc: aborting hibernate for %s (phase 1 persist failed): %v", cand.name, err)
+			sp.abortWorkerHibernationWithOpts(ref, preCloseAbort(false, false), now)
+			return false
+		}
 	}
 
-	// The pane can change while the DB write is in flight. Refresh the
-	// activity checks before close, while the GC reservation is still held.
-	if !sp.workerGCQuiet(ctx, cand) {
-		sp.abortWorkerHibernation(ref, true, now)
+	// The pane, transcript, or Hub state can change while the DB write is in
+	// flight. Refresh live pane, single-pane workspace, identity/session,
+	// footer/process quietness, post-report transcript/screen evidence, and
+	// in-memory state before closing while the GC reservation is held.
+	liveChk = sp.verifyLivePaneForHibernationCheck(ctx, &wkCopy, wkCopy.Session, cand.fault)
+	if cand.fault && liveChk.paneGone {
+		return sp.finalizeHibernatedWorker(ref, cand.reason, true, now)
+	}
+	if liveChk.err != nil || !liveChk.ok {
+		sp.abortWorkerHibernationWithOpts(ref, preCloseAbort(liveChk.sessionConflict, liveChk.liveWorked), now)
 		return false
+	}
+	screen, quiet = sp.workerGCQuietScreen(ctx, cand)
+	if !quiet {
+		worked, sessConf := false, false
+		if cand.rule == gcRuleOneShotWaiting && screen != "" {
+			worked, sessConf = sp.confirmScreenPostReportWork(ctx, &wkCopy, base, reportAt, turnAt, screen)
+		}
+		sp.abortWorkerHibernationWithOpts(ref, preCloseAbort(sessConf, worked), now)
+		return false
+	}
+	if cand.rule == gcRuleOneShotWaiting {
+		ev := sp.checkPostReportEvidenceWithPrev(ctx, &wkCopy, base, reportAt, turnAt, screen, prevTx)
+		txConfirmedIdle = ev.txConfirmedIdle
+		if !ev.clear {
+			log.Printf("worker gc: aborting hibernate for %s (post-flush post-report work evidence)", cand.name)
+			sp.abortWorkerHibernationWithOpts(ref, preCloseAbort(ev.sessionConflict, ev.confirmedWork), now)
+			return false
+		}
 	}
 	sp.mu.Lock()
 	cur := sp.workerForRefLocked(ref)
 	stillClosing := cur != nil && cur.Hibernating && !cur.Stopped && (cand.fault || !cur.Ended) &&
-		!sp.gc.activity[cand.name].After(cand.lastAct) && !sp.workerVetoedWithOptsLocked(cand.name, now, cand.emergency)
+		!sp.gc.activity[cand.name].After(cand.lastAct) && !sp.workerVetoedWithOptsLocked(cand.name, now, cand.emergency) &&
+		ctx.Err() == nil
+	if stillClosing && cand.rule == gcRuleOneShotWaiting {
+		stillClosing = cur.OneShot && !cur.Keep && cur.Status == workerStatusWaiting &&
+			sp.oneShotWaitingReportCurrentLocked(cur, reportAt, txConfirmedIdle)
+	}
+	enteredClose := false
+	if stillClosing {
+		enteredClose = sp.enterIrreversibleCloseLocked(wkCopy.PaneID)
+		stillClosing = enteredClose
+	}
+	if stillClosing {
+		cur.HibernationClosePending = true
+		sp.changedLocked()
+	}
 	sp.mu.Unlock()
 	if !stillClosing {
-		sp.abortWorkerHibernation(ref, true, now)
+		sp.abortWorkerHibernationWithOpts(ref, preCloseAbort(false, false), now)
 		return false
+	}
+	defer sp.leaveIrreversibleClose(wkCopy.PaneID)
+	if hasDB {
+		if err := sp.flushErr(); err != nil {
+			log.Printf("worker gc: aborting hibernate for %s (close-pending persist failed): %v", cand.name, err)
+			sp.abortWorkerHibernationWithOpts(ref, preCloseAbort(false, false), now)
+			return false
+		}
 	}
 
 	// Phase 2: close herdr workspace (never deletes worktree or transcript).
 	if closeErr := sp.s.herdr.Call(ctx, "workspace.close", map[string]any{"workspace_id": cand.workspaceID}, nil); closeErr != nil && !isHerdrNotFoundErr(closeErr) {
 		var he *HerdrError
-		sp.abortWorkerHibernation(ref, errors.As(closeErr, &he), now)
+		if errors.As(closeErr, &he) {
+			sp.abortWorkerHibernationWithOpts(ref, preCloseAbort(false, false), now)
+		} else {
+			sp.markClosePending(ref, wkCopy.PaneID)
+			sp.abortWorkerHibernation(ref, false, now)
+		}
 		return false
 	}
 	return sp.finalizeHibernatedWorker(ref, cand.reason, cand.fault, now)
 }
 
 func (sp *Super) workerGCQuiet(ctx context.Context, cand workerGCCandidate) bool {
+	_, quiet := sp.workerGCQuietScreen(ctx, cand)
+	return quiet
+}
+
+func (sp *Super) workerGCQuietScreen(ctx context.Context, cand workerGCCandidate) (string, bool) {
 	rr, err := sp.s.herdr.Read(ctx, cand.paneID, "detection", "text", 0)
 	if err != nil {
 		log.Printf("worker gc: screen read failed for %s (%s): %v", cand.name, cand.paneID, err)
-		return false
+		return "", false
 	}
 	if screenHasActiveWork(rr.Text) {
 		log.Printf("worker gc: keeping %s awake (active terminal footer)", cand.name)
-		return false
+		return rr.Text, false
 	}
-	if firstNonEmpty(cand.machine, machineOf(cand.paneID)) == "" && sp.s.paneHasLocalWork(ctx, cand.paneID, cand.kind) {
-		log.Printf("worker gc: keeping %s awake (active child process)", cand.name)
-		return false
+	if firstNonEmpty(cand.machine, machineOf(cand.paneID)) == "" {
+		switch sp.s.probeLocalPaneWork(ctx, cand.paneID, cand.kind) {
+		case localPaneWorkActive:
+			log.Printf("worker gc: keeping %s awake (active child process)", cand.name)
+			return rr.Text, false
+		case localPaneWorkUncertain:
+			log.Printf("worker gc: keeping %s awake (local process probe uncertain)", cand.name)
+			return rr.Text, false
+		}
 	}
-	return ctx.Err() == nil
+	if ctx.Err() != nil {
+		return rr.Text, false
+	}
+	return rr.Text, true
+}
+
+type postReportCheckResult struct {
+	clear           bool
+	txConfirmedIdle bool
+	hasReliableTx   bool
+	txSnap          postReportTxSnapshot
+	confirmedWork   bool
+	sessionConflict bool
+	detailErr       bool
+	liveConflict    bool
+	screenActive    bool
+}
+
+// confirmScreenPostReportWork checks whether a non-quiet screen also contains
+// confirmed post-report tool work (or live session/work conflicts) that must
+// durably invalidate reportAt even when shutdown already stops on an active
+// footer or local child process.
+func (sp *Super) confirmScreenPostReportWork(
+	ctx context.Context,
+	wk *Worker,
+	base workerTurnBaseline,
+	reportAt, turnAt time.Time,
+	screen string,
+) (confirmedWork, sessionConflict bool) {
+	if sp == nil || wk == nil || reportAt.IsZero() || strings.TrimSpace(screen) == "" {
+		return false, false
+	}
+	if _, hasTool, _ := inspectScreenPostReportToolsForWorker(screen, wk.Name); !hasTool {
+		return false, false
+	}
+	if !isHubLocalPane(wk.PaneID) {
+		return true, false
+	}
+	ev := sp.checkPostReportEvidence(ctx, wk, base, reportAt, turnAt, screen)
+	return ev.confirmedWork, ev.sessionConflict
+}
+
+// checkPostReportEvidence inspects the latest live agent detail + fresh local
+// structured transcript (when hub-local) and freshly read terminal screens for
+// any non-report tool activity, active footer, detail error, or identity/
+// session conflict after reportAt. It aggregates all available signals without
+// early return so confirmed work or session conflicts are always surfaced for
+// durable invalidation alongside transient errors. Must be called outside sp.mu.
+func (sp *Super) checkPostReportEvidence(
+	ctx context.Context,
+	wk *Worker,
+	base workerTurnBaseline,
+	reportAt, turnAt time.Time,
+	screen string,
+) postReportCheckResult {
+	return sp.checkPostReportEvidenceWithPrev(ctx, wk, base, reportAt, turnAt, screen, nil)
+}
+
+func (sp *Super) checkPostReportEvidenceWithPrev(
+	ctx context.Context,
+	wk *Worker,
+	base workerTurnBaseline,
+	reportAt, turnAt time.Time,
+	screen string,
+	prevTx *postReportTxSnapshot,
+) postReportCheckResult {
+	if sp == nil || sp.s == nil || wk == nil || reportAt.IsZero() {
+		return postReportCheckResult{}
+	}
+	var res postReportCheckResult
+	txIdle := false
+	hasReliableTx := false
+	if isHubLocalPane(wk.PaneID) {
+		outcome := sp.inspectWorkerTurnOutcomeStrictWithPrev(ctx, wk, base, reportAt, turnAt, prevTx)
+		if outcome.agentGetErr != nil || outcome.agentDetailInvalid || outcome.transcriptUnreliable {
+			res.detailErr = true
+		}
+		if outcome.liveConflict {
+			res.liveConflict = true
+		}
+		if outcome.sessionConflict {
+			res.sessionConflict = true
+		}
+		if outcome.liveWorked {
+			res.confirmedWork = true
+		}
+		if outcome.txPostReportWorked {
+			res.confirmedWork = true
+		}
+		if outcome.hasTranscript && !outcome.transcriptUnreliable {
+			hasReliableTx = true
+			res.hasReliableTx = true
+			res.txSnap = outcome.txSnap
+			if !outcome.txPostReportWorked {
+				txIdle = true
+			}
+		} else {
+			if outcome.screenReadErr != nil {
+				res.detailErr = true
+			}
+		}
+		if outcome.hasScreenRead {
+			if screenHasActiveWork(outcome.screenText) {
+				res.screenActive = true
+			}
+			if !hasReliableTx && strings.TrimSpace(outcome.screenText) != "" {
+				if _, hasToolAfter, _ := inspectScreenPostReportToolsForWorker(outcome.screenText, wk.Name); hasToolAfter {
+					res.confirmedWork = true
+				}
+			}
+		}
+	}
+	if !hasReliableTx && strings.TrimSpace(screen) != "" {
+		if _, hasToolAfter, _ := inspectScreenPostReportToolsForWorker(screen, wk.Name); hasToolAfter {
+			res.confirmedWork = true
+		}
+	}
+	res.clear = !res.detailErr && !res.liveConflict && !res.sessionConflict && !res.confirmedWork && !res.screenActive
+	res.txConfirmedIdle = res.clear && txIdle
+	return res
+}
+
+type livePaneCheck struct {
+	ok              bool
+	paneGone        bool
+	sessionConflict bool
+	liveWorked      bool
+	observedSession string
+	err             error
+}
+
+// verifyLivePaneForHibernation queries the worker's machine for live pane and
+// agent state, requiring a single-pane workspace containing wk.PaneID, an
+// explicitly idle/done live status (unless fault==true), a confirmed agent
+// record on that pane with a matching engine kind, and identity/session
+// consistency via workerMatchesLivePane. Returns (ok, paneGone, err).
+func (sp *Super) verifyLivePaneForHibernation(ctx context.Context, wk *Worker, expectedSession string, fault bool) (ok bool, paneGone bool, err error) {
+	chk := sp.verifyLivePaneForHibernationCheck(ctx, wk, expectedSession, fault)
+	return chk.ok, chk.paneGone, chk.err
+}
+
+func (sp *Super) verifyLivePaneForHibernationDetail(ctx context.Context, wk *Worker, expectedSession string, fault bool) (ok bool, paneGone bool, sessionConflict bool, err error) {
+	chk := sp.verifyLivePaneForHibernationCheck(ctx, wk, expectedSession, fault)
+	return chk.ok, chk.paneGone, chk.sessionConflict, chk.err
+}
+
+func (sp *Super) verifyLivePaneForHibernationCheck(ctx context.Context, wk *Worker, expectedSession string, fault bool) livePaneCheck {
+	if sp == nil || sp.s == nil || sp.s.herdr == nil || wk == nil || wk.PaneID == "" || wk.WorkspaceID == "" {
+		return livePaneCheck{}
+	}
+	machine := firstNonEmpty(wk.Machine, machineOf(wk.PaneID))
+	panes, err := sp.s.herdr.PanesOnMachine(ctx, machine)
+	if err != nil {
+		return livePaneCheck{err: err}
+	}
+	wsCount := 0
+	var target *Pane
+	for i := range panes {
+		if panes[i].WorkspaceID == wk.WorkspaceID {
+			wsCount++
+			if panes[i].ID == wk.PaneID {
+				target = &panes[i]
+			}
+		}
+	}
+	var res livePaneCheck
+	if target != nil && (target.AgentStatus == "working" || target.AgentStatus == "blocked") {
+		res.liveWorked = true
+	}
+	if fault && target == nil {
+		return livePaneCheck{paneGone: true}
+	}
+	if wsCount != 1 || target == nil {
+		return res
+	}
+	paneStatusOK := true
+	if target.AgentStatus == "working" || target.AgentStatus == "blocked" {
+		paneStatusOK = false
+	} else if target.AgentStatus == "waiting" {
+		paneStatusOK = false
+	} else if !fault && target.AgentStatus != "idle" && target.AgentStatus != "done" {
+		paneStatusOK = false
+	}
+	paneKind := deref(target.Agent)
+	paneKindOK := true
+	if !fault && wk.Kind != "" && paneKind != "" && !sp.s.workerKindMatchesLive(wk.Kind, paneKind) {
+		paneKindOK = false
+	}
+	if !paneStatusOK && !res.liveWorked {
+		return res
+	}
+	if !paneKindOK && !res.liveWorked {
+		return res
+	}
+	agents, err := sp.s.herdr.AgentsOnMachine(ctx, machine)
+	if err != nil {
+		res.err = err
+		return res
+	}
+	wkCheck := cloneWorkerWithSession(wk, expectedSession)
+	var matched liveAgent
+	matchedCount := 0
+	for _, a := range agents {
+		if a.PaneID != wk.PaneID {
+			continue
+		}
+		matchedCount++
+		la := liveAgent{
+			Pane:      a.PaneID,
+			Name:      deref(a.Name),
+			Workspace: a.WorkspaceID,
+			Kind:      deref(a.Agent),
+			Status:    a.AgentStatus,
+		}
+		if a.Session != nil {
+			la.Session = sessionID(a.Session.Kind, a.Session.Value)
+		}
+		if (la.Status == "working" || la.Status == "blocked") &&
+			(la.Workspace == "" || wkCheck.WorkspaceID == "" || la.Workspace == wkCheck.WorkspaceID) &&
+			(la.Name == "" || wkCheck.Name == "" || la.Name == wkCheck.Name) &&
+			(la.Kind == "" || wkCheck.Kind == "" || sp.s.workerKindMatchesLive(wkCheck.Kind, la.Kind)) &&
+			(strings.TrimSpace(la.Session) == "" || strings.TrimSpace(wkCheck.Session) == "" || strings.TrimSpace(la.Session) == strings.TrimSpace(wkCheck.Session)) {
+			res.liveWorked = true
+		}
+		matched = la
+	}
+	if matchedCount == 0 {
+		if fault && paneStatusOK {
+			res.ok = true
+			return res
+		}
+		// Resumable hibernation requires confirming the target agent in agent.list.
+		return res
+	}
+	if matchedCount > 1 {
+		// Unresolvable duplicate pane ownership conflict.
+		return res
+	}
+	res.observedSession = strings.TrimSpace(matched.Session)
+	if fault {
+		if !paneStatusOK || matched.Status == "working" || matched.Status == "waiting" || matched.Status == "blocked" || res.observedSession != "" {
+			return res
+		}
+		res.ok = true
+		return res
+	}
+	if strings.TrimSpace(wkCheck.Session) != "" && res.observedSession != "" &&
+		strings.TrimSpace(wkCheck.Session) != res.observedSession {
+		res.sessionConflict = true
+		return res
+	}
+	if !paneStatusOK || !paneKindOK {
+		return res
+	}
+	if !workerMatchesLivePane(&wkCheck, matched, time.Time{}) {
+		return res
+	}
+	if paneKind != "" && matched.Kind != "" && !sp.s.workerKindMatchesLive(paneKind, matched.Kind) {
+		return res
+	}
+	liveKind := firstNonEmpty(matched.Kind, paneKind)
+	if wkCheck.Kind != "" && (liveKind == "" || !sp.s.workerKindMatchesLive(wkCheck.Kind, liveKind)) {
+		return res
+	}
+	if matched.Status != "" && matched.Status != "idle" && matched.Status != "done" {
+		return res
+	}
+	res.ok = true
+	return res
 }
 
 func (sp *Super) hasActiveWorkerWithSession(kind, session, machine string) bool {
@@ -892,7 +1875,9 @@ func (sp *Super) finalizeHibernatedWorker(ref workerRef, reason string, fault bo
 	}
 	log.Printf("worker gc: hibernated %s (reason=%q, archived=%v, fault=%v)", name, reason, archived, fault)
 	if hasDB {
-		sp.flush()
+		if err := sp.flushErr(); err != nil {
+			log.Printf("worker gc: final hibernation flush failed for %s: %v", name, err)
+		}
 	}
 	return true
 }
@@ -924,6 +1909,7 @@ func (sp *Super) reconcileHibernatingWorker(ctx context.Context, r gcReconcile, 
 		return
 	}
 	fault, paneID, machine := isStartupEmptyShell(w), w.PaneID, workerMachineID(w)
+	closePending := w.HibernationClosePending || (paneID != "" && sp.gc.closingPending[paneID] == w)
 	alive := r.alive
 	sp.mu.Unlock()
 
@@ -942,6 +1928,11 @@ func (sp *Super) reconcileHibernatingWorker(ctx context.Context, r gcReconcile, 
 	}
 	if !alive {
 		sp.finalizeHibernatedWorker(r.ref, "", fault, now)
+		return
+	}
+	if closePending {
+		// workspace.close was already submitted with an ambiguous outcome; a
+		// live pane snapshot cannot prove the close did not execute.
 		return
 	}
 	sp.abortWorkerHibernation(r.ref, true, now)

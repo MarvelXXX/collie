@@ -176,6 +176,14 @@ func (n *wlPropMockNode) handle(method string, params map[string]any) (any, erro
 			return map[string]any{"read": map[string]any{"text": screen, "revision": 1}}, nil
 		}
 		return nil, &HerdrError{Code: "pane_not_found", Message: "pane not found"}
+	case "pane.process_info":
+		pid, _ := params["pane_id"].(string)
+		for _, p := range n.panes {
+			if p.paneID == pid {
+				return map[string]any{"process_info": PaneProcessInfo{ShellPID: testIdleShellPID()}}, nil
+			}
+		}
+		return nil, &HerdrError{Code: "pane_not_found", Message: "pane not found"}
 	case "workspace.create":
 		n.nextWS++
 		n.nextPane++

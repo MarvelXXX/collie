@@ -40,17 +40,84 @@ func (sp *Super) installWorkerGenerationLocked(w *Worker) workerRef {
 	return sp.workerRefLocked(w)
 }
 
+// cloneWorkerWithSession returns a detached copy of w with Session overridden
+// when session is non-empty. Used for read-only live/transcript probes outside
+// Super.mu while keeping Worker lifecycle writes inside worker_transitions.go.
+func cloneWorkerWithSession(w *Worker, session string) Worker {
+	cp := *cloneWorker(w)
+	if s := strings.TrimSpace(session); s != "" {
+		cp.Session = s
+	}
+	return cp
+}
+
+// invalidateWorkerReportLocked persistently revokes automatic release authority
+// for reportAt on w (recording both the durable ReportInvalidatedAt watermark
+// and the in-memory veto) after confirming w still owns that exact report.
+func (sp *Super) invalidateWorkerReportLocked(w *Worker, reportAt time.Time) bool {
+	if sp == nil || !sp.ownsWorkerLocked(w) || reportAt.IsZero() || !w.ReportAt.Equal(reportAt) {
+		return false
+	}
+	sp.recordWorkerReportRetireVetoLocked(w, reportAt, true, false)
+	if w.ReportInvalidatedAt.IsZero() || w.ReportInvalidatedAt.Before(reportAt) {
+		w.ReportInvalidatedAt = reportAt
+		return true
+	}
+	return false
+}
+
+// workerReportMatchesBinding reports whether reportAt is still valid for the
+// worker's current session, pane, and workspace binding. Rebinding a non-empty
+// session to a different non-empty session, or moving to another pane or
+// workspace, revokes the prior report's automatic release authority.
+func workerReportMatchesBinding(w *Worker, reportAt time.Time) bool {
+	if w == nil || reportAt.IsZero() || !w.ReportAt.Equal(reportAt) {
+		return false
+	}
+	if !w.ReportInvalidatedAt.IsZero() && !w.ReportInvalidatedAt.Before(reportAt) {
+		return false
+	}
+	if rs := strings.TrimSpace(w.ReportSession); rs != "" && strings.TrimSpace(w.Session) != "" && rs != strings.TrimSpace(w.Session) {
+		return false
+	}
+	if w.ReportPaneID != "" && w.PaneID != "" && w.ReportPaneID != w.PaneID {
+		return false
+	}
+	if w.ReportWorkspaceID != "" && w.WorkspaceID != "" && w.ReportWorkspaceID != w.WorkspaceID {
+		return false
+	}
+	return true
+}
+
 // bindWorkerLocked records a live binding. Empty values leave the corresponding
 // binding in place. Closing transitions own clearing it.
 func (sp *Super) bindWorkerLocked(w *Worker, pane, workspace, session string) {
 	if !sp.workerAcceptsLiveEventLocked(w) {
 		return
 	}
+	oldSess := strings.TrimSpace(w.Session)
+	newSess := strings.TrimSpace(session)
 	paneChanged := pane != "" && pane != w.PaneID
 	workspaceChanged := workspace != "" && workspace != w.WorkspaceID
 	sessionChanged := session != "" && session != w.Session
+	nonEmptyPaneRebind := w.PaneID != "" && paneChanged
+	nonEmptyWorkspaceRebind := w.WorkspaceID != "" && workspaceChanged
+	nonEmptySessionRebind := oldSess != "" && newSess != "" && newSess != oldSess
 	if paneChanged || workspaceChanged || sessionChanged {
 		w.bindingAt = sp.now()
+	}
+	if nonEmptyPaneRebind || nonEmptyWorkspaceRebind || nonEmptySessionRebind {
+		if !w.ReportAt.IsZero() {
+			w.ReportInvalidatedAt = w.ReportAt
+		}
+		sp.cancelWorkerOneShotRetireLocked(w.Name)
+	} else if oldSess == "" && newSess != "" && !w.ReportAt.IsZero() &&
+		strings.TrimSpace(w.ReportSession) == "" &&
+		(w.ReportInvalidatedAt.IsZero() || w.ReportInvalidatedAt.Before(w.ReportAt)) {
+		// Legitimate first empty -> non-empty session fill on the same pane
+		// and workspace: associate the existing report with this session so
+		// any subsequent switch to a different session invalidates it.
+		w.ReportSession = newSess
 	}
 	if paneChanged {
 		w.PaneID = pane
@@ -189,11 +256,20 @@ func (sp *Super) transitionWorkerSettledLocked(w *Worker, status string, now tim
 	delete(sp.workerWatchdog, w.Name)
 	delete(sp.workerBridgeIdleProbe, w.Name)
 	if status == workerStatusWaiting {
-		sp.markWorkerPostReportWorkLocked(w.Name)
+		sp.markWorkerWaitingBgLocked(w.Name)
 		delete(sp.lastScreen, w.Name)
 		sp.initWorkerRetryMapsLocked()
 		sp.workerBgCheckAt[w.Name] = now
 	} else {
+		// Preserve any confirmed post-report work veto across settlement so
+		// clearing workerReportState for notification dedup never re-authorizes
+		// the stale report for topic release, oneshot retirement, or GC.
+		if rt, ok := sp.workerReportState[w.Name]; ok && !rt.reportAt.IsZero() && (rt.lifecycleWorked || rt.screenWorked) {
+			sp.recordWorkerReportRetireVetoLocked(w, rt.reportAt, rt.lifecycleWorked, rt.screenWorked)
+			if rt.lifecycleWorked && w.ReportAt.Equal(rt.reportAt) {
+				sp.invalidateWorkerReportLocked(w, rt.reportAt)
+			}
+		}
 		delete(sp.workerPendingAck, w.Name)
 		delete(sp.workerReportState, w.Name)
 	}
@@ -250,6 +326,26 @@ func (sp *Super) transitionWorkerPromptLocked(w *Worker, reason string, now time
 	return true
 }
 
+// recordWorkerPromptDuringHibernationLocked records a confirmed interactive
+// manual prompt delivered while w is still in rollbackable Phase 1 hibernation.
+// It updates activity/prompt watermarks and durably invalidates any existing
+// report so the pending hibernation aborts and subsequent reloads cannot revive
+// the stale report's release authority.
+func (sp *Super) recordWorkerPromptDuringHibernationLocked(w *Worker, now time.Time) bool {
+	if !sp.ownsWorkerLocked(w) || w.Ended || w.Stopped {
+		return false
+	}
+	sp.recordWorkerActivityLocked(w.Name, now)
+	sp.cancelWorkerOneShotRetireLocked(w.Name)
+	sp.initWorkerRetryMapsLocked()
+	sp.workerPromptAt[w.Name], sp.workerTurnAt[w.Name] = now, now
+	sp.markWorkerPostReportWorkLocked(w.Name)
+	if !w.ReportAt.IsZero() {
+		return sp.invalidateWorkerReportLocked(w, w.ReportAt)
+	}
+	return false
+}
+
 func (sp *Super) recordWorkerReportLocked(w *Worker, text string, now time.Time) bool {
 	if !sp.ownsWorkerLocked(w) {
 		return false
@@ -257,6 +353,11 @@ func (sp *Super) recordWorkerReportLocked(w *Worker, text string, now time.Time)
 	name := w.Name
 	if !sp.workerAcceptsLiveEventLocked(w) {
 		w.LastReport, w.ReportAt = text, now
+		w.ReportSession = strings.TrimSpace(w.Session)
+		w.ReportPaneID = w.PaneID
+		w.ReportWorkspaceID = w.WorkspaceID
+		w.ReportInvalidatedAt = time.Time{}
+		delete(sp.workerReportRetireVetoes, name)
 		if w.Hibernating {
 			sp.recordWorkerActivityLocked(name, now)
 		}
@@ -264,6 +365,10 @@ func (sp *Super) recordWorkerReportLocked(w *Worker, text string, now time.Time)
 	}
 	next := *w
 	next.LastReport, next.ReportAt = text, now
+	next.ReportSession = strings.TrimSpace(w.Session)
+	next.ReportPaneID = w.PaneID
+	next.ReportWorkspaceID = w.WorkspaceID
+	next.ReportInvalidatedAt = time.Time{}
 	next.LastError, next.RetryCount = "", 0
 	if next.IdleSince != nil {
 		next.IdleSince = &now
@@ -276,6 +381,8 @@ func (sp *Super) recordWorkerReportLocked(w *Worker, text string, now time.Time)
 		}
 	default:
 		w.LastReport, w.ReportAt = next.LastReport, next.ReportAt
+		w.ReportSession, w.ReportPaneID = next.ReportSession, next.ReportPaneID
+		w.ReportWorkspaceID, w.ReportInvalidatedAt = next.ReportWorkspaceID, next.ReportInvalidatedAt
 		w.LastError, w.RetryCount = next.LastError, next.RetryCount
 		w.IdleSince = next.IdleSince
 	}
@@ -283,6 +390,7 @@ func (sp *Super) recordWorkerReportLocked(w *Worker, text string, now time.Time)
 	delete(sp.workerPendingAck, name)
 	delete(sp.workerWatchdog, name)
 	delete(sp.lastScreen, name)
+	delete(sp.workerReportRetireVetoes, name)
 	sp.initWorkerRetryMapsLocked()
 	sp.workerReportState[name] = workerReportTrack{reportAt: now, turnAt: sp.workerTurnAt[name], paneID: w.PaneID}
 	return true
@@ -401,8 +509,7 @@ func (sp *Super) workerStopIsAbortedLocked(w *Worker) bool {
 			hasTriggerForWorkerAfterLocked(sp.st.Triggers, w.Name, w.ReportAt) {
 			return true
 		}
-		if rt, ok := sp.workerReportState[w.Name]; ok && rt.reportAt.Equal(w.ReportAt) &&
-			(rt.lifecycleWorked || rt.screenWorked) {
+		if sp.workerReportRetireVetoedLocked(w, w.ReportAt, false) {
 			return true
 		}
 	}
@@ -420,7 +527,7 @@ func (sp *Super) beginWorkerStopLocked(w *Worker, now time.Time) *workerStop {
 	next.Stopped = true
 	next.Aborted = sp.workerStopIsAbortedLocked(w)
 	next.markEnded(now)
-	next.Hibernating, next.StartupFailed, next.IdleSince = false, false, nil
+	next.Hibernating, next.HibernationClosePending, next.StartupFailed, next.IdleSince = false, false, false, nil
 	if !sp.commitWorkerTransitionLocked(w, next, workerStatusGone, workerTransitionStopRequested) {
 		return nil
 	}
@@ -438,7 +545,7 @@ func (sp *Super) beginWorkerStopLocked(w *Worker, now time.Time) *workerStop {
 func workerStopRollback(w *Worker, before Worker) Worker {
 	next := *w
 	next.Stopped, next.Aborted, next.Ended, next.EndedAt = before.Stopped, before.Aborted, before.Ended, before.EndedAt
-	next.Hibernating, next.StartupFailed, next.IdleSince = before.Hibernating, before.StartupFailed, before.IdleSince
+	next.Hibernating, next.HibernationClosePending, next.StartupFailed, next.IdleSince = before.Hibernating, before.HibernationClosePending, before.StartupFailed, before.IdleSince
 	return next
 }
 
@@ -449,6 +556,7 @@ func (sp *Super) rollbackWorkerStopLocked(w *Worker, stop *workerStop, pane, wor
 	next := workerStopRollback(w, stop.before)
 	if w.PaneID != stop.ref.paneID || w.WorkspaceID != stop.ref.workspaceID || w.Session != stop.ref.session {
 		next.Hibernating = false
+		next.HibernationClosePending = false
 	}
 	status := firstNonEmpty(stop.before.Status, workerStatusUnknown)
 	if !now.IsZero() {
@@ -500,6 +608,7 @@ func (sp *Super) beginWorkerHibernationLocked(w *Worker, liveSession string, fau
 	}
 	next := *w
 	next.Hibernating = true
+	next.HibernationClosePending = false
 	if !canFinishWorkerHibernation(&next, fault) {
 		return false
 	}
@@ -512,23 +621,64 @@ func (sp *Super) beginWorkerHibernationLocked(w *Worker, liveSession string, fau
 	return sp.commitWorkerTransitionLocked(w, next, w.Status, workerTransitionGCStarted)
 }
 
+type workerHibernationAbortOpts struct {
+	revert             bool
+	restoreSession     bool
+	prevSession        string
+	invalidateReportAt time.Time
+}
+
 func (sp *Super) abortWorkerHibernationLocked(ref workerRef, revert bool, now time.Time) bool {
+	return sp.abortWorkerHibernationWithOptsLocked(ref, workerHibernationAbortOpts{revert: revert}, now)
+}
+
+func (sp *Super) abortWorkerHibernationWithSessionLocked(ref workerRef, revert, restoreSession bool, prevSession string, now time.Time) bool {
+	return sp.abortWorkerHibernationWithOptsLocked(ref, workerHibernationAbortOpts{
+		revert:         revert,
+		restoreSession: restoreSession,
+		prevSession:    prevSession,
+	}, now)
+}
+
+func (sp *Super) abortWorkerHibernationWithOptsLocked(ref workerRef, opts workerHibernationAbortOpts, now time.Time) bool {
 	w := sp.workerForRefLocked(ref)
 	if w == nil || w.Stopped {
 		return false
 	}
-	if revert && !w.Hibernating {
+	if opts.revert && !w.Hibernating {
 		return false
 	}
-	changed := revert && w.Hibernating
+	changed := opts.revert && w.Hibernating
 	if changed {
 		next := *w
 		next.Hibernating = false
+		next.HibernationClosePending = false
+		if opts.restoreSession && next.Session == ref.session {
+			next.Session = opts.prevSession
+			if opts.prevSession == "" && next.ReportSession == ref.session {
+				next.ReportSession = ""
+			}
+		}
+		if !opts.invalidateReportAt.IsZero() && next.ReportAt.Equal(opts.invalidateReportAt) {
+			if next.ReportInvalidatedAt.IsZero() || next.ReportInvalidatedAt.Before(opts.invalidateReportAt) {
+				next.ReportInvalidatedAt = opts.invalidateReportAt
+			}
+			sp.recordWorkerReportRetireVetoLocked(w, opts.invalidateReportAt, true, false)
+		}
 		if next.Ended {
 			next.markEnded(now)
 		}
 		if !sp.commitWorkerTransitionLocked(w, next, w.Status, workerTransitionGCAborted) {
 			return false
+		}
+		for _, p := range []string{ref.paneID, w.PaneID} {
+			if p != "" && sp.gc.closingPending[p] == w {
+				delete(sp.gc.closingPending, p)
+			}
+		}
+	} else if !opts.invalidateReportAt.IsZero() && w.ReportAt.Equal(opts.invalidateReportAt) {
+		if sp.invalidateWorkerReportLocked(w, opts.invalidateReportAt) {
+			changed = true
 		}
 	}
 	if sp.gc.backoff == nil {
@@ -546,7 +696,8 @@ func canFinishWorkerHibernation(w *Worker, fault bool) bool {
 		return isStartupEmptyShell(w)
 	}
 	return w.Hibernating && !w.Ended && w.PaneID != "" && w.WorkspaceID != "" &&
-		(w.Status == workerStatusIdle || w.Status == workerStatusDone)
+		(w.Status == workerStatusIdle || w.Status == workerStatusDone ||
+			(w.Status == workerStatusWaiting && !w.ReportAt.IsZero()))
 }
 
 func (sp *Super) completeWorkerHibernationLocked(ref workerRef, fault bool, lastActive, now time.Time) bool {
@@ -557,7 +708,7 @@ func (sp *Super) completeWorkerHibernationLocked(ref workerRef, fault bool, last
 	next := *w
 	next.Machine = workerMachineID(w)
 	next.markEnded(now)
-	next.Hibernating, next.StartupFailed = false, false
+	next.Hibernating, next.HibernationClosePending, next.PendingTermText, next.StartupFailed = false, false, false, false
 	if !lastActive.IsZero() {
 		next.IdleSince = &lastActive
 	}
@@ -570,6 +721,12 @@ func (sp *Super) completeWorkerHibernationLocked(ref workerRef, fault bool, last
 	}
 	if !sp.commitWorkerTransitionLocked(w, next, status, reason) {
 		return false
+	}
+	if ref.paneID != "" {
+		if sp.gc.closingPending[ref.paneID] == w {
+			delete(sp.gc.closingPending, ref.paneID)
+		}
+		delete(sp.gc.pendingTermText, ref.paneID)
 	}
 	sp.recordRecentlyClosedPaneLocked(ref.paneID, now)
 	for _, th := range sp.st.Threads {

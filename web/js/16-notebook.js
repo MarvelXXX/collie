@@ -42,14 +42,11 @@
   function stripNotebookInternalPrefix(raw) {
     let s = typeof raw === "string" ? raw.trim() : "";
     while (s) {
-      const low = s.toLowerCase();
-      if (low.startsWith("topic:")) { s = s.slice(6).trim(); continue; }
-      if (low.startsWith("t:")) { s = s.slice(2).trim(); continue; }
-      if (low.startsWith("task:")) { s = s.slice(5).trim(); continue; }
-      if (low.startsWith("worker:")) { s = s.slice(7).trim(); continue; }
-      if (low.startsWith("w:") && /^w:[a-z0-9_.-]/i.test(s)) { s = s.slice(2).trim(); continue; }
-      if (low.startsWith("root:") || low.startsWith("r:")) {
-        const sub = (low.startsWith("root:") ? s.slice(5) : s.slice(2)).trim();
+      const m = /^(?:(?:topic|task|worker|t):|w:(?=[a-z0-9_.-]))\s*/i.exec(s);
+      if (m) { s = s.slice(m[0].length); continue; }
+      const r = /^(?:root|r):\s*/i.exec(s);
+      if (r) {
+        const sub = s.slice(r[0].length);
         if (!sub || /^[a-z]?\d+$/i.test(sub)) return "";
         s = sub;
         continue;
@@ -85,9 +82,21 @@
     return `<svg class="np-ring np-task-ring${cls}" viewBox="0 0 12 12" aria-hidden="true"><circle class="np-ring-tr" cx="6" cy="6" r="${r}"/><circle class="np-ring-fl" cx="6" cy="6" r="${r}" stroke-dasharray="${(c * pct).toFixed(2)} ${c.toFixed(2)}"${arcStyle}/></svg>`;
   }
   function isWorkerStuckStatus(w) {
-    if (!w || w.ended) return false;
-    const st = typeof workerStatus === "function" ? workerStatus(w) : (w.status || "");
+    const st = w && !w.ended ? (typeof workerStatus === "function" ? workerStatus(w) : w.status) : "";
     return st === "blocked" || st === "error";
+  }
+  function isWorkerRunningStatus(w) {
+    const st = w && !w.ended ? (typeof workerStatus === "function" ? workerStatus(w) : w.status) : "";
+    return st === "working" || st === "starting" || st === "retrying";
+  }
+  function isWorkerQuiescentStatus(w) {
+    const st = w && !w.ended ? (typeof workerStatus === "function" ? workerStatus(w) : w.status) : "";
+    return st === "waiting" || st === "idle" || st === "done";
+  }
+  function workerStateLabel(w) {
+    return isWorkerStuckStatus(w) ? tx("notes.stuckCue", "卡住")
+      : isWorkerRunningStatus(w) ? tx("tl.badgeRunning", "运行中")
+      : isWorkerQuiescentStatus(w) ? (w.status === "done" ? tx("st.done", "已完成") : tx("st.idle", "空闲")) : "";
   }
   function notebookUrgentCue(stuck, pendingKind) {
     if (stuck) return { kind: "stuck", label: tx("notes.stuckCue", "卡住"), prefix: tx("notes.stuckPrefix", "卡住，") };
@@ -428,6 +437,8 @@
       if (!ran) _npScrollEdgeRAF = id;
     } else syncNotebookScrollEdge();
   }
+  function setElAttr(el, k, v) { if (el && el.getAttribute?.(k) !== v) el.setAttribute?.(k, v); }
+  function setElCls(el, c, on) { if (el?.classList && el.classList.contains(c) !== on) el.classList.toggle(c, on); }
   function syncNotebookRefSections() {
     const allOpen = isNotebookExpanded();
     const plansTotal = (notebookData?.plans || []).length;
@@ -443,12 +454,9 @@
     ]) {
       if (!sec) continue;
       const folded = notesFolded.has(key), refOpen = allOpen || notesRefExpanded.has(key);
-      if (sec.classList.contains("is-folded") !== folded) sec.classList.toggle("is-folded", folded);
-      const wantRefOpen = refOpen && !folded;
-      if (sec.classList.contains("is-ref-open") !== wantRefOpen) sec.classList.toggle("is-ref-open", wantRefOpen);
-      const foldEl = sec.querySelector?.(`[data-np-fold="${key}"]`);
-      const nextAriaExp = folded ? "false" : "true";
-      if (foldEl && foldEl.getAttribute("aria-expanded") !== nextAriaExp) foldEl.setAttribute("aria-expanded", nextAriaExp);
+      setElCls(sec, "is-folded", folded);
+      setElCls(sec, "is-ref-open", refOpen && !folded);
+      setElAttr(sec.querySelector?.(`[data-np-fold="${key}"]`), "aria-expanded", folded ? "false" : "true");
       if (key === "plans") {
         const showTree = !sec.hidden && refOpen && !folded;
         if (npPlansListEl && npPlansListEl.hidden !== showTree) npPlansListEl.hidden = showTree;
@@ -460,10 +468,8 @@
         if (moreBtn.hidden !== hideMore) moreBtn.hidden = hideMore;
         const nextTab = hideMore ? -1 : 0;
         if (moreBtn.tabIndex !== nextTab) moreBtn.tabIndex = nextTab;
-        const nextAh = hideMore ? "true" : "false";
-        if (moreBtn.getAttribute("aria-hidden") !== nextAh) moreBtn.setAttribute("aria-hidden", nextAh);
-        const nextAe = refOpen ? "true" : "false";
-        if (moreBtn.getAttribute("aria-expanded") !== nextAe) moreBtn.setAttribute("aria-expanded", nextAe);
+        setElAttr(moreBtn, "aria-hidden", hideMore ? "true" : "false");
+        setElAttr(moreBtn, "aria-expanded", refOpen ? "true" : "false");
         if (!hideMore) {
           const nextTxt = refOpen
             ? tx("notes.shrink", "收起")
@@ -477,7 +483,7 @@
       const nextInertAh = inertVal ? "true" : "false";
       for (const el of sec.querySelectorAll?.(".np-fold-more") || []) {
         if ("inert" in el && el.inert !== inertVal) el.inert = inertVal;
-        if (el.getAttribute?.("aria-hidden") !== nextInertAh) el.setAttribute?.("aria-hidden", nextInertAh);
+        setElAttr(el, "aria-hidden", nextInertAh);
       }
     }
     scheduleNotebookScrollEdge();
@@ -491,9 +497,9 @@
       return;
     }
     _lastNpExpandedSig = expSig;
-    if (notesPane.classList.contains("is-expanded") !== exp) notesPane.classList.toggle("is-expanded", exp);
+    setElCls(notesPane, "is-expanded", exp);
     const nextExpAttr = exp ? "true" : "false";
-    if (notesPane.getAttribute("data-expanded") !== nextExpAttr) notesPane.setAttribute("data-expanded", nextExpAttr);
+    setElAttr(notesPane, "data-expanded", nextExpAttr);
     if (npHeadEl) {
       if (drawer) {
         if (npHeadEl.hasAttribute?.("title")) npHeadEl.removeAttribute?.("title");
@@ -508,8 +514,7 @@
       if (npExpBtn.hidden !== drawer) npExpBtn.hidden = drawer;
       const nextExpTab = drawer ? -1 : 0;
       if (npExpBtn.tabIndex !== nextExpTab) npExpBtn.tabIndex = nextExpTab;
-      const nextExpAh = drawer ? "true" : "false";
-      if (npExpBtn.getAttribute("aria-hidden") !== nextExpAh) npExpBtn.setAttribute("aria-hidden", nextExpAh);
+      setElAttr(npExpBtn, "aria-hidden", drawer ? "true" : "false");
       if (!drawer) {
         const lbl = exp ? tx("notes.shrink", "收起") : tx("notes.expand", "展开");
         if (npExpBtn._npExpIcon !== exp) {
@@ -517,13 +522,13 @@
           npExpBtn.innerHTML = exp ? NP_ICON_SHRINK : NP_ICON_EXPAND;
         }
         if (npExpBtn.title !== lbl) npExpBtn.title = lbl;
-        if (npExpBtn.getAttribute("aria-label") !== lbl) npExpBtn.setAttribute("aria-label", lbl);
-        if (npExpBtn.getAttribute("aria-pressed") !== nextExpAttr) npExpBtn.setAttribute("aria-pressed", nextExpAttr);
+        setElAttr(npExpBtn, "aria-label", lbl);
+        setElAttr(npExpBtn, "aria-pressed", nextExpAttr);
       }
     }
     for (const el of npSecTasksEl?.querySelectorAll?.(".np-fold-more") || []) {
       if ("inert" in el && el.inert !== !exp) el.inert = !exp;
-      if (el.getAttribute?.("aria-hidden") !== (exp ? "false" : "true")) el.setAttribute?.("aria-hidden", exp ? "false" : "true");
+      setElAttr(el, "aria-hidden", exp ? "false" : "true");
     }
     syncSection1MorePills();
     for (const [id, active] of [["#np-threads-more", sidePaneActiveMode === "threads"], ["#np-pins-more", sidePaneActiveMode === "pins"]]) {
@@ -532,8 +537,7 @@
       const hiddenState = !active || exp || pill.hidden;
       const nextPillTab = hiddenState ? -1 : 0;
       if (pill.tabIndex !== nextPillTab) pill.tabIndex = nextPillTab;
-      const nextPillAh = hiddenState ? "true" : "false";
-      if (pill.getAttribute("aria-hidden") !== nextPillAh) pill.setAttribute("aria-hidden", nextPillAh);
+      setElAttr(pill, "aria-hidden", hiddenState ? "true" : "false");
     }
     syncNotebookRefSections();
   }
@@ -1377,15 +1381,12 @@
     const hadThread = !!activeThreadRoot, hadWorker = !!activeWorkerKey, hadFile = !!$("#app")?.classList?.contains("has-file");
     const keepRightDrawer = (hadThread || hadWorker || hadFile) && isWideNotesViewport();
     if (keepRightDrawer) setDrawerLeftSlot("notes");
+    if (targetMode === "threads") { const entries = allKnownEntries(); renderCollieThreadsMenu(computeReplyThreads(entries), entries); }
     if ((hadThread || hadWorker || hadFile) && !keepRightDrawer) {
-      if (targetMode === "threads") { const entries = allKnownEntries(); renderCollieThreadsMenu(computeReplyThreads(entries), entries); }
       if (hadThread) closeThreadDrawer({ rerender: true, dismissAll: true });
       if (hadWorker) closeWorkerDrawer({ dismissAll: true });
       if (hadFile) closeFilePane({ dismissAll: true });
-    } else {
-      if (targetMode === "threads") { const entries = allKnownEntries(); renderCollieThreadsMenu(computeReplyThreads(entries), entries); }
-      syncNotebookVisibility();
-    }
+    } else syncNotebookVisibility();
     loadNotebook(true);
   });
   const hideNotebookFromCard = (ev) => {

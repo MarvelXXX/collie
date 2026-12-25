@@ -534,6 +534,11 @@ func (h *Herdr) Remember(pane, name string) {
 	}
 	h.named[pane] = name
 	if !isHubSystemName(name) || isHubLocalPane(pane) {
+		for n, p := range h.names {
+			if n != name && p == pane {
+				delete(h.names, n)
+			}
+		}
 		h.names[name] = pane
 	}
 	h.persistNamesLocked()
@@ -751,6 +756,23 @@ func join(id, machine string) string {
 	return id + "@" + machine
 }
 
+// canonicalPaneTarget validates and canonicalizes a pane target ID, rejecting
+// empty targets, whitespace, empty local IDs, repeated '@', and trailing empty
+// machine suffixes (e.g. "wsa:p1@").
+func canonicalPaneTarget(target string) (paneID, machine string, ok bool) {
+	if target == "" || strings.ContainsAny(target, " \t\r\n") {
+		return "", "", false
+	}
+	local, mac := split(target)
+	if strings.Contains(target, "@") && (mac == "" || local == "" || strings.Contains(local, "@")) {
+		return "", "", false
+	}
+	if local == "" {
+		return "", "", false
+	}
+	return join(local, mac), mac, true
+}
+
 func (h *Herdr) machine(id string) (*Machine, error) {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -885,6 +907,9 @@ func (h *Herdr) call(ctx context.Context, method string, params any) (json.RawMe
 			}
 		}
 		id, m := split(v)
+		if strings.Contains(v, "@") && (m == "" || id == "" || strings.Contains(id, "@")) {
+			return nil, &HerdrError{Code: "invalid_target", Message: "invalid pane target"}
+		}
 		if found && m != target {
 			return nil, &HerdrError{Code: "cross_machine", Message: "ids from different machines in one call"}
 		}
@@ -936,6 +961,46 @@ func (h *Herdr) namedFor(pane string) string {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	return h.named[pane]
+}
+
+func (h *Herdr) cachedPaneOfName(name string) string {
+	if h == nil || name == "" {
+		return ""
+	}
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.names[name]
+}
+
+// resolveUniquePaneByName queries live agents across machines and returns the
+// unique pane ID owning name. Returns an error if name is missing, ambiguous,
+// or if the live listing failed.
+func (h *Herdr) resolveUniquePaneByName(ctx context.Context, name string) (string, []Agent, error) {
+	if h == nil || name == "" {
+		return "", nil, &HerdrError{Code: "agent_not_found", Message: "agent not found"}
+	}
+	agents, err := h.Agents(ctx)
+	if err != nil {
+		return "", nil, err
+	}
+	var matched string
+	for _, a := range agents {
+		if deref(a.Name) != name || a.PaneID == "" {
+			continue
+		}
+		canonPane, _, ok := canonicalPaneTarget(a.PaneID)
+		if !ok {
+			return "", nil, &HerdrError{Code: "invalid_target", Message: "invalid pane target"}
+		}
+		if matched != "" && matched != canonPane {
+			return "", nil, &HerdrError{Code: "ambiguous_target", Message: "ambiguous agent target"}
+		}
+		matched = canonPane
+	}
+	if matched == "" {
+		return "", agents, &HerdrError{Code: "agent_not_found", Message: "agent not found"}
+	}
+	return matched, agents, nil
 }
 
 func (h *Herdr) paneOfName(ctx context.Context, name string) string {
@@ -1186,6 +1251,27 @@ func (h *Herdr) PanesOnMachine(ctx context.Context, machine string) ([]Pane, err
 		return nil, err
 	}
 	return r.Panes, nil
+}
+
+func (h *Herdr) AgentsOnMachine(ctx context.Context, machine string) ([]Agent, error) {
+	mc, err := h.machine(machine)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := mc.conn.call(ctx, "agent.list", nil)
+	if err != nil {
+		return nil, err
+	}
+	if machine != "" {
+		raw = suffixIDs(raw, machine)
+	}
+	var r struct {
+		Agents []Agent `json:"agents"`
+	}
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return nil, err
+	}
+	return r.Agents, nil
 }
 
 // suffixIDs appends "@machine" to every id-like string in a herdr result.

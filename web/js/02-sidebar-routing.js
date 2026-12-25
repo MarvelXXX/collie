@@ -2232,7 +2232,7 @@
     if (next !== "pane" || id !== current) disarmInterrupt("detail");
     view = next; current = next === "ext" ? null : id;
     // Opening a pane settles its unread-done / error cue across devices.
-    if (next === "pane" && id) markPaneSeen(id);
+    if (next === "pane" && id) { restoreUnsent(id); markPaneSeen(id); }
     liveRevealTarget = next === "pane" || (next === "ext" && !id.startsWith("h:")) ? id : null;
     if (next === "auto" && autoHashTab) {
       autoTab = autoHashTab;

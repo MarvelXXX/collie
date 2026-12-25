@@ -1846,6 +1846,23 @@ func saveStateCached(db *sql.DB, st *State, deletedTimers []string, cache *flush
 	return err
 }
 
+func saveWorkerRowDirect(db *sql.DB, w *Worker) error {
+	if db == nil || w == nil || w.Name == "" {
+		return nil
+	}
+	cp := *w
+	cp.Topic = cleanTopic(cp.Topic)
+	raw, err := json.Marshal(&cp)
+	if err != nil {
+		return err
+	}
+	_, err = db.Exec(
+		`INSERT INTO workers(name,created_at,label,origin_entry,data) VALUES(?,?,?,?,?) ON CONFLICT(name) DO UPDATE SET created_at=excluded.created_at, label=excluded.label, origin_entry=excluded.origin_entry, data=excluded.data`,
+		cp.Name, cp.CreatedAt.Unix(), cp.Label, cp.OriginEntry, string(raw),
+	)
+	return err
+}
+
 func saveStateCachedWithSearchDelta(db *sql.DB, st *State, deletedTimers []string, cache *flushCache) (map[string]string, error) {
 	return saveStateWithChatDelete(db, st, deletedTimers, cache, nil)
 }

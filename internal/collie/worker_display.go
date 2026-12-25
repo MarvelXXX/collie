@@ -47,6 +47,30 @@ func workerMatchesLivePane(w *Worker, a liveAgent, at time.Time) bool {
 		(w.Session == "" || a.Session == "" || w.Session == a.Session)
 }
 
+// workerKindMatchesLive reports whether a worker's configured engine kind is
+// compatible with a live pane/agent kind after canonical alias normalization
+// (e.g. antigravity <-> agy, cursor-agent <-> cursor, oh-my-pi <-> omp) and
+// local plugin detect_as resolution.
+func (s *Server) workerKindMatchesLive(workerKind, liveKind string) bool {
+	wk := canonicalSessionKind(normalizeRouterLiveKind(workerKind))
+	lk := canonicalSessionKind(normalizeRouterLiveKind(liveKind))
+	if wk == "" || lk == "" {
+		return true
+	}
+	if wk == lk {
+		return true
+	}
+	if s != nil {
+		if rk := s.resolveTranscriptKind(workerKind); rk != "" && rk == lk {
+			return true
+		}
+		if rk := s.resolveTranscriptKind(liveKind); rk != "" && rk == wk {
+			return true
+		}
+	}
+	return false
+}
+
 type workerDisplayStatus struct {
 	status      string
 	askSilenced bool

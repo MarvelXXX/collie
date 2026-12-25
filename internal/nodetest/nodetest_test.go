@@ -1,6 +1,7 @@
 package nodetest
 
 import (
+	"bufio"
 	"strconv"
 	"strings"
 	"testing"
@@ -89,4 +90,24 @@ console.log(JSON.stringify({
 	if limitMB <= 0 || limitMB > 512 {
 		t.Fatalf("expected heap_size_limit bounded near 256 MiB, got %d MiB", limitMB)
 	}
+}
+
+func TestStartAppliesHeapLimitGuardAndCleanup(t *testing.T) {
+	t.Parallel()
+	LookPath(t)
+
+	script := `
+const guard = Boolean(globalThis[Symbol.for("collie.nodeTestGuardInstalled")]);
+console.log("ready:" + guard);
+process.stdin.resume();
+`
+	proc := Start(t, Options{MaxOldSpaceMB: 256, Timeout: 10 * time.Second}, "-e", script)
+	if proc.PID <= 1 {
+		t.Fatalf("expected valid PID, got %d", proc.PID)
+	}
+	line, err := bufio.NewReader(proc.Stdout).ReadString('\n')
+	if err != nil || strings.TrimSpace(line) != "ready:true" {
+		t.Fatalf("unexpected ready line: %q err=%v", line, err)
+	}
+	proc.Close()
 }

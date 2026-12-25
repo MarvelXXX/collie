@@ -40,8 +40,13 @@ type topicListResult struct {
 }
 
 type topicCloseRequest struct {
-	Topic  string `json:"topic"`
+	Topic string `json:"topic"`
 	Closed *bool  `json:"closed,omitempty"`
+	// ReleaseDoneOneShots losslessly stops (hibernates) only quiescent oneshot
+	// workers of the topic that already submitted a successful non-BLOCKED
+	// report, then proceeds with the normal close. Workers that are really
+	// running, blocked, errored, or non-oneshot reusable pools still block.
+	ReleaseDoneOneShots bool `json:"release_done_oneshots,omitempty"`
 }
 
 type topicCloseResult struct {
@@ -50,6 +55,8 @@ type topicCloseResult struct {
 	Closed  bool   `json:"closed"`
 	EntryID string `json:"entry_id,omitempty"`
 	Changed bool   `json:"changed"`
+	// ReleasedWorkers lists the oneshot workers losslessly released before close.
+	ReleasedWorkers []string `json:"released_workers,omitempty"`
 }
 
 type liveTopicItem struct {
@@ -213,12 +220,52 @@ func (s *Server) superTopicClose(w http.ResponseWriter, r *http.Request) {
 	if req.Closed != nil {
 		wantClosed = *req.Closed
 	}
+	var released []string
+	if wantClosed && req.ReleaseDoneOneShots {
+		rel, relErr := s.ReleaseDoneOneShotsForTopic(r.Context(), req.Topic)
+		released = rel
+		if relErr != nil {
+			var closeErr *topicReleaseCloseError
+			var persistErr *topicReleasePersistError
+			switch {
+			case errors.Is(relErr, errTopicRequired):
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": relErr.Error()})
+			case errors.As(relErr, &persistErr):
+				body := map[string]any{"error": persistErr.Error(), "code": "release_persist_failed"}
+				if len(released) > 0 {
+					body["released_workers"] = released
+				}
+				writeJSON(w, http.StatusInternalServerError, body)
+			case errors.As(relErr, &closeErr):
+				status := http.StatusBadGateway
+				var he *HerdrError
+				if errors.As(closeErr.err, &he) {
+					status = http.StatusConflict
+				}
+				body := map[string]any{"error": closeErr.Error(), "code": "release_failed"}
+				if len(released) > 0 {
+					body["released_workers"] = released
+				}
+				writeJSON(w, status, body)
+			default:
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": relErr.Error()})
+			}
+			return
+		}
+	}
 	res, err := s.sup.SetTopicClosed(r.Context(), req.Topic, wantClosed)
+	if err == nil && len(released) > 0 {
+		res.ReleasedWorkers = released
+	}
 	switch {
 	case errors.Is(err, errTopicRequired):
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 	case errors.Is(err, errTopicHasActiveWork):
-		writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "code": "active_work"})
+		body := map[string]any{"error": err.Error(), "code": "active_work"}
+		if len(released) > 0 {
+			body["released_workers"] = released
+		}
+		writeJSON(w, http.StatusConflict, body)
 	case err != nil:
 		log.Printf("close topic: %v", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "could not update topic closed state"})
@@ -1534,19 +1581,13 @@ func (sp *Super) activeTopicBlockerLocked(key string) string {
 	sort.Strings(names)
 	for _, name := range names {
 		w := sp.st.Workers[name]
-		if w == nil || w.Ended || w.Stopped || w.Hibernating {
+		// Only ended or explicitly stopped workers are finished; a worker with
+		// Hibernating=true && Ended=false still has an in-flight, rollbackable
+		// workspace close and must continue blocking concurrent topic closes.
+		if w == nil || w.Ended || w.Stopped {
 			continue
 		}
-		wtk := cleanClosedTopicKey(w.Topic)
-		if wtk == "" && w.OriginEntry != "" {
-			if orig := sp.findEntryLocked(w.OriginEntry); orig != nil {
-				wtk = cleanClosedTopicKey(sp.effectiveEntryTopicDisplayLocked(orig))
-			}
-			if wtk == "" {
-				wtk = cleanClosedTopicKey(w.OriginEntry)
-			}
-		}
-		if wtk == key {
+		if sp.topicWorkerBelongsToKeyLocked(w, key) {
 			return "active worker " + w.Name
 		}
 	}
@@ -1554,6 +1595,394 @@ func (sp *Super) activeTopicBlockerLocked(key string) string {
 		return "active waiting timer"
 	}
 	return ""
+}
+
+// topicWorkerBelongsToKeyLocked reports whether w is associated with the
+// normalized closed-topic key, resolving the originating entry when the worker
+// only carries an origin entry id.
+func (sp *Super) topicWorkerBelongsToKeyLocked(w *Worker, key string) bool {
+	if w == nil || key == "" {
+		return false
+	}
+	wtk := cleanClosedTopicKey(w.Topic)
+	if wtk == "" && w.OriginEntry != "" {
+		if orig := sp.findEntryLocked(w.OriginEntry); orig != nil {
+			wtk = cleanClosedTopicKey(sp.effectiveEntryTopicDisplayLocked(orig))
+		}
+		if wtk == "" {
+			wtk = cleanClosedTopicKey(w.OriginEntry)
+		}
+	}
+	return wtk == key
+}
+
+type topicOneShotReleaseCandidate struct {
+	ref      workerRef
+	topicKey string
+	reportAt time.Time
+}
+
+type topicReleaseCloseError struct {
+	worker string
+	err    error
+}
+
+func (e *topicReleaseCloseError) Error() string {
+	return fmt.Sprintf("release done oneshot %s failed: %v", e.worker, e.err)
+}
+
+func (e *topicReleaseCloseError) Unwrap() error { return e.err }
+
+type topicReleasePersistError struct {
+	worker string
+	err    error
+}
+
+func (e *topicReleasePersistError) Error() string {
+	return fmt.Sprintf("persist hibernation state for %s failed: %v", e.worker, e.err)
+}
+
+func (e *topicReleasePersistError) Unwrap() error { return e.err }
+
+// releasableDoneOneShotLocked captures quiescent oneshot candidates in the
+// topic that already submitted a current, non-BLOCKED completion report and
+// are eligible for lossless hibernation before closing. Each candidate binds
+// workerRef, reportAt, and topicKey so concurrent replacement, topic moves, or
+// new reports are rejected atomically.
+func (sp *Super) releasableDoneOneShotLocked(key string) []topicOneShotReleaseCandidate {
+	if sp == nil || sp.st == nil || key == "" {
+		return nil
+	}
+	var cands []topicOneShotReleaseCandidate
+	for _, w := range sp.st.Workers {
+		if w == nil || isHubSystemName(w.Name) || w.Ended || w.Stopped || w.Hibernating || !w.OneShot || w.Keep {
+			continue
+		}
+		if w.PaneID == "" || w.WorkspaceID == "" || sp.workerStopLocked(w) != nil || sp.isWorkerSpawningLocked(w) || sp.gc.closing[w.Name] != nil {
+			continue
+		}
+		switch w.Status {
+		case workerStatusWaiting, workerStatusIdle, workerStatusDone:
+		default:
+			continue
+		}
+		if !sp.topicWorkerBelongsToKeyLocked(w, key) {
+			continue
+		}
+		if !sp.oneShotWaitingReportCurrentLocked(w, w.ReportAt, isHubLocalPane(w.PaneID)) || sp.workerHasQueuedTriggerLocked(w.Name) {
+			continue
+		}
+		cands = append(cands, topicOneShotReleaseCandidate{
+			ref:      sp.workerRefLocked(w),
+			topicKey: key,
+			reportAt: w.ReportAt,
+		})
+	}
+	slices.SortFunc(cands, func(a, b topicOneShotReleaseCandidate) int {
+		return strings.Compare(a.ref.name, b.ref.name)
+	})
+	return cands
+}
+
+func (sp *Super) verifyTopicOneShotReleaseLocked(cand topicOneShotReleaseCandidate, allowOwnClosing, ignoreScreenWorked bool) (*Worker, bool) {
+	if sp == nil || sp.st == nil || cand.ref.name == "" || cand.topicKey == "" || cand.reportAt.IsZero() {
+		return nil, false
+	}
+	w := sp.activeWorkerForRefLocked(cand.ref)
+	if w == nil || isHubSystemName(w.Name) || !w.OneShot || w.Keep ||
+		w.PaneID == "" || w.WorkspaceID == "" ||
+		sp.workerStopLocked(w) != nil || sp.isWorkerSpawningLocked(w) {
+		return nil, false
+	}
+	if !allowOwnClosing && sp.gc.closing[w.Name] != nil {
+		return nil, false
+	}
+	switch w.Status {
+	case workerStatusWaiting, workerStatusIdle, workerStatusDone:
+	default:
+		return nil, false
+	}
+	if !sp.topicWorkerBelongsToKeyLocked(w, cand.topicKey) {
+		return nil, false
+	}
+	if !sp.oneShotWaitingReportCurrentLocked(w, cand.reportAt, ignoreScreenWorked) || sp.workerHasQueuedTriggerLocked(w.Name) {
+		return nil, false
+	}
+	return w, true
+}
+
+// releaseDoneOneShotForTopic performs a rejectable, rollbackable, lossless
+// hibernation for one reported-done oneshot candidate. It never sends Esc or
+// clears queued triggers; any active work, timeout, cancellation, missing
+// session, multi-pane workspace, identity/topic drift, or probe uncertainty
+// leaves the worker untouched.
+func (sp *Super) releaseDoneOneShotForTopic(ctx context.Context, cand topicOneShotReleaseCandidate) (bool, error) {
+	if sp == nil || sp.s == nil || sp.s.herdr == nil {
+		return false, nil
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	name := cand.ref.name
+	localPane := isHubLocalPane(cand.ref.paneID)
+
+	sp.mu.Lock()
+	w, ok := sp.verifyTopicOneShotReleaseLocked(cand, false, localPane)
+	if !ok {
+		sp.mu.Unlock()
+		return false, nil
+	}
+	if sp.gc.closing == nil {
+		sp.gc.closing, sp.gc.closingPane = map[string]*Worker{}, map[string]*Worker{}
+	}
+	sp.gc.closing[name], sp.gc.closingPane[w.PaneID] = w, w
+	wkCopy := *cloneWorker(w)
+	base := sp.workerBaseline[name]
+	turnAt := sp.workerTurnAt[name]
+	cfg := stopTimingsFor(sp)
+	now := sp.now()
+	sp.mu.Unlock()
+
+	cctx, cancel := context.WithTimeout(ctx, max(cfg.maxWait, 0)+workerGCCloseTimeout)
+	defer func() {
+		cancel()
+		sp.mu.Lock()
+		if cur := sp.gc.closing[name]; cur != nil && cur.generation == cand.ref.generation {
+			delete(sp.gc.closing, name)
+		}
+		if cur := sp.gc.closingPane[wkCopy.PaneID]; cur != nil && cur.generation == cand.ref.generation {
+			delete(sp.gc.closingPane, wkCopy.PaneID)
+		}
+		sp.mu.Unlock()
+	}()
+
+	// For a fresh report, allow the closing assistant reply to drain cleanly;
+	// on timeout, blocked dialog, or cancel, keep the worker alive (never Esc).
+	if age := now.Sub(cand.reportAt); age <= cfg.freshWindow && age >= -5*time.Second {
+		if needInterrupt, persistVeto := sp.s.waitForPostReportDrainResult(cctx, &wkCopy, cfg); cctx.Err() != nil || needInterrupt {
+			if persistVeto {
+				sp.persistConfirmedPostReportWorkVeto(cand.ref, cand.reportAt)
+			}
+			return false, nil
+		}
+		sp.mu.Lock()
+		_, stillOK := sp.verifyTopicOneShotReleaseLocked(cand, true, localPane)
+		sp.mu.Unlock()
+		if !stillOK {
+			return false, nil
+		}
+	}
+
+	attemptSession := strings.TrimSpace(wkCopy.Session)
+	liveChk := sp.verifyLivePaneForHibernationCheck(cctx, &wkCopy, attemptSession, false)
+	if liveChk.err != nil || !liveChk.ok {
+		if liveChk.sessionConflict || liveChk.liveWorked {
+			sp.persistConfirmedPostReportWorkVeto(cand.ref, cand.reportAt)
+		}
+		return false, nil
+	}
+	if attemptSession == "" && liveChk.observedSession != "" {
+		attemptSession = liveChk.observedSession
+	}
+	sp.mu.Lock()
+	_, stillOK := sp.verifyTopicOneShotReleaseLocked(cand, true, localPane)
+	sp.mu.Unlock()
+	if !stillOK {
+		return false, nil
+	}
+
+	gcCand := workerGCCandidate{
+		workerRef: cand.ref,
+		kind:      wkCopy.Kind,
+	}
+	screen, quiet := sp.workerGCQuietScreen(cctx, gcCand)
+	if !quiet {
+		if screen != "" {
+			wkProbe := cloneWorkerWithSession(&wkCopy, attemptSession)
+			if worked, sessConf := sp.confirmScreenPostReportWork(cctx, &wkProbe, base, cand.reportAt, turnAt, screen); worked || sessConf {
+				sp.persistConfirmedPostReportWorkVeto(cand.ref, cand.reportAt)
+			}
+		}
+		return false, nil
+	}
+
+	sess := strings.TrimSpace(wkCopy.Session)
+	if sess == "" {
+		var liveWorked, sessConf bool
+		sess, liveWorked, sessConf = sp.resolveWorkerSessionForRetireCheck(cctx, &wkCopy)
+		if liveWorked || sessConf {
+			sp.persistConfirmedPostReportWorkVeto(cand.ref, cand.reportAt)
+			return false, nil
+		}
+		if sess == "" {
+			log.Printf("topic release: keeping %s awake (no resumable session id)", name)
+			return false, nil
+		}
+		if attemptSession != "" && sess != attemptSession {
+			// Observed two distinct non-empty sessions (A -> B) for the same
+			// report during provisional first fill: reject and invalidate.
+			sp.persistConfirmedPostReportWorkVeto(cand.ref, cand.reportAt)
+			return false, nil
+		}
+		attemptSession = sess
+	}
+
+	wkProbe := cloneWorkerWithSession(&wkCopy, attemptSession)
+	ev := sp.checkPostReportEvidence(cctx, &wkProbe, base, cand.reportAt, turnAt, screen)
+	var prevTx *postReportTxSnapshot
+	if ev.hasReliableTx {
+		snap := ev.txSnap
+		prevTx = &snap
+	}
+	if !ev.clear {
+		if ev.confirmedWork || ev.sessionConflict {
+			sp.persistConfirmedPostReportWorkVeto(cand.ref, cand.reportAt)
+		}
+		return false, nil
+	}
+	txConfirmedIdle := ev.txConfirmedIdle
+
+	// Phase 1: re-verify under sp.mu, persist Hibernating=true while keeping
+	// `waiting` intact so any post-flush veto rolls back cleanly.
+	sp.mu.Lock()
+	w, ok = sp.verifyTopicOneShotReleaseLocked(cand, true, txConfirmedIdle)
+	if !ok || cctx.Err() != nil {
+		sp.mu.Unlock()
+		return false, nil
+	}
+	if w.Session == "" && sp.sessionOwnedByOtherWorkerLocked(workerMachineID(w), w.Kind, attemptSession, w.Name) {
+		sp.mu.Unlock()
+		return false, nil
+	}
+	sp.cancelWorkerOneShotRetireLocked(w.Name)
+	origSession := w.Session
+	if !sp.beginWorkerHibernationLocked(w, attemptSession, false) {
+		sp.mu.Unlock()
+		return false, nil
+	}
+	hibRef := sp.workerRefLocked(w)
+	wkCopy = cloneWorkerWithSession(w, "")
+	provisionalSession := origSession == "" && wkCopy.Session != ""
+	sp.changedLocked()
+	hasDB := sp.db != nil
+	sp.mu.Unlock()
+	preCloseAbort := func(sessionConflict, confirmedWork bool) workerHibernationAbortOpts {
+		opts := workerHibernationAbortOpts{
+			revert:         true,
+			restoreSession: provisionalSession,
+			prevSession:    origSession,
+		}
+		if (sessionConflict || confirmedWork) && !cand.reportAt.IsZero() {
+			opts.invalidateReportAt = cand.reportAt
+		}
+		return opts
+	}
+	if hasDB {
+		if err := sp.flushErr(); err != nil {
+			log.Printf("topic release: aborting hibernate for %s (phase 1 persist failed): %v", name, err)
+			sp.abortWorkerHibernationWithOpts(hibRef, preCloseAbort(false, false), sp.now())
+			return false, &topicReleasePersistError{worker: name, err: err}
+		}
+	}
+
+	// Post-flush re-check: verify live pane, single-pane workspace, identity/
+	// session, footer/process quietness, post-report transcript/screen evidence,
+	// and in-memory state before closing.
+	if cctx.Err() != nil {
+		sp.abortWorkerHibernationWithOpts(hibRef, preCloseAbort(false, false), sp.now())
+		return false, nil
+	}
+	if liveChk := sp.verifyLivePaneForHibernationCheck(cctx, &wkCopy, wkCopy.Session, false); liveChk.err != nil || !liveChk.ok {
+		sp.abortWorkerHibernationWithOpts(hibRef, preCloseAbort(liveChk.sessionConflict, liveChk.liveWorked), sp.now())
+		return false, nil
+	}
+	screen, quiet = sp.workerGCQuietScreen(cctx, gcCand)
+	if !quiet {
+		worked, sessConf := sp.confirmScreenPostReportWork(cctx, &wkCopy, base, cand.reportAt, turnAt, screen)
+		sp.abortWorkerHibernationWithOpts(hibRef, preCloseAbort(sessConf, worked), sp.now())
+		return false, nil
+	}
+	ev = sp.checkPostReportEvidenceWithPrev(cctx, &wkCopy, base, cand.reportAt, turnAt, screen, prevTx)
+	txConfirmedIdle = ev.txConfirmedIdle
+	if !ev.clear {
+		sp.abortWorkerHibernationWithOpts(hibRef, preCloseAbort(ev.sessionConflict, ev.confirmedWork), sp.now())
+		return false, nil
+	}
+	sp.mu.Lock()
+	cur := sp.workerForRefLocked(hibRef)
+	stillReady := cur != nil && cur.Hibernating && !cur.Stopped && !cur.Ended &&
+		cur.OneShot && !cur.Keep &&
+		sp.topicWorkerBelongsToKeyLocked(cur, cand.topicKey) &&
+		sp.oneShotWaitingReportCurrentLocked(cur, cand.reportAt, txConfirmedIdle) &&
+		!sp.workerHasQueuedTriggerLocked(cur.Name) &&
+		cctx.Err() == nil
+	if stillReady {
+		stillReady = sp.enterIrreversibleCloseLocked(wkCopy.PaneID)
+	}
+	if stillReady {
+		cur.HibernationClosePending = true
+		sp.changedLocked()
+	}
+	sp.mu.Unlock()
+	if !stillReady {
+		sp.abortWorkerHibernationWithOpts(hibRef, preCloseAbort(false, false), sp.now())
+		return false, nil
+	}
+	defer sp.leaveIrreversibleClose(wkCopy.PaneID)
+	if hasDB {
+		if err := sp.flushErr(); err != nil {
+			log.Printf("topic release: aborting hibernate for %s (close-pending persist failed): %v", name, err)
+			sp.abortWorkerHibernationWithOpts(hibRef, preCloseAbort(false, false), sp.now())
+			return false, &topicReleasePersistError{worker: name, err: err}
+		}
+	}
+
+	// Phase 2: close herdr workspace losslessly (preserves Session & transcript,
+	// never marks Stopped or Aborted, never discards queued triggers).
+	if closeErr := sp.s.herdr.Call(cctx, "workspace.close", map[string]any{"workspace_id": wkCopy.WorkspaceID}, nil); closeErr != nil && !isHerdrNotFoundErr(closeErr) {
+		var he *HerdrError
+		if errors.As(closeErr, &he) {
+			sp.abortWorkerHibernationWithOpts(hibRef, preCloseAbort(false, false), sp.now())
+		} else {
+			sp.markClosePending(hibRef, wkCopy.PaneID)
+			sp.abortWorkerHibernation(hibRef, false, sp.now())
+		}
+		return false, &topicReleaseCloseError{worker: name, err: closeErr}
+	}
+	if !sp.finalizeHibernatedWorker(hibRef, "关闭话题自动休眠", false, sp.now()) {
+		return false, nil
+	}
+	return true, nil
+}
+
+// ReleaseDoneOneShotsForTopic losslessly hibernates the quiescent reported-done
+// oneshot workers belonging to topic. Each release preserves completion
+// semantics (Aborted=false), session, and transcript (resumable via
+// `collie spawn --resume`). Workers that are still active, blocked, missing a
+// session, multi-pane, replaced, moved, or have new reports/triggers are left
+// untouched.
+func (s *Server) ReleaseDoneOneShotsForTopic(ctx context.Context, topic string) ([]string, error) {
+	if s == nil || s.sup == nil {
+		return nil, errors.New("super unavailable")
+	}
+	key := cleanClosedTopicKey(topic)
+	if key == "" {
+		return nil, errTopicRequired
+	}
+	s.sup.mu.Lock()
+	cands := s.sup.releasableDoneOneShotLocked(key)
+	s.sup.mu.Unlock()
+	var released []string
+	for _, cand := range cands {
+		ok, err := s.sup.releaseDoneOneShotForTopic(ctx, cand)
+		if err != nil {
+			return released, err
+		}
+		if ok {
+			released = append(released, cand.ref.name)
+		}
+	}
+	return released, nil
 }
 
 func (sp *Super) latestTopicEntryIDInMemoryLocked(key, display string) string {

@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"os"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -55,14 +56,39 @@ type workerTurnActivity struct {
 	rawAssistantCount int
 }
 
+type workerTxSource struct {
+	path   string
+	format string
+}
+
+type postReportTxSnapshot struct {
+	sources          []workerTxSource
+	primaryPath      string
+	primaryFormat    string
+	userCount        int
+	askCount         int
+	nonPlanToolCount int
+}
+
 type workerTurnOutcome struct {
-	summary            string
-	foundNew           bool
-	newTurnID          string
-	newAssistantAt     int64
-	hasTranscript      bool
-	txPostReportWorked bool
-	activity           workerTurnActivity
+	summary              string
+	foundNew             bool
+	newTurnID            string
+	newAssistantAt       int64
+	hasTranscript        bool
+	transcriptUnreliable bool
+	txPostReportWorked   bool
+	txSnap               postReportTxSnapshot
+	agentGetErr          error
+	agentDetailInvalid   bool
+	liveConflict         bool
+	liveWorked           bool
+	sessionConflict      bool
+	liveSession          string
+	screenText           string
+	hasScreenRead        bool
+	screenReadErr        error
+	activity             workerTurnActivity
 }
 
 type pendingWorkerDelivery struct {
@@ -344,19 +370,411 @@ func (sp *Super) postReportCloseGrace() time.Duration {
 }
 
 var (
-	// collieReportCmdRe matches a shell invocation of `collie report` in
-	// command position (start of command, after shell operators, optional env
-	// assignments, `env ...`, `sh -c`, or WSL PowerShell bridge) so commands
-	// like `git grep "collie report"` are not mistaken for a report call.
-	collieReportCmdRe = regexp.MustCompile(
-		`(?i)(?:^|[;&|\n]\s*|\b(?:ba|z|da)?sh\s+-[a-z]*c\s+["']?|\bwsl\.exe\b[^\n]*?\s)(?:(?:env\s+)?(?:["']?[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|"[^"]*"|[^\s"']*)["']?\s+)*)["']?(?:[^\s"'` + "`" + `;&|]*[/\\])?collie(?:\.exe)?["']?(?:\s+--?[a-z0-9-]+(?:=\S+|\s+\S+)?)*\s+report(?:\s|$)`,
-	)
 	screenPlanToolRe    = regexp.MustCompile(`(?i)^[•●⏺✓✔✗✘✖]\s+(?:update_steps|todowrite|todo_write|update_plan)\s*[:(]`)
 	screenToolDigitsRe  = regexp.MustCompile(`\d+`)
 	trustTrailingBaseRe = regexp.MustCompile(`/([^/\n]+?)/?[ \t\f\r]*$`)
 )
 
+type shellCmdSeg struct {
+	tokens    []string
+	opAfter   string
+	hasStdin  bool
+	hasUnsafe bool
+}
+
+// lexShellCommand splits a shell command line into operator-delimited segments
+// while respecting POSIX single/double quotes and backslash escapes. Unclosed
+// quotes, subshells, and command substitutions mark the command unusable as a
+// proven report anchor.
+func lexShellCommand(s string) ([]shellCmdSeg, bool) {
+	var segs []shellCmdSeg
+	var seg shellCmdSeg
+	var cur strings.Builder
+	inSingle, inDouble, escaped, hasWord, skipNext := false, false, false, false, false
+	flushWord := func() {
+		if !hasWord {
+			return
+		}
+		tok := cur.String()
+		cur.Reset()
+		hasWord = false
+		if skipNext {
+			skipNext = false
+			return
+		}
+		seg.tokens = append(seg.tokens, tok)
+	}
+	flushSeg := func(op string) {
+		flushWord()
+		if skipNext {
+			seg.hasUnsafe = true
+			skipNext = false
+		}
+		seg.opAfter = op
+		if len(seg.tokens) > 0 || seg.hasUnsafe || op != "" {
+			segs = append(segs, seg)
+		}
+		seg = shellCmdSeg{}
+	}
+	for i := 0; i < len(s); i++ {
+		ch := s[i]
+		if escaped {
+			escaped = false
+			if ch != '\n' {
+				cur.WriteByte(ch)
+				hasWord = true
+			}
+			continue
+		}
+		if inSingle {
+			if ch == '\'' {
+				inSingle = false
+			} else {
+				cur.WriteByte(ch)
+			}
+			continue
+		}
+		if inDouble {
+			switch ch {
+			case '\\':
+				if i+1 < len(s) {
+					next := s[i+1]
+					if next == '"' || next == '\\' || next == '$' || next == '`' {
+						cur.WriteByte(next)
+						i++
+						continue
+					}
+					if next == '\n' {
+						i++
+						continue
+					}
+				}
+				cur.WriteByte(ch)
+			case '"':
+				inDouble = false
+			case '`':
+				seg.hasUnsafe = true
+				cur.WriteByte(ch)
+			case '$':
+				if i+1 < len(s) && s[i+1] == '(' {
+					seg.hasUnsafe = true
+				}
+				cur.WriteByte(ch)
+			default:
+				cur.WriteByte(ch)
+			}
+			continue
+		}
+		switch ch {
+		case '\\':
+			escaped = true
+		case '\'':
+			inSingle = true
+			hasWord = true
+		case '"':
+			inDouble = true
+			hasWord = true
+		case '`', '(', ')':
+			seg.hasUnsafe = true
+			cur.WriteByte(ch)
+			hasWord = true
+		case '$':
+			if i+1 < len(s) && s[i+1] == '(' {
+				seg.hasUnsafe = true
+			}
+			cur.WriteByte(ch)
+			hasWord = true
+		case ' ', '\t', '\r':
+			flushWord()
+		case '#':
+			if !hasWord {
+				for i+1 < len(s) && s[i+1] != '\n' {
+					i++
+				}
+			} else {
+				cur.WriteByte(ch)
+				hasWord = true
+			}
+		case '\n':
+			flushSeg("\n")
+		case ';':
+			flushSeg(";")
+		case '&':
+			if i+1 < len(s) && s[i+1] == '&' {
+				flushSeg("&&")
+				i++
+			} else {
+				flushSeg("&")
+			}
+		case '|':
+			if i+1 < len(s) && s[i+1] == '|' {
+				flushSeg("||")
+				i++
+			} else {
+				flushSeg("|")
+			}
+		case '<':
+			if hasWord && isAllDigits(cur.String()) {
+				cur.Reset()
+				hasWord = false
+			} else {
+				flushWord()
+			}
+			seg.hasStdin = true
+			if i+1 < len(s) && s[i+1] == '<' {
+				seg.hasUnsafe = true
+				i++
+			} else if i+1 < len(s) && s[i+1] == '&' {
+				i++
+				skipNext = true
+			} else {
+				skipNext = true
+			}
+		case '>':
+			if hasWord && isAllDigits(cur.String()) {
+				cur.Reset()
+				hasWord = false
+			} else {
+				flushWord()
+			}
+			if i+1 < len(s) && (s[i+1] == '>' || s[i+1] == '&') {
+				i++
+			}
+			skipNext = true
+		default:
+			cur.WriteByte(ch)
+			hasWord = true
+		}
+	}
+	if inSingle || inDouble || escaped {
+		return nil, false
+	}
+	flushSeg("")
+	if len(segs) == 0 {
+		return nil, false
+	}
+	return segs, true
+}
+
+func shellBaseName(tok string) string {
+	idx := strings.LastIndexAny(tok, `/\`)
+	if idx >= 0 {
+		tok = tok[idx+1:]
+	}
+	return strings.ToLower(tok)
+}
+
+func isEnvAssign(tok string) bool {
+	eq := strings.IndexByte(tok, '=')
+	if eq <= 0 {
+		return false
+	}
+	for i := 0; i < eq; i++ {
+		c := tok[i]
+		ok := (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_' || (i > 0 && c >= '0' && c <= '9')
+		if !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func stripEnvPrefix(tokens []string) []string {
+	i := 0
+	for i < len(tokens) {
+		if tokens[i] == "env" && i == 0 {
+			i++
+			continue
+		}
+		if isEnvAssign(tokens[i]) {
+			i++
+			continue
+		}
+		break
+	}
+	return tokens[i:]
+}
+
+func isShellDashC(flag string) bool {
+	if len(flag) < 2 || flag[0] != '-' {
+		return false
+	}
+	hasC := false
+	for i := 1; i < len(flag); i++ {
+		switch flag[i] {
+		case 'c':
+			hasC = true
+		case 'l', 'e', 'u', 'x', 'i':
+			// Safe shell execution modifiers.
+		default:
+			// Reject non-execution flags such as -n (noexec) and unknown flags.
+			return false
+		}
+	}
+	return hasC
+}
+
+func stripWSLPrefix(tokens []string) ([]string, bool) {
+	if len(tokens) == 0 || shellBaseName(tokens[0]) != "wsl.exe" {
+		return tokens, false
+	}
+	i := 1
+	for i < len(tokens) {
+		tok := tokens[i]
+		switch tok {
+		case "--", "-e", "--exec":
+			return tokens[i+1:], true
+		case "-d", "--distribution", "--cd", "-u", "--user":
+			if i+1 >= len(tokens) {
+				return nil, true
+			}
+			i += 2
+		default:
+			if strings.HasPrefix(tok, "-") {
+				i++
+				continue
+			}
+			return tokens[i:], true
+		}
+	}
+	return nil, true
+}
+
+func matchCollieReportTokens(tokens []string, hasStdin bool, workerName string) (invoked, validAnchor bool) {
+	tokens = stripEnvPrefix(tokens)
+	if len(tokens) == 0 {
+		return false, false
+	}
+	base := shellBaseName(tokens[0])
+	if base != "collie" && base != "collie.exe" {
+		return false, false
+	}
+	i := 1
+	if i >= len(tokens) {
+		return false, false
+	}
+	if tokens[i] == "-h" || tokens[i] == "--help" || tokens[i] == "-help" {
+		return false, false
+	}
+	if tokens[i] != "report" {
+		return false, false
+	}
+	invoked = true
+	hasText, sawDash, afterDoubleDash := false, false, false
+	workerVal, sawWorker := "", false
+	for j := i + 1; j < len(tokens); j++ {
+		tok := tokens[j]
+		if !afterDoubleDash {
+			if tok == "--" {
+				afterDoubleDash = true
+				continue
+			}
+			if tok == "-h" || tok == "--help" || tok == "-help" {
+				return invoked, false
+			}
+			if tok == "--worker" || tok == "-worker" {
+				if j+1 >= len(tokens) {
+					return invoked, false
+				}
+				j++
+				workerVal = tokens[j]
+				sawWorker = true
+				if strings.TrimSpace(workerVal) == "" {
+					return invoked, false
+				}
+				continue
+			}
+			if strings.HasPrefix(tok, "--worker=") || strings.HasPrefix(tok, "-worker=") {
+				_, workerVal, _ = strings.Cut(tok, "=")
+				sawWorker = true
+				if strings.TrimSpace(workerVal) == "" {
+					return invoked, false
+				}
+				continue
+			}
+			if tok == "--done" || tok == "-done" ||
+				tok == "--done=true" || tok == "-done=true" ||
+				tok == "--done=false" || tok == "-done=false" {
+				continue
+			}
+			if tok == "-" {
+				sawDash = true
+				continue
+			}
+			if strings.HasPrefix(tok, "-") {
+				return invoked, false
+			}
+		}
+		if strings.TrimSpace(tok) != "" {
+			hasText = true
+		}
+	}
+	if sawWorker && workerName != "" && workerVal != workerName {
+		return invoked, false
+	}
+	if !hasText && !sawDash && !hasStdin {
+		return invoked, false
+	}
+	return invoked, true
+}
+
+func matchCollieReportCommand(cmd, workerName string, depth int) bool {
+	if depth > 2 || strings.TrimSpace(cmd) == "" {
+		return false
+	}
+	segs, ok := lexShellCommand(cmd)
+	if !ok || len(segs) == 0 {
+		return false
+	}
+	for i := 0; i < len(segs); i++ {
+		if segs[i].hasUnsafe {
+			return false
+		}
+		if i < len(segs)-1 {
+			if segs[i].opAfter != "&&" && segs[i].opAfter != "|" {
+				return false
+			}
+			if invoked, _ := matchCollieReportTokens(segs[i].tokens, segs[i].hasStdin, workerName); invoked {
+				return false
+			}
+		}
+	}
+	last := segs[len(segs)-1]
+	if last.opAfter != "" || len(last.tokens) == 0 {
+		return false
+	}
+	lastHasStdin := last.hasStdin || (len(segs) >= 2 && segs[len(segs)-2].opAfter == "|")
+	tokens := stripEnvPrefix(last.tokens)
+	if len(tokens) == 0 {
+		return false
+	}
+	if base := shellBaseName(tokens[0]); (base == "sh" || base == "bash" || base == "zsh" || base == "dash") &&
+		len(tokens) == 3 && isShellDashC(tokens[1]) {
+		return matchCollieReportCommand(tokens[2], workerName, depth+1)
+	}
+	if rest, isWSL := stripWSLPrefix(tokens); isWSL {
+		if len(rest) == 0 {
+			return false
+		}
+		tokens = rest
+		if base := shellBaseName(tokens[0]); (base == "sh" || base == "bash" || base == "zsh" || base == "dash") &&
+			len(tokens) == 3 && isShellDashC(tokens[1]) {
+			return matchCollieReportCommand(tokens[2], workerName, depth+1)
+		}
+	}
+	_, valid := matchCollieReportTokens(tokens, lastHasStdin, workerName)
+	return valid
+}
+
+func isCollieReportCommandForWorker(cmd, workerName string) bool {
+	return matchCollieReportCommand(cmd, workerName, 0)
+}
+
 func isCollieReportTool(m *Message) bool {
+	return isCollieReportToolForWorker(m, "")
+}
+
+func isCollieReportToolForWorker(m *Message, workerName string) bool {
 	if m == nil || m.Kind != "tool" {
 		return false
 	}
@@ -367,12 +785,30 @@ func isCollieReportTool(m *Message) bool {
 	if cat != "" && cat != "command" {
 		return false
 	}
-	for _, s := range []string{m.Detail, m.Input, m.Summary} {
-		if s != "" && collieReportCmdRe.MatchString(s) {
-			return true
-		}
+	// Prefer the full unclipped command (rawCmd before Detail/Input/Summary)
+	// so a truncated preview can never hide trailing compound shell operators
+	// or flags like --help / --worker.
+	cmd := firstNonEmpty(m.rawCmd, m.Detail, m.Input, m.Summary)
+	if cmd == "" {
+		return false
 	}
-	return false
+	return isCollieReportCommandForWorker(cmd, workerName)
+}
+
+func isCompletedSuccessfulReportAnchor(m *Message) bool {
+	return isCompletedSuccessfulReportAnchorForWorker(m, "")
+}
+
+func isCompletedSuccessfulReportAnchorForWorker(m *Message, workerName string) bool {
+	if !isCollieReportToolForWorker(m, workerName) || m.Error {
+		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(m.Status)) {
+	case "", "done", "completed", "success":
+		return true
+	default:
+		return false
+	}
 }
 
 // transcriptHasPostReportWork inspects a worker's parsed transcript messages to
@@ -381,6 +817,10 @@ func isCollieReportTool(m *Message) bool {
 // at most by optional thinking, optional plan checklist closure, and the final
 // assistant reply — never by another substantive tool call, ask, or user turn.
 func transcriptHasPostReportWork(msgs []*Message, reportAt, turnAt time.Time) bool {
+	return transcriptHasPostReportWorkForWorker(msgs, "", reportAt, turnAt)
+}
+
+func transcriptHasPostReportWorkForWorker(msgs []*Message, workerName string, reportAt, turnAt time.Time) bool {
 	if len(msgs) == 0 || reportAt.IsZero() {
 		return false
 	}
@@ -390,28 +830,15 @@ func transcriptHasPostReportWork(msgs []*Message, reportAt, turnAt time.Time) bo
 		turnMs = turnAt.UnixMilli()
 	}
 
-	// Narrow to the active turn containing reportAt so an old `collie report`
-	// from an earlier turn cannot be matched when StartedAt is absent.
-	turnStart := 0
+	// Locate the latest successfully completed `collie report` anchor belonging
+	// to this worker and report BEFORE slicing on later user turns, so a
+	// follow-up user turn immediately after reportAt (or without timestamps)
+	// never truncates the report anchor, and a subsequent failed, running,
+	// --help, wrong-worker, or compound report command can never preempt it.
+	reportIdx := -1
 	for i := len(msgs) - 1; i >= 0; i-- {
 		m := msgs[i]
-		if m != nil && m.Kind == "user" {
-			if m.StartedAt == 0 || m.StartedAt <= reportMs+postReportReportLookback {
-				turnStart = i + 1
-				break
-			}
-		}
-	}
-	if turnStart >= len(msgs) {
-		return false
-	}
-	turnMsgs := msgs[turnStart:]
-
-	// Locate the latest `collie report` tool call in this turn.
-	reportIdx := -1
-	for i := len(turnMsgs) - 1; i >= 0; i-- {
-		m := turnMsgs[i]
-		if !isCollieReportTool(m) {
+		if !isCompletedSuccessfulReportAnchorForWorker(m, workerName) {
 			continue
 		}
 		if m.StartedAt > 0 {
@@ -422,30 +849,62 @@ func transcriptHasPostReportWork(msgs []*Message, reportAt, turnAt time.Time) bo
 				continue
 			}
 		}
+		// If a later user message strictly predates reportAt beyond clock skew
+		// (and is later than this report tool when timestamped), this report
+		// belongs to an earlier turn before the current turn started.
+		olderTurn := false
+		for _, later := range msgs[i+1:] {
+			if later != nil && later.Kind == "user" && later.StartedAt > 0 && later.StartedAt < reportMs-postReportToolSkewMs &&
+				(m.StartedAt == 0 || m.StartedAt < later.StartedAt) {
+				olderTurn = true
+				break
+			}
+		}
+		if olderTurn {
+			break
+		}
 		reportIdx = i
 		break
 	}
 
 	if reportIdx >= 0 {
-		rep := turnMsgs[reportIdx]
+		rep := msgs[reportIdx]
 		// Compound command (e.g. `collie report "phase 1" && ./phase2.sh`) that
 		// kept running well after `collie report` executed.
+		if strings.EqualFold(strings.TrimSpace(rep.Status), "running") {
+			return true
+		}
 		if rep.StartedAt > 0 && rep.DurationMs > 0 && rep.StartedAt+rep.DurationMs > reportMs+postReportLongToolMs {
 			return true
 		}
-		// Any sibling parallel tool emitted earlier in the same turn that kept
-		// running well after `collie report`.
-		for _, m := range turnMsgs[:reportIdx] {
-			if m == nil || m.Kind != "tool" || isPlanToolName(m.Name) || isCollieReportTool(m) {
+		// Find the start of the turn containing reportIdx to inspect sibling
+		// parallel tools in the same turn without scanning earlier turns.
+		turnStart := 0
+		for i := reportIdx - 1; i >= 0; i-- {
+			if msgs[i] != nil && msgs[i].Kind == "user" {
+				turnStart = i + 1
+				break
+			}
+		}
+		for _, m := range msgs[turnStart:reportIdx] {
+			if m == nil || m.Kind != "tool" || isPlanToolName(m.Name) {
+				continue
+			}
+			if strings.EqualFold(strings.TrimSpace(m.Status), "running") {
+				return true
+			}
+			if isCollieReportToolForWorker(m, workerName) {
 				continue
 			}
 			if m.StartedAt > 0 && m.DurationMs > 0 && m.StartedAt+m.DurationMs > reportMs+postReportLongToolMs {
 				return true
 			}
 		}
-		// Any substantive tool call, interactive ask, or new user turn strictly
-		// after the `collie report` tool call proves the worker continued working.
-		for _, m := range turnMsgs[reportIdx+1:] {
+		// Message order strictly after the located `collie report` anchor is
+		// authoritative: any subsequent user turn, interactive ask, substantive
+		// tool, or still-running report compound command proves post-report work
+		// regardless of timestamp skew or missing timestamps.
+		for _, m := range msgs[reportIdx+1:] {
 			if m == nil {
 				continue
 			}
@@ -453,7 +912,10 @@ func transcriptHasPostReportWork(msgs []*Message, reportAt, turnAt time.Time) bo
 			case "user", "ask":
 				return true
 			case "tool":
-				if !isPlanToolName(m.Name) && !isCollieReportTool(m) {
+				if isPlanToolName(m.Name) {
+					continue
+				}
+				if !isCollieReportToolForWorker(m, workerName) || strings.EqualFold(strings.TrimSpace(m.Status), "running") {
 					return true
 				}
 			}
@@ -462,9 +924,19 @@ func transcriptHasPostReportWork(msgs []*Message, reportAt, turnAt time.Time) bo
 	}
 
 	// Fallback when `collie report` was invoked indirectly (e.g. wrapper script,
-	// curl, or scrolled past the tail window): inspect post-report timestamps.
-	for _, m := range turnMsgs {
-		if m == nil || m.StartedAt <= 0 {
+	// curl, or scrolled past the tail window): narrow only on user turns that
+	// strictly predate reportAt, never truncating on post-report or untimestamped
+	// user turns, and never filtering an actively running non-plan tool.
+	turnStart := 0
+	for i := len(msgs) - 1; i >= 0; i-- {
+		m := msgs[i]
+		if m != nil && m.Kind == "user" && m.StartedAt > 0 && m.StartedAt < reportMs {
+			turnStart = i + 1
+			break
+		}
+	}
+	for _, m := range msgs[turnStart:] {
+		if m == nil {
 			continue
 		}
 		switch m.Kind {
@@ -474,6 +946,15 @@ func transcriptHasPostReportWork(msgs []*Message, reportAt, turnAt time.Time) bo
 			}
 		case "tool":
 			if isPlanToolName(m.Name) {
+				continue
+			}
+			if strings.EqualFold(strings.TrimSpace(m.Status), "running") {
+				return true
+			}
+			if isCollieReportToolForWorker(m, workerName) {
+				continue
+			}
+			if m.StartedAt <= 0 {
 				continue
 			}
 			if m.StartedAt > reportMs+postReportToolSkewMs {
@@ -492,11 +973,15 @@ func screenLineIsPlanTool(line string) bool {
 }
 
 func screenLineIsCollieReport(line string) bool {
+	return screenLineIsCollieReportForWorker(line, "")
+}
+
+func screenLineIsCollieReportForWorker(line, workerName string) bool {
 	t := strings.TrimSpace(line)
 	if t == "" {
 		return false
 	}
-	if collieReportCmdRe.MatchString(t) {
+	if isCollieReportCommandForWorker(t, workerName) {
 		return true
 	}
 	if !isToolCallHeaderLine(t) {
@@ -515,7 +1000,7 @@ func screenLineIsCollieReport(line string) bool {
 			body = strings.TrimSpace(rest[sp+1:])
 		}
 	}
-	return body != "" && collieReportCmdRe.MatchString(body)
+	return body != "" && isCollieReportCommandForWorker(body, workerName)
 }
 
 func normalizeScreenToolHeader(line string) string {
@@ -529,6 +1014,10 @@ func normalizeScreenToolHeader(line string) string {
 //     the latest visible `collie report` line
 //   - lastNonReportTool: normalized bottom-most non-plan, non-report tool header
 func inspectScreenPostReportTools(screen string) (sawReport, hasToolAfter bool, lastNonReportTool string) {
+	return inspectScreenPostReportToolsForWorker(screen, "")
+}
+
+func inspectScreenPostReportToolsForWorker(screen, workerName string) (sawReport, hasToolAfter bool, lastNonReportTool string) {
 	if strings.TrimSpace(screen) == "" {
 		return false, false, ""
 	}
@@ -539,7 +1028,7 @@ func inspectScreenPostReportTools(screen string) (sawReport, hasToolAfter bool, 
 		if t == "" {
 			continue
 		}
-		if screenLineIsCollieReport(t) {
+		if screenLineIsCollieReportForWorker(t, workerName) {
 			lastReportIdx = i
 			sawReport = true
 			continue
@@ -554,7 +1043,7 @@ func inspectScreenPostReportTools(screen string) (sawReport, hasToolAfter bool, 
 			if t == "" {
 				continue
 			}
-			if isToolCallHeaderLine(t) && !screenLineIsCollieReport(t) && !screenLineIsPlanTool(t) {
+			if isToolCallHeaderLine(t) && !screenLineIsCollieReportForWorker(t, workerName) && !screenLineIsPlanTool(t) {
 				hasToolAfter = true
 				break
 			}
@@ -563,16 +1052,108 @@ func inspectScreenPostReportTools(screen string) (sawReport, hasToolAfter bool, 
 	return sawReport, hasToolAfter, lastNonReportTool
 }
 
+func (sp *Super) recordWorkerReportRetireVetoLocked(w *Worker, reportAt time.Time, confirmedWork, screenWorked bool) {
+	if sp == nil || w == nil || w.Name == "" || reportAt.IsZero() || (!confirmedWork && !screenWorked) {
+		return
+	}
+	if sp.workerReportRetireVetoes == nil {
+		sp.workerReportRetireVetoes = map[string]workerReportRetireVeto{}
+	}
+	gen := sp.workerRefLocked(w).generation
+	prev := sp.workerReportRetireVetoes[w.Name]
+	if prev.generation == gen && prev.reportAt.Equal(reportAt) {
+		prev.confirmedWork = prev.confirmedWork || confirmedWork
+		prev.screenWorked = prev.screenWorked || screenWorked
+		sp.workerReportRetireVetoes[w.Name] = prev
+		return
+	}
+	sp.workerReportRetireVetoes[w.Name] = workerReportRetireVeto{
+		generation:    gen,
+		reportAt:      reportAt,
+		confirmedWork: confirmedWork,
+		screenWorked:  screenWorked,
+	}
+}
+
+func (sp *Super) workerReportRetireVetoedLocked(w *Worker, reportAt time.Time, ignoreScreenWorked bool) bool {
+	if sp == nil || w == nil || reportAt.IsZero() {
+		return false
+	}
+	if !w.ReportInvalidatedAt.IsZero() && !w.ReportInvalidatedAt.Before(reportAt) {
+		return true
+	}
+	name := w.Name
+	if rt, ok := sp.workerReportState[name]; ok && rt.reportAt.Equal(reportAt) {
+		if rt.lifecycleWorked {
+			return true
+		}
+		if rt.screenWorked && !ignoreScreenWorked {
+			return true
+		}
+	}
+	if v, ok := sp.workerReportRetireVetoes[name]; ok && v.reportAt.Equal(reportAt) &&
+		(v.generation == 0 || w.generation == 0 || v.generation == w.generation) {
+		if v.confirmedWork {
+			return true
+		}
+		if v.screenWorked && !ignoreScreenWorked {
+			return true
+		}
+	}
+	return false
+}
+
 // markWorkerPostReportWorkLocked marks an active post-report tracker (or
-// persisted ReportAt) as having continued substantive lifecycle activity
-// (such as hitting a blocked dialog or pausing on active background work),
-// clearing closing-report dedup suppression for the remainder of the turn.
+// persisted ReportAt) as having confirmed substantive post-report work
+// (new working turn, blocked dialog, new prompt, retry, or confirmed post-report
+// tool activity), clearing closing-report dedup suppression and permanently
+// vetoing oneshot auto-retirement for that report across settlement and reload.
 func (sp *Super) markWorkerPostReportWorkLocked(name string) {
 	if sp == nil || name == "" {
 		return
 	}
+	var w *Worker
+	if sp.st != nil {
+		w = sp.st.Workers[name]
+	}
 	if rt, ok := sp.workerReportState[name]; ok {
 		rt.lifecycleWorked = true
+		sp.workerReportState[name] = rt
+		if w != nil && !rt.reportAt.IsZero() {
+			sp.recordWorkerReportRetireVetoLocked(w, rt.reportAt, true, rt.screenWorked)
+			if w.ReportAt.Equal(rt.reportAt) && sp.invalidateWorkerReportLocked(w, rt.reportAt) {
+				sp.changedLocked()
+			}
+		}
+		return
+	}
+	if w != nil && !w.ReportAt.IsZero() {
+		if sp.workerReportState == nil {
+			sp.workerReportState = map[string]workerReportTrack{}
+		}
+		sp.workerReportState[name] = workerReportTrack{
+			reportAt:        w.ReportAt,
+			turnAt:          sp.workerTurnAt[name],
+			paneID:          w.PaneID,
+			lifecycleWorked: true,
+		}
+		sp.recordWorkerReportRetireVetoLocked(w, w.ReportAt, true, false)
+		if sp.invalidateWorkerReportLocked(w, w.ReportAt) {
+			sp.changedLocked()
+		}
+	}
+}
+
+// markWorkerWaitingBgLocked records that a worker transiently settled into
+// `waiting` because background work was detected. Unlike lifecycleWorked, this
+// clears closing-report dedup suppression when the background work finishes
+// without permanently vetoing oneshot auto-retirement once background clears.
+func (sp *Super) markWorkerWaitingBgLocked(name string) {
+	if sp == nil || name == "" {
+		return
+	}
+	if rt, ok := sp.workerReportState[name]; ok {
+		rt.waitingBg = true
 		sp.workerReportState[name] = rt
 		return
 	}
@@ -582,10 +1163,10 @@ func (sp *Super) markWorkerPostReportWorkLocked(name string) {
 				sp.workerReportState = map[string]workerReportTrack{}
 			}
 			sp.workerReportState[name] = workerReportTrack{
-				reportAt:        w.ReportAt,
-				turnAt:          sp.workerTurnAt[name],
-				paneID:          w.PaneID,
-				lifecycleWorked: true,
+				reportAt:  w.ReportAt,
+				turnAt:    sp.workerTurnAt[name],
+				paneID:    w.PaneID,
+				waitingBg: true,
 			}
 		}
 	}
@@ -606,7 +1187,7 @@ func (sp *Super) observeWorkerPostReportScreenLocked(name, paneID string, res Re
 		return
 	}
 	h := progressHash(res.Text)
-	sawReport, hasToolAfter, lastTool := inspectScreenPostReportTools(res.Text)
+	sawReport, hasToolAfter, lastTool := inspectScreenPostReportToolsForWorker(res.Text, name)
 	if sawReport {
 		rt.sawReportOnScreen = true
 	}
@@ -616,6 +1197,9 @@ func (sp *Super) observeWorkerPostReportScreenLocked(name, paneID string, res Re
 		rt.lastRev = res.Revision
 		rt.lastTool = lastTool
 		sp.workerReportState[name] = rt
+		if sp.st != nil {
+			sp.recordWorkerReportRetireVetoLocked(sp.st.Workers[name], rt.reportAt, false, true)
+		}
 		return
 	}
 	if !rt.screenInitialized {
@@ -633,6 +1217,9 @@ func (sp *Super) observeWorkerPostReportScreenLocked(name, paneID string, res Re
 		rt.lastRev = res.Revision
 		rt.lastTool = lastTool
 		sp.workerReportState[name] = rt
+		if sp.st != nil {
+			sp.recordWorkerReportRetireVetoLocked(sp.st.Workers[name], rt.reportAt, false, true)
+		}
 		return
 	}
 	if h != rt.lastHash {
@@ -644,6 +1231,9 @@ func (sp *Super) observeWorkerPostReportScreenLocked(name, paneID string, res Re
 		rt.screenChanges++
 		if rt.screenChanges >= 2 || (!rt.reportAt.IsZero() && now.Sub(rt.reportAt) >= sp.postReportCloseGrace()) {
 			rt.screenWorked = true
+			if sp.st != nil {
+				sp.recordWorkerReportRetireVetoLocked(sp.st.Workers[name], rt.reportAt, false, true)
+			}
 		}
 	}
 	sp.workerReportState[name] = rt
@@ -675,7 +1265,7 @@ func (sp *Super) shouldSuppressSettledByReportLocked(
 			txPostReportWorked = false
 			screenToolAfter = false
 		}
-		if rt.lifecycleWorked {
+		if rt.lifecycleWorked || rt.waitingBg {
 			return false
 		}
 		if hasTranscript {
@@ -1031,7 +1621,7 @@ func (sp *Super) workerSettled(ctx context.Context, fin tickFinishedWorker) {
 	}
 	screenToolAfter := false
 	if hasDetectScreen && !hasTranscript && !checkedReportAt.IsZero() {
-		_, screenToolAfter, _ = inspectScreenPostReportTools(detectScreen)
+		_, screenToolAfter, _ = inspectScreenPostReportToolsForWorker(detectScreen, snapshot.Name)
 	}
 	now := sp.now()
 	sp.mu.Lock()
@@ -1067,8 +1657,44 @@ func (sp *Super) workerSettled(ctx context.Context, fin tickFinishedWorker) {
 		}
 		return
 	}
+	reportOneShotDone := false
+	if rt, ok := sp.workerReportState[w.Name]; ok && rt.reportAt.Equal(w.ReportAt) {
+		reportOneShotDone = rt.oneShotDone
+	}
+	probeForCurrentReport := checkedReportAt.IsZero() || !w.ReportAt.After(checkedReportAt)
+	probeWorked := probeForCurrentReport && ((hasTranscript && txPostReportWorked) || (!hasTranscript && screenToolAfter) || outcome.liveWorked || outcome.sessionConflict)
+	canRetireCurrentReport := func() bool {
+		if (!w.OneShot && !reportOneShotDone) || w.ReportAt.IsZero() || isBlockedWorkerReport(w.LastReport) {
+			return false
+		}
+		if !workerReportMatchesBinding(w, w.ReportAt) {
+			return false
+		}
+		if probeWorked {
+			return false
+		}
+		if sp.workerTurnAt[w.Name].After(w.ReportAt) ||
+			sp.workerPromptAt[w.Name].After(w.ReportAt) ||
+			sp.gc.activity[w.Name].After(w.ReportAt) ||
+			hasTriggerForWorkerAfterLocked(sp.st.Triggers, w.Name, w.ReportAt) {
+			return false
+		}
+		if sp.workerReportRetireVetoedLocked(w, w.ReportAt, hasTranscript) {
+			return false
+		}
+		return true
+	}
 	if hasBg {
 		if fromWaiting || !sp.transitionWorkerSettledLocked(w, workerStatusWaiting, now) {
+			if probeWorked {
+				sp.markWorkerPostReportWorkLocked(w.Name)
+				sp.cancelWorkerOneShotRetireLocked(w.Name)
+			} else if canRetireCurrentReport() {
+				// Arm (without resetting an already-armed timer for the same
+				// report) so a oneshot with a successful non-BLOCKED report
+				// re-evaluates via drain/live/quiet/transcript once bg clears.
+				sp.scheduleWorkerOneShotRetireLocked(w, w.ReportAt)
+			}
 			return
 		}
 		sp.changedLocked()
@@ -1076,15 +1702,24 @@ func (sp *Super) workerSettled(ctx context.Context, fin tickFinishedWorker) {
 		if sp.s != nil {
 			sp.s.onWorkerSettledQuota(w.Kind)
 		}
+		if probeWorked {
+			sp.markWorkerPostReportWorkLocked(w.Name)
+			sp.cancelWorkerOneShotRetireLocked(w.Name)
+		} else if canRetireCurrentReport() {
+			sp.scheduleWorkerOneShotRetireLocked(w, w.ReportAt)
+		}
 		return
+	}
+	if probeWorked {
+		// Record confirmed post-report work BEFORE transitionWorkerSettledLocked
+		// clears workerReportState so the stale report stays vetoed across settlement.
+		sp.markWorkerPostReportWorkLocked(w.Name)
 	}
 	prevStatus := w.Status
 	fromWorking := prevStatus == "working"
 	suppressSettled := sp.shouldSuppressSettledByReportLocked(w, turnAt, checkedReportAt, now, hasTranscript, txPostReportWorked, screenToolAfter)
-	reportOneShotDone := false
-	if rt, ok := sp.workerReportState[w.Name]; ok && rt.reportAt.Equal(w.ReportAt) {
-		reportOneShotDone = rt.oneShotDone
-	}
+	waitingOneShotRetire := fromWaiting && canRetireCurrentReport()
+	retireEligible := canRetireCurrentReport()
 	curBase := sp.workerBaseline[w.Name]
 	alertEmpty := !suppressSettled && !foundNew && !txPostReportWorked && !screenToolAfter &&
 		shouldAlertEmptyTurn(turnAct, fromWorking, hasTranscript, w.ReportAt, turnAt, curBase)
@@ -1123,11 +1758,18 @@ func (sp *Super) workerSettled(ctx context.Context, fin tickFinishedWorker) {
 	sp.changedLocked()
 	if suppressSettled {
 		log.Printf("worker %s: closing report already delivered for this turn; suppressing duplicate finished-a-turn", w.Name)
-		if (w.OneShot || reportOneShotDone) && !w.ReportAt.IsZero() && !isBlockedWorkerReport(w.LastReport) {
+		if retireEligible {
 			sp.scheduleWorkerOneShotRetireLocked(w, w.ReportAt)
 		}
 	} else {
-		sp.cancelWorkerOneShotRetireLocked(w.Name)
+		if waitingOneShotRetire {
+			// Background work cleared after a successful non-BLOCKED report
+			// (including after a Hub restart without an in-memory tracker):
+			// keep/arm oneshot retirement rather than canceling it.
+			sp.scheduleWorkerOneShotRetireLocked(w, w.ReportAt)
+		} else {
+			sp.cancelWorkerOneShotRetireLocked(w.Name)
+		}
 		if foundNew {
 			sp.ingestWorkerTurnLocked(w, summary)
 		} else if txPostReportWorked || screenToolAfter {
@@ -1164,6 +1806,94 @@ func (sp *Super) ingestWorkerTurnLocked(w *Worker, summary string) *Trigger {
 	}
 	return sp.ingestWorkerEventLocked(w, workerTriggerTurn,
 		fmt.Sprintf("worker %s finished a turn. Last message:\n%s", w.Name, summary), quote, w.Name+" 完成了一轮", "done")
+}
+
+func (sp *Super) hasWorkerTranscriptLocked(name string, gen, stopEpoch uint64) bool {
+	if sp == nil || name == "" {
+		return false
+	}
+	prefix := name + "|"
+	suffix := fmt.Sprintf("|%d|%d", gen, stopEpoch)
+	sp.transcriptsMu.Lock()
+	defer sp.transcriptsMu.Unlock()
+	for k := range sp.transcripts {
+		if strings.HasPrefix(k, prefix) && strings.HasSuffix(k, suffix) {
+			return true
+		}
+	}
+	return false
+}
+
+func (sp *Super) workerCachedTranscriptSourcesLocked(name string, gen, stopEpoch uint64) []workerTxSource {
+	if sp == nil || name == "" {
+		return nil
+	}
+	prefix := name + "|"
+	suffix := fmt.Sprintf("|%d|%d", gen, stopEpoch)
+	sp.transcriptsMu.Lock()
+	defer sp.transcriptsMu.Unlock()
+	var out []workerTxSource
+	for k, tr := range sp.transcripts {
+		if tr == nil || tr.path == "" {
+			continue
+		}
+		if strings.HasPrefix(k, prefix) && strings.HasSuffix(k, suffix) {
+			out = append(out, workerTxSource{path: tr.path, format: tr.format})
+		}
+	}
+	return out
+}
+
+func countTranscriptWorkSignals(msgs []*Message) (asks, nonPlanTools int) {
+	for _, m := range msgs {
+		if m == nil {
+			continue
+		}
+		switch m.Kind {
+		case "ask":
+			asks++
+		case "tool":
+			if !isPlanToolName(m.Name) {
+				nonPlanTools++
+			}
+		}
+	}
+	return asks, nonPlanTools
+}
+
+func sameTranscriptFile(pathA, pathB string) bool {
+	if pathA == "" || pathB == "" {
+		return false
+	}
+	if pathA == pathB {
+		return true
+	}
+	fa, fia, err := openRegularFileNoBlock(pathA)
+	if err != nil {
+		return false
+	}
+	fa.Close()
+	fb, fib, err := openRegularFileNoBlock(pathB)
+	if err != nil {
+		return false
+	}
+	fb.Close()
+	return os.SameFile(fia, fib)
+}
+
+func mergeTxSources(lists ...[]workerTxSource) []workerTxSource {
+	var out []workerTxSource
+	seen := map[workerTxSource]bool{}
+	for _, list := range lists {
+		for _, s := range list {
+			if s.path == "" || seen[s] {
+				continue
+			}
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 func (sp *Super) forgetWorkerTranscripts(name string) {
@@ -1579,6 +2309,32 @@ func (sp *Super) lastAssistantWithReportCheck(ctx context.Context, w *Worker, ba
 }
 
 func (sp *Super) inspectWorkerTurnOutcome(ctx context.Context, w *Worker, base workerTurnBaseline, reportAt, turnAt time.Time, allowFlushRetry bool) workerTurnOutcome {
+	return sp.inspectWorkerTurnOutcomeWithOpts(ctx, w, base, reportAt, turnAt, allowFlushRetry, false, nil)
+}
+
+func (sp *Super) inspectWorkerTurnOutcomeStrict(ctx context.Context, w *Worker, base workerTurnBaseline, reportAt, turnAt time.Time) workerTurnOutcome {
+	return sp.inspectWorkerTurnOutcomeWithOpts(ctx, w, base, reportAt, turnAt, false, true, nil)
+}
+
+func (sp *Super) inspectWorkerTurnOutcomeStrictWithPrev(ctx context.Context, w *Worker, base workerTurnBaseline, reportAt, turnAt time.Time, prevTx *postReportTxSnapshot) workerTurnOutcome {
+	return sp.inspectWorkerTurnOutcomeWithOpts(ctx, w, base, reportAt, turnAt, false, true, prevTx)
+}
+
+func liveIDMatchesWorker(liveID, workerID string) bool {
+	liveID = strings.TrimSpace(liveID)
+	workerID = strings.TrimSpace(workerID)
+	if liveID == "" || workerID == "" {
+		return true
+	}
+	lp, lm := split(liveID)
+	wp, wm := split(workerID)
+	if lp != wp {
+		return false
+	}
+	return lm == "" || lm == wm
+}
+
+func (sp *Super) inspectWorkerTurnOutcomeWithOpts(ctx context.Context, w *Worker, base workerTurnBaseline, reportAt, turnAt time.Time, allowFlushRetry, freshStrict bool, prevTx *postReportTxSnapshot) workerTurnOutcome {
 	if sp == nil || w == nil || sp.s == nil || sp.s.herdr == nil {
 		if base.active() {
 			return workerTurnOutcome{summary: "(no new output captured for this turn)"}
@@ -1700,42 +2456,176 @@ func (sp *Super) inspectWorkerTurnOutcome(ctx context.Context, w *Worker, base w
 		}
 	} else if w.PaneID != "" {
 		var info struct {
-			Agent agentDetail `json:"agent"`
+			Agent *agentDetail `json:"agent"`
 		}
 		target := w.PaneID
 		if target == "" {
 			target = w.Name
 		}
 		var lastRes workerTurnOutcome
-		if sp.s.herdr.Call(ctx, "agent.get", map[string]any{"target": target}, &info) == nil {
-			if (info.Agent.Agent == nil || strings.TrimSpace(*info.Agent.Agent) == "") && w.Kind != "" {
-				k := w.Kind
-				info.Agent.Agent = &k
+		if err := sp.s.herdr.Call(ctx, "agent.get", map[string]any{"target": target}, &info); err != nil {
+			lastRes.agentGetErr = err
+		} else if info.Agent == nil {
+			lastRes.agentDetailInvalid = true
+		} else {
+			a := *info.Agent
+			liveStatus := strings.TrimSpace(a.Status)
+			liveName := strings.TrimSpace(deref(a.Name))
+			liveKind := strings.TrimSpace(deref(a.Agent))
+			livePane := strings.TrimSpace(a.PaneID)
+			liveWS := strings.TrimSpace(a.WorkspaceID)
+			emptyDetail := a.Name == nil && a.Agent == nil && liveStatus == "" &&
+				livePane == "" && liveWS == "" && a.Session == nil && a.Cwd == nil
+			liveSess := ""
+			unparseableSess := false
+			if a.Session != nil {
+				rawVal := strings.TrimSpace(a.Session.Value)
+				if rawVal != "" {
+					liveSess = strings.TrimSpace(sessionID(a.Session.Kind, rawVal))
+					if liveSess == "" {
+						unparseableSess = true
+					}
+				}
 			}
-			if w.Session != "" && (info.Agent.Session == nil || sessionID(info.Agent.Session.Kind, info.Agent.Session.Value) != w.Session) {
-				info.Agent.Session = &struct {
+			detailInvalid := emptyDetail || unparseableSess
+			liveConflict := false
+			liveWorked := false
+			sessionConflict := false
+			if liveStatus != "" && liveStatus != workerStatusIdle && liveStatus != workerStatusDone {
+				liveConflict = true
+				if liveStatus == workerStatusWorking || liveStatus == workerStatusBlocked {
+					liveWorked = true
+				}
+			}
+			if liveName != "" && w.Name != "" && liveName != w.Name {
+				liveConflict = true
+			}
+			if liveKind != "" && w.Kind != "" && !sp.s.workerKindMatchesLive(w.Kind, liveKind) {
+				liveConflict = true
+			}
+			if !liveIDMatchesWorker(livePane, w.PaneID) {
+				liveConflict = true
+			}
+			if !liveIDMatchesWorker(liveWS, w.WorkspaceID) {
+				liveConflict = true
+			}
+			if liveSess != "" && strings.TrimSpace(w.Session) != "" && liveSess != strings.TrimSpace(w.Session) {
+				liveConflict = true
+				sessionConflict = true
+			}
+			if !detailInvalid && (a.Agent == nil || strings.TrimSpace(*a.Agent) == "") && w.Kind != "" {
+				k := w.Kind
+				a.Agent = &k
+			}
+			// Only fill missing session from w.Session when detail is valid and
+			// no unparseable or conflicting session was returned by the live agent.
+			if !detailInvalid && !sessionConflict && w.Session != "" && liveSess == "" {
+				a.Session = &struct {
 					Kind  string `json:"kind"`
 					Value string `json:"value"`
 				}{Kind: "id", Value: w.Session}
 			}
 			readLocal := func() workerTurnOutcome {
-				tr := sp.lockWorkerTranscript(*w, w.PaneID, info.Agent)
-				defer sp.transcriptsMu.Unlock()
-				if tr == nil {
-					return workerTurnOutcome{}
-				}
-				tr.update()
-				msgs := tr.view()
-				worked := !reportAt.IsZero() && transcriptHasPostReportWork(msgs, reportAt, turnAt)
-				act := selectTurnActivityAfterBaseline(msgs, tr, base)
-				txt, tid, sat, ok := selectAssistantAfterBaseline(msgs, base)
 				res := workerTurnOutcome{
-					hasTranscript:      true,
-					txPostReportWorked: worked,
-					activity:           act,
+					agentDetailInvalid: detailInvalid,
+					liveConflict:       liveConflict,
+					liveWorked:         liveWorked,
+					sessionConflict:    sessionConflict,
+					liveSession:        liveSess,
 				}
+				if detailInvalid {
+					return res
+				}
+				explicitPathSource := a.Session != nil &&
+					strings.EqualFold(strings.TrimSpace(a.Session.Kind), "path") &&
+					strings.TrimSpace(a.Session.Value) != ""
+				var prevSources []workerTxSource
+				if freshStrict {
+					cachedSources := sp.workerCachedTranscriptSourcesLocked(w.Name, w.generation, w.stopEpoch)
+					if prevTx != nil {
+						prevSources = mergeTxSources(cachedSources, prevTx.sources)
+					} else {
+						prevSources = cachedSources
+					}
+				}
+				hadCachedTx := sp.hasWorkerTranscriptLocked(w.Name, w.generation, w.stopEpoch) || len(prevSources) > 0
+				tr := sp.lockWorkerTranscript(*w, w.PaneID, a)
+				if tr == nil {
+					sp.transcriptsMu.Unlock()
+					if freshStrict && (explicitPathSource || hadCachedTx) {
+						res.transcriptUnreliable = true
+					}
+					return res
+				}
+				var msgs []*Message
+				var reportMsgs []*Message
+				var activeTr *transcript
+				priorWorked := false
+				if freshStrict {
+					trPath, trFormat := tr.path, tr.format
+					sp.transcriptsMu.Unlock()
+					freshTr, ok := readFreshStrictTranscript(trPath, trFormat)
+					if !ok {
+						res.transcriptUnreliable = true
+						return res
+					}
+					// If the session switched to a distinct readable file (not
+					// the same inode hard link or AGY compact->full upgrade),
+					// continuity cannot be proven and every prior source must
+					// still be inspected for new user/tool work.
+					for _, prev := range prevSources {
+						resolvedPrev := resolveTranscriptPath(prev.path, prev.format)
+						if resolvedPrev == trPath && prev.format == trFormat {
+							continue
+						}
+						if prev.format == trFormat && sameTranscriptFile(resolvedPrev, trPath) {
+							continue
+						}
+						res.transcriptUnreliable = true
+						if prevTr, pok := readFreshStrictTranscript(prev.path, prev.format); pok {
+							if !reportAt.IsZero() && transcriptHasPostReportWorkForWorker(prevTr.msgs, w.Name, reportAt, turnAt) {
+								priorWorked = true
+							}
+						}
+					}
+					asks, nonPlanTools := countTranscriptWorkSignals(freshTr.msgs)
+					if prevTx != nil && prevTx.primaryPath != "" &&
+						(prevTx.primaryPath == trPath || sameTranscriptFile(prevTx.primaryPath, trPath)) &&
+						(freshTr.userCount > prevTx.userCount || asks > prevTx.askCount) {
+						// Proven new user turn or ask appended between Phase 1
+						// and Phase 2 checks (independent of timestamps, clock
+						// skew tolerance, or report anchor). Completed tools
+						// backfilled before an anchor do not count as new work.
+						priorWorked = true
+					}
+					res.txSnap = postReportTxSnapshot{
+						sources:          mergeTxSources(prevSources, []workerTxSource{{path: trPath, format: trFormat}}),
+						primaryPath:      trPath,
+						primaryFormat:    trFormat,
+						userCount:        freshTr.userCount,
+						askCount:         asks,
+						nonPlanToolCount: nonPlanTools,
+					}
+					activeTr = freshTr
+					msgs = freshTr.view()
+					// Shutdown safety must inspect the full parsed transcript so
+					// UI display limits (60/240) never drop in-flight turn tools.
+					reportMsgs = freshTr.msgs
+				} else {
+					defer sp.transcriptsMu.Unlock()
+					tr.update()
+					activeTr = tr
+					msgs = tr.view()
+					reportMsgs = msgs
+				}
+				worked := priorWorked || (!reportAt.IsZero() && transcriptHasPostReportWorkForWorker(reportMsgs, w.Name, reportAt, turnAt))
+				act := selectTurnActivityAfterBaseline(msgs, activeTr, base)
+				txt, tid, sat, ok := selectAssistantAfterBaseline(msgs, base)
+				res.hasTranscript = true
+				res.txPostReportWorked = worked
+				res.activity = act
 				if ok {
-					res.summary = clipWorkerTurnSummary(txt, w.Name, bin, tr.path)
+					res.summary = clipWorkerTurnSummary(txt, w.Name, bin, activeTr.path)
 					res.foundNew = true
 					res.newTurnID = tid
 					res.newAssistantAt = sat
@@ -1768,8 +2658,18 @@ func (sp *Super) inspectWorkerTurnOutcome(ctx context.Context, w *Worker, base w
 		if res, err := sp.s.herdr.Read(ctx, w.PaneID, "detection", "text", 0); err == nil {
 			lastRes.summary = tailLines(res.Text, 14)
 			lastRes.foundNew = true
+			lastRes.screenText = res.Text
+			lastRes.hasScreenRead = true
 			return lastRes
+		} else {
+			lastRes.screenReadErr = err
 		}
+		if base.active() {
+			lastRes.summary = "(no new output captured for this turn)"
+		} else {
+			lastRes.summary = "(no output captured)"
+		}
+		return lastRes
 	}
 	if base.active() {
 		return workerTurnOutcome{summary: "(no new output captured for this turn)"}

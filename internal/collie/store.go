@@ -97,7 +97,17 @@ type Worker struct {
 	NoteClipped       bool      `json:"note_clipped,omitempty"`
 	AskSilenced       bool      `json:"ask_silenced,omitempty"`
 	ReportAt          time.Time `json:"report_at,omitempty"`
-	Ended             bool      `json:"ended,omitempty"`
+	// ReportSession, ReportPaneID, and ReportWorkspaceID associate LastReport/
+	// ReportAt with the live binding that produced the report, while
+	// ReportInvalidatedAt records a report timestamp whose automatic release
+	// authority was revoked (for example when rebinding to a different
+	// non-empty session, pane, or workspace). Persisted so Hub restarts never
+	// revive a stale report's auto-release authority.
+	ReportSession       string    `json:"report_session,omitempty"`
+	ReportPaneID        string    `json:"report_pane_id,omitempty"`
+	ReportWorkspaceID   string    `json:"report_workspace_id,omitempty"`
+	ReportInvalidatedAt time.Time `json:"report_invalidated_at,omitempty"`
+	Ended               bool      `json:"ended,omitempty"`
 	EndedAt           time.Time `json:"ended_at,omitzero"`
 	// Stopped records an explicit `collie stop` so herdr pane-recovery polling
 	// never resurrects the worker or fires follow-up failure alerts.
@@ -112,6 +122,15 @@ type Worker struct {
 	// Hibernating is persisted BEFORE closing the herdr workspace so a crash or
 	// RPC timeout reconciles quietly instead of reporting an unexpected exit.
 	Hibernating bool `json:"hibernating,omitempty"`
+	// HibernationClosePending is persisted immediately BEFORE issuing
+	// workspace.close so an ambiguous close outcome (EOF, timeout, cancel, or
+	// reload) stays fenced against new input and tick rollback until a
+	// definitive close confirmation or explicit HerdrError refusal clears it.
+	HibernationClosePending bool `json:"hibernation_close_pending,omitempty"`
+	// PendingTermText records that non-whitespace terminal text was delivered
+	// without an accompanying submit key so a subsequent empty-text+enter,
+	// newline, or post-reload Enter key still invalidates the prior report.
+	PendingTermText bool `json:"pending_term_text,omitempty"`
 	// StartupFailed marks a managed worker that failed on launch without running
 	// a resumable session, allowing GC to reap its empty shell workspace.
 	StartupFailed bool `json:"startup_failed,omitempty"`
