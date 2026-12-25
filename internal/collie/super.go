@@ -219,6 +219,8 @@ type workerRuntime struct {
 	workerOneShotGen           map[string]uint64             // worker → monotonic generation for pending oneshot auto-hibernate
 	workerOneShotTimers        map[string]*time.Timer        // worker → grace timer before oneshot auto-hibernate
 	workerOneShotCancels       map[string]context.CancelFunc // worker → cancels in-flight oneshot drain/hibernation
+	workerOneShotReportAt      map[string]time.Time          // worker → reportAt bound to pending/in-flight oneshot retire
+	workerOneShotRef           map[string]workerRef          // worker → workerRef bound to pending/in-flight oneshot retire
 	workerOneShotGrace         time.Duration                 // optional test override for oneshot post-report grace window
 	workerOneShotWG            sync.WaitGroup                // tracks active oneshot auto-hibernate goroutines
 	autoInFlight               map[string]int                // machine ID -> in-flight --machine auto spawns not yet in st.Workers
@@ -444,7 +446,8 @@ type workerReportTrack struct {
 	turnAt            time.Time // sp.workerTurnAt[name] at the time of Report()
 	paneID            string    // worker's pane ID when tracked
 	oneShotDone       bool      // true when `report --done` requested oneshot auto-hibernate for this report
-	lifecycleWorked   bool      // authoritative post-report lifecycle activity (blocked dialog, waiting bg work)
+	lifecycleWorked   bool      // confirmed post-report work (new turn, blocked dialog, prompt, retry, tool activity)
+	waitingBg         bool      // transiently settled into waiting due to detected background work (clears dedup, does not veto oneshot retire)
 	screenWorked      bool      // screen-level post-report work observed while no local transcript is available
 	screenInitialized bool      // true once first post-report working screen was sampled
 	sawReportOnScreen bool      // true if a `collie report` command line was observed on screen

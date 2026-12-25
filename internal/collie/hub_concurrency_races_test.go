@@ -130,6 +130,14 @@ func (n *raceTestMockNode) handle(method string, params map[string]any) (any, er
 			}
 		}
 		return nil, &HerdrError{Code: "pane_not_found", Message: "pane not found"}
+	case "pane.process_info":
+		pid, _ := params["pane_id"].(string)
+		for _, p := range n.panes {
+			if p.paneID == pid {
+				return map[string]any{"process_info": PaneProcessInfo{ShellPID: testIdleShellPID()}}, nil
+			}
+		}
+		return nil, &HerdrError{Code: "pane_not_found", Message: "pane not found"}
 	case "pane.send_keys":
 		pid, _ := params["pane_id"].(string)
 		n.sentKeys = append(n.sentKeys, pid)

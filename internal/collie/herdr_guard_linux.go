@@ -3,6 +3,7 @@
 package collie
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -45,15 +46,35 @@ func configureHerdrChildSysProcAttr(cmd *exec.Cmd, withParentDeathSig bool) {
 }
 
 func listDescendantProcs(rootPID int) []procTreeEntry {
+	procs, _ := listDescendantProcsErr(context.Background(), rootPID)
+	return procs
+}
+
+func listDescendantProcsErr(ctx context.Context, rootPID int) ([]procTreeEntry, error) {
 	if rootPID <= 1 {
-		return nil
+		return nil, errRootProcessNotFound
+	}
+	if ctx != nil && ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	// Verify the root shell process itself exists and is live (not zombie/dead)
+	// before trusting an empty descendant list as an idle local pane.
+	rootRaw, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(rootPID), "stat"))
+	if err != nil {
+		return nil, errRootProcessNotFound
+	}
+	if rpid, _, _, rstate, ok := parseLinuxProcStat(string(rootRaw)); !ok || rpid != rootPID || rstate == 'Z' || rstate == 'X' || rstate == 'x' {
+		return nil, errRootProcessNotFound
 	}
 	entries, err := os.ReadDir("/proc")
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	table := make([]procTreeEntry, 0, len(entries))
 	for _, de := range entries {
+		if ctx != nil && ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		if !de.IsDir() {
 			continue
 		}
@@ -70,5 +91,9 @@ func listDescendantProcs(rootPID int) []procTreeEntry {
 		}
 		table = append(table, procTreeEntry{PID: pid, PPID: ppid, PGID: pgrp})
 	}
-	return descendantsFromTable(rootPID, table)
+	desc, found := descendantsFromTableVerified(rootPID, table)
+	if !found {
+		return nil, errRootProcessNotFound
+	}
+	return desc, nil
 }

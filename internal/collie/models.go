@@ -499,27 +499,149 @@ func matchesNativeAgentProcess(kind string, proc PaneProcess) bool {
 
 func nodeScriptArg(args []string) string {
 	for i := 0; i < len(args); i++ {
-		arg := strings.TrimSpace(args[i])
-		switch arg {
-		case "":
-			continue
-		case "--":
+		arg := args[i]
+		if arg == "" {
+			// An empty first positional argument is never skipped by Node to
+			// execute a following data argument as the entrypoint script.
+			return ""
+		}
+		switch {
+		case arg == "--":
 			if i+1 < len(args) {
 				return args[i+1]
 			}
 			return ""
-		case "-e", "--eval", "-p", "--print", "-c", "--check":
+		case arg == "-":
+			// Node reads script source from stdin; following args are script argv.
 			return ""
-		case "-r", "--require", "--import", "--loader", "--experimental-loader", "-C", "--conditions", "--env-file", "--env-file-if-exists":
+		case arg == "-e" || arg == "--eval" ||
+			arg == "-p" || arg == "--print" ||
+			arg == "-c" || arg == "--check" ||
+			arg == "-i" || arg == "--interactive" ||
+			arg == "-v" || arg == "--version" ||
+			arg == "-h" || arg == "--help" ||
+			arg == "--test" || arg == "--run" ||
+			arg == "--build-snapshot" || arg == "--build-snapshot-config" ||
+			arg == "--snapshot-blob" ||
+			arg == "--completion-bash" || arg == "--prof-process" || arg == "--v8-options" ||
+			strings.HasPrefix(arg, "--eval=") ||
+			strings.HasPrefix(arg, "--print=") ||
+			strings.HasPrefix(arg, "--check=") ||
+			strings.HasPrefix(arg, "--test=") ||
+			strings.HasPrefix(arg, "--run=") ||
+			strings.HasPrefix(arg, "--build-snapshot-config=") ||
+			strings.HasPrefix(arg, "--snapshot-blob=") ||
+			strings.HasPrefix(arg, "-e=") ||
+			strings.HasPrefix(arg, "-p="):
+			// Non-script execution modes (stdin, inline eval/print, syntax check,
+			// package script runner, test runner, snapshot build, REPL/info).
+			return ""
+		case strings.HasPrefix(arg, "-") && !strings.HasPrefix(arg, "--") && len(arg) > 2 &&
+			strings.ContainsAny(arg[1:], "epcivh"):
+			// Combined short flags like -pe, -ep, -ic.
+			return ""
+		case isNodeValueFlag(arg):
+			if i+1 >= len(args) {
+				return ""
+			}
 			i++
 			continue
-		}
-		if strings.HasPrefix(arg, "-") {
+		case strings.HasPrefix(arg, "--") && strings.Contains(arg, "="):
+			flagName, _, _ := strings.Cut(arg, "=")
+			if isNodeEqFlag(flagName) {
+				continue
+			}
+			// Fail closed on unrecognized --flag=value options whose execution
+			// mode semantics are unknown (e.g. future runner modes).
+			return ""
+		case isNodeKnownBoolFlag(arg):
 			continue
+		case strings.HasPrefix(arg, "-"):
+			// Fail closed on unrecognized options that might consume the next
+			// argument as a data value or change execution mode.
+			return ""
 		}
 		return arg
 	}
 	return ""
+}
+
+func isNodeEqFlag(flag string) bool {
+	if isNodeValueFlag(flag) {
+		return true
+	}
+	switch flag {
+	case "--inspect", "--inspect-brk", "--inspect-wait",
+		"--allow-fs-read", "--allow-fs-write",
+		"--experimental-specifier-resolution":
+		return true
+	}
+	return false
+}
+
+func isNodeValueFlag(arg string) bool {
+	switch arg {
+	case "-r", "--require", "--import", "--loader", "--experimental-loader",
+		"-C", "--conditions",
+		"--env-file", "--env-file-if-exists",
+		"--input-type", "--title", "--inspect-port",
+		"--diagnostic-dir", "--redirect-warnings",
+		"--report-dir", "--report-directory", "--report-filename", "--report-signal",
+		"--heapsnapshot-signal", "--heapsnapshot-near-heap-limit", "--openssl-config",
+		"--cpu-prof-dir", "--cpu-prof-name", "--cpu-prof-interval",
+		"--heap-prof-dir", "--heap-prof-name", "--heap-prof-interval",
+		"--max-http-header-size", "--max-old-space-size", "--max-semi-space-size",
+		"--trace-event-categories", "--trace-event-file-pattern",
+		"--es-module-specifier-resolution", "--experimental-default-type",
+		"--experimental-policy", "--policy-integrity",
+		"--dns-result-order", "--network-family-autoselection-attempt-timeout",
+		"--icu-data-dir", "--secure-heap", "--secure-heap-min",
+		"--v8-pool-size", "--stack-size",
+		"--disable-proto", "--unhandled-rejections",
+		"--tls-cipher-list", "--tls-keylog",
+		"--watch-path",
+		"--test-name-pattern", "--test-reporter", "--test-reporter-destination",
+		"--test-shard", "--test-concurrency", "--test-timeout",
+		"--config", "--cwd", "--preload", "--define", "--target", "--port":
+		return true
+	}
+	return false
+}
+
+func isNodeKnownBoolFlag(arg string) bool {
+	switch arg {
+	case "--no-warnings", "--no-deprecation", "--no-addons",
+		"--no-extra-info-on-fatal-exception", "--no-force-async-hooks-checks",
+		"--no-global-search-paths", "--no-network-family-autoselection",
+		"--no-experimental-fetch", "--no-experimental-detect-module",
+		"--no-experimental-require-module", "--no-experimental-sqlite",
+		"--no-experimental-strip-types", "--no-experimental-websocket",
+		"--no-experimental-global-navigator", "--no-experimental-global-webcrypto",
+		"--no-experimental-repl-await", "--no-experimental-webstorage",
+		"--no-experimental-default-type",
+		"--throw-deprecation", "--trace-deprecation", "--trace-warnings", "--trace-uncaught",
+		"--pending-deprecation", "--enable-source-maps",
+		"--preserve-symlinks", "--preserve-symlinks-main",
+		"--expose-gc", "--inspect", "--inspect-brk", "--inspect-wait",
+		"--zero-fill-buffers", "--frozen-intrinsics",
+		"--prof", "--cpu-prof", "--heap-prof",
+		"--report-on-fatalerror", "--report-uncaught-exception", "--report-on-signal",
+		"--watch", "--watch-preserve-output",
+		"--use-bundled-ca", "--use-openssl-ca", "--use-system-ca",
+		"--tls-min-v1.0", "--tls-min-v1.1", "--tls-min-v1.2", "--tls-min-v1.3",
+		"--tls-max-v1.2", "--tls-max-v1.3",
+		"--abort-on-uncaught-exception", "--disallow-code-generation-from-strings",
+		"--force-fips", "--enable-fips", "--permission", "--experimental-permission",
+		"--allow-child-process", "--allow-worker", "--allow-addons", "--allow-wasi",
+		"--experimental-vm-modules", "--experimental-fetch", "--experimental-strip-types",
+		"--experimental-transform-types", "--experimental-sqlite", "--experimental-webstorage",
+		"--experimental-require-module", "--experimental-detect-module",
+		"--experimental-network-imports", "--experimental-websocket",
+		"--experimental-wasm-modules", "--experimental-import-meta-resolve",
+		"--smol", "--bun", "--hot", "--silent", "--prefer-offline", "--prefer-latest":
+		return true
+	}
+	return false
 }
 
 // processArgv extracts argv from a PaneProcess, falling back to whitespace

@@ -265,6 +265,25 @@ func parsePSProcTable(raw string) []procTreeEntry {
 	return out
 }
 
+var errRootProcessNotFound = errors.New("root process not found")
+
+func descendantsFromTableVerified(rootPID int, entries []procTreeEntry) ([]procTreeEntry, bool) {
+	if rootPID <= 1 || len(entries) == 0 {
+		return nil, false
+	}
+	found := false
+	for _, e := range entries {
+		if e.PID == rootPID {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return nil, false
+	}
+	return descendantsFromTable(rootPID, entries), true
+}
+
 func descendantsFromTable(rootPID int, entries []procTreeEntry) []procTreeEntry {
 	if rootPID <= 1 || len(entries) == 0 {
 		return nil

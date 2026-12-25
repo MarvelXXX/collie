@@ -219,7 +219,8 @@ func isAllowedWorkerStatusTransition(from, to, reason string) bool {
 	case workerTransitionGCStarted, workerTransitionGCAborted:
 		return from == to
 	case workerTransitionGCHibernated:
-		return (from == workerStatusIdle || from == workerStatusDone) && (to == workerStatusIdle || to == workerStatusDone)
+		return (from == workerStatusIdle || from == workerStatusDone || (from == workerStatusWaiting && to == workerStatusDone)) &&
+			(to == workerStatusIdle || to == workerStatusDone)
 	case workerTransitionGCReapFault:
 		return to == workerStatusFailed && workerStatusTransitions[from][to]
 	}
