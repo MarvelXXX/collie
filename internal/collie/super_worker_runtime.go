@@ -1125,14 +1125,27 @@ func (sp *Super) workerSettled(ctx context.Context, fin tickFinishedWorker) {
 		return true
 	}
 	if hasBg {
-		if fromWaiting || !sp.transitionWorkerSettledLocked(w, workerStatusWaiting, now) {
+		if fromWaiting {
+			// Waiting rechecks while background work persists must not re-arm
+			// a fresh grace timer on every 5s tick: the initial grace arm when
+			// waiting was entered already exists, and the periodic bg recheck
+			// keeps observing. Re-arming here produced an arm -> grace failure
+			// -> re-arm loop (~10s). The timer is re-armed once hasBg clears
+			// through the no-background settle path below.
+			if probeWorked {
+				sp.markWorkerPostReportWorkLocked(w.Name)
+				sp.cancelWorkerOneShotRetireLocked(w.Name)
+			}
+			return
+		}
+		if !sp.transitionWorkerSettledLocked(w, workerStatusWaiting, now) {
 			if probeWorked {
 				sp.markWorkerPostReportWorkLocked(w.Name)
 				sp.cancelWorkerOneShotRetireLocked(w.Name)
 			} else if canRetireCurrentReport() {
-				// Arm (without resetting an already-armed timer for the same
-				// report) so a oneshot with a successful non-BLOCKED report
-				// re-evaluates via drain/live/quiet/transcript once bg clears.
+				// Keep the one-off arm for a failed waiting transition from a
+				// non-waiting status; steady-state waiting rechecks are handled
+				// by the fromWaiting branch above.
 				sp.scheduleWorkerOneShotRetireLocked(w, w.ReportAt)
 			}
 			return

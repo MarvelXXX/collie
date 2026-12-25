@@ -32,6 +32,9 @@ func listDescendantProcs(rootPID int) []procTreeEntry {
 }
 
 func listDescendantProcsErr(ctx context.Context, rootPID int) ([]procTreeEntry, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	if rootPID <= 1 {
 		return nil, errRootProcessNotFound
 	}

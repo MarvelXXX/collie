@@ -602,7 +602,13 @@ func isNodeValueFlag(arg string) bool {
 		"--watch-path",
 		"--test-name-pattern", "--test-reporter", "--test-reporter-destination",
 		"--test-shard", "--test-concurrency", "--test-timeout",
-		"--config", "--cwd", "--preload", "--define", "--target", "--port":
+		"--config", "--cwd", "--preload", "--define", "--target", "--port",
+		"--disable-warning",
+		"--experimental-config-file", "--experimental-sea-config",
+		"--inspect-publish-uid", "--localstorage-file",
+		"--max-old-space-size-percentage", "--trace-require-module",
+		"--use-largepages", "--watch-kill-signal",
+		"--test-isolation", "--experimental-test-isolation":
 		return true
 	}
 	return false
@@ -638,7 +644,21 @@ func isNodeKnownBoolFlag(arg string) bool {
 		"--experimental-require-module", "--experimental-detect-module",
 		"--experimental-network-imports", "--experimental-websocket",
 		"--experimental-wasm-modules", "--experimental-import-meta-resolve",
-		"--smol", "--bun", "--hot", "--silent", "--prefer-offline", "--prefer-latest":
+		"--smol", "--bun", "--hot", "--silent", "--prefer-offline", "--prefer-latest",
+		"--use-env-proxy",
+		"--disable-sigusr1", "--disable-wasm-trap-handler",
+		"--enable-network-family-autoselection", "--entry-url",
+		"--experimental-addon-modules", "--experimental-default-config-file",
+		"--experimental-eventsource", "--experimental-network-inspection",
+		"--experimental-storage-inspection", "--experimental-test-module-mocks",
+		"--experimental-worker-inspection", "--jitless",
+		"--no-require-module", "--require-module",
+		"--openssl-legacy-provider", "--openssl-shared-config",
+		"--report-compact", "--report-exclude-env", "--report-exclude-network",
+		"--trace-exit", "--trace-promises", "--trace-sigint",
+		"--trace-sync-io", "--trace-tls", "--track-heap-objects",
+		"--node-memory-debug", "--insecure-http-parser",
+		"--force-context-aware", "--allow-inspector":
 		return true
 	}
 	return false

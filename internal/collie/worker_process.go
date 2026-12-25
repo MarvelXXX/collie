@@ -81,6 +81,12 @@ func paneProcessArgs(ctx context.Context, descendants []procTreeEntry) map[int][
 	return args
 }
 
+// procCmdlineReader reads /proc/<pid>/cmdline on Linux. It is a seam so tests
+// can simulate non-ENOENT read failures without spawning special processes.
+var procCmdlineReader = func(pid int) ([]byte, error) {
+	return os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "cmdline"))
+}
+
 func paneProcessArgsErr(ctx context.Context, descendants []procTreeEntry) (map[int][]string, error) {
 	args := make(map[int][]string, len(descendants))
 	if runtime.GOOS == "linux" {
@@ -88,8 +94,19 @@ func paneProcessArgsErr(ctx context.Context, descendants []procTreeEntry) (map[i
 			if ctx != nil && ctx.Err() != nil {
 				return args, ctx.Err()
 			}
-			raw, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(proc.PID), "cmdline"))
-			if err == nil && len(raw) > 0 {
+			raw, err := procCmdlineReader(proc.PID)
+			if err != nil {
+				// ENOENT means the process exited between the process-table
+				// scan and the cmdline read. Any other failure (EACCES/EPERM,
+				// hidepid, ...) must surface so probeLocalPaneWork fails
+				// closed as uncertain instead of treating a missing argv as
+				// an idle tree.
+				if errors.Is(err, fs.ErrNotExist) {
+					continue
+				}
+				return args, err
+			}
+			if len(raw) > 0 {
 				args[proc.PID] = strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00")
 			}
 		}
@@ -205,7 +222,7 @@ func (s *Server) paneHasWorkDescendantWithMode(info PaneProcessInfo, kind string
 			continue
 		}
 		if isAgyRelayCmd(argv) {
-			if detectKind == "agy" && isAgyRelayArg(argv) && paneAgyRelayUnderAgent(proc.PID, proc.PPID, info.ShellPID, parents, launchers, args) {
+			if detectKind == "agy" && isAgyRelayArg(argv) && paneAgyRelayUnderAgent(proc.PID, proc.PPID, info.ShellPID, parents, launchers, agents, args) {
 				// The agy TUI spawns its built-in bare `agy-relay` protocol sidecar
 				// directly beneath itself. Exempt only the relay process itself on
 				// that agent-owned chain (stopping at any user shell) and never mark
@@ -526,6 +543,15 @@ func paneMCPServerArgvWithMode(argv []string, liveFS bool) bool {
 		if script == "" {
 			return false
 		}
+		lexClean := filepath.Clean(script)
+		// The agentmemory standalone bundle is the only helper exempted on a
+		// parent-sensitive basis: it requires an absolute entrypoint plus
+		// lexical/resolved path agreement. A lexically bundle-shaped argument,
+		// including a relative one, must never fall through to generic name or
+		// protocol-flag matching, which would ignore the bundle's subtree.
+		if isAgentMemoryStandalonePath(lexClean) {
+			return isAgentMemoryStandaloneArgWithMode(script, liveFS)
+		}
 		if cmd == "bun" && (script == "x" || script == "run") {
 			// `bun x @modelcontextprotocol/server-*` and package-name runs do not
 			// resolve a local entrypoint; the MCP-shaped package token is enough.
@@ -535,19 +561,20 @@ func paneMCPServerArgvWithMode(argv []string, liveFS bool) bool {
 		if !ok {
 			return false
 		}
-		lexClean := filepath.Clean(script)
-		if filepath.IsAbs(resolved) && isAgentMemoryStandalonePath(resolved) &&
-			(!liveFS || isAgentMemoryStandalonePath(lexClean)) {
+		// Accept either the lexical shim name (npm/Homebrew/nvm/fnm bin shims
+		// keep the launcher path in /proc/<pid>/cmdline while EvalSymlinks
+		// resolves to a generic cli.js/index.js target) or the resolved package
+		// entrypoint. In live mode an absolute path has already been verified
+		// to be a regular file with consistent ".." resolution.
+		if server(lexClean) || server(resolved) {
 			return true
 		}
-		if server(resolved) && (!liveFS || server(lexClean)) {
-			return true
-		}
-		// Fall through to the explicit flag/subcommand checks below. In live
-		// inspection an absolute entrypoint is resolved and verified above, and
-		// protocol flags such as --mcp must still identify common Node/Bun MCP
-		// servers (node /path/cli.js --mcp); relative scripts were already
-		// rejected by resolveJSEntrypointPath because /proc cwd may have changed.
+		// Fall through to the explicit flag/subcommand checks below. Protocol
+		// flags such as --mcp identify common Node/Bun MCP servers even for
+		// generic entrypoint names (node /path/cli.js --mcp). Relative
+		// entrypoints are not FS-verified in live mode because /proc/<pid>/cwd
+		// may reflect a post-launch chdir, so lexical naming and explicit
+		// protocol flags remain the available evidence.
 	} else {
 		if paneAgentMemorySidecarArgvWithMode(argv, liveFS) {
 			return true
@@ -699,10 +726,13 @@ func resolveAbsolutePathNoDangling(absPath string, liveFS bool) (string, bool) {
 
 // resolveJSEntrypointPath resolves a JS runtime entrypoint while preserving
 // exact script argument bytes (never trimming whitespace). When liveFS is true
-// (live process probe), relative paths are rejected because /proc/<pid>/cwd
-// reflects current cwd rather than launch-time cwd (a job can call
-// process.chdir), and absolute paths must resolve to a verified existing
-// regular file with lexical/OS agreement on any ".." segments.
+// (live process probe), absolute paths must resolve to a verified existing
+// regular file with lexical/OS agreement on any ".." segments. Relative paths
+// are returned lexically without FS verification: /proc/<pid>/cwd reflects the
+// current cwd rather than launch-time cwd (a job can call process.chdir), so
+// generic helper callers rely on lexical names and explicit protocol flags,
+// while the parent-sensitive agentmemory standalone classifier rejects relative
+// paths itself via isAgentMemoryStandaloneArgWithMode.
 func resolveJSEntrypointPath(script string, liveFS bool) (string, bool) {
 	if script == "" || strings.HasSuffix(filepath.ToSlash(script), "/") {
 		return "", false
@@ -718,11 +748,10 @@ func resolveJSEntrypointPath(script string, liveFS bool) (string, bool) {
 		}
 		return resolveAbsolutePathNoDangling(script, liveFS)
 	}
-	if liveFS {
-		// Live process cwd cannot prove launch-time base directory for a
-		// relative script argument (the process may have called chdir).
-		return "", false
-	}
+	// Relative entrypoints are returned lexically without FS verification:
+	// the live cwd may differ from launch cwd after process.chdir, and the
+	// generic helper classifiers match the lexical name/protocol flags. The
+	// standalone bundle classifier rejects relative paths before calling this.
 	return filepath.Clean(script), true
 }
 
@@ -767,8 +796,10 @@ func isAgyRelayArg(argv []string) bool {
 // directly owned by a recognized agy/Antigravity agent on its launcher chain.
 // Walking stops immediately at the pane shell, any user shell (e.g. bash -c),
 // missing argv, or any non-launcher process so user-launched relay commands
-// remain classified as active work.
-func paneAgyRelayUnderAgent(relayPID, ppid, shellPID int, parents map[int]int, launchers map[int]bool, args map[int][]string) bool {
+// remain classified as active work. `agents` contains foreground processes
+// recognized through the worker kind's agent titles (including custom
+// detect_as: agy plugin names), aligning this check with the codex path.
+func paneAgyRelayUnderAgent(relayPID, ppid, shellPID int, parents map[int]int, launchers, agents map[int]bool, args map[int][]string) bool {
 	pid := ppid
 	seen := map[int]bool{relayPID: true}
 	for depth := 0; pid > 0 && pid != shellPID && depth < 12; depth++ {
@@ -783,7 +814,7 @@ func paneAgyRelayUnderAgent(relayPID, ppid, shellPID int, parents map[int]int, l
 		if shellNamesSet[paneCommandName(pnorm[0])] {
 			return false
 		}
-		if matchesNativeAgentProcess("agy", PaneProcess{Argv: pnorm}) {
+		if matchesNativeAgentProcess("agy", PaneProcess{Argv: pnorm}) || agents[pid] {
 			return true
 		}
 		if !launchers[pid] {
@@ -870,6 +901,13 @@ func panePersistentHelperWithMode(argv []string, liveFS bool) bool {
 		if script == "" {
 			return false
 		}
+		lexClean := filepath.Clean(script)
+		// Bundle-shaped entries stay under the strict standalone classifier,
+		// including relative paths; they must not be accepted by the generic
+		// LSP/stdio heuristics below.
+		if isAgentMemoryStandalonePath(lexClean) {
+			return isAgentMemoryStandaloneArgWithMode(script, liveFS)
+		}
 		if !(cmd == "bun" && (script == "x" || script == "run")) {
 			resolved, ok := resolveJSEntrypointPath(script, liveFS)
 			if !ok {
@@ -878,13 +916,17 @@ func panePersistentHelperWithMode(argv []string, liveFS bool) bool {
 			if paneMCPServerArgvWithMode(norm, liveFS) {
 				return true
 			}
-			if (!liveFS || isLSPName(filepath.Clean(script))) && isLSPName(resolved) {
+			// The lexical name covers bin-file shims (typescript-language-server)
+			// while the resolved name covers package entrypoints whose basename
+			// is generic (cli.mjs/index.js).
+			if isLSPName(lexClean) || isLSPName(resolved) {
 				return true
 			}
 			// Explicit stdio protocol flags identify persistent helper servers
 			// even when the entrypoint name is generic (node /path/cli.js
-			// --stdio). Relative scripts were rejected above; only verified
-			// absolute entrypoints reach this scan.
+			// --stdio). Relative scripts cannot be FS-verified in live mode
+			// because /proc/<pid>/cwd may have changed after launch; lexical
+			// naming and these explicit flags are the available evidence.
 			flagArgs := argsBeforeDoubleDash(norm[1:])
 			for i := 0; i < len(flagArgs); i++ {
 				if flagArgs[i] == "--stdio" || flagArgs[i] == "--transport=stdio" ||

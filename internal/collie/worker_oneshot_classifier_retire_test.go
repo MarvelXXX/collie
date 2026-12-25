@@ -386,15 +386,51 @@ func TestLiveClassifierSymlinkResolutionAndPreservedFlags(t *testing.T) {
 		t.Fatal("flags after -- must not match --mcp")
 	}
 
-	// Relative paths remain strictly rejected in live mode.
-	if panePersistentHelperWithMode([]string{"node", "./cli.js", "--stdio"}, true) {
-		t.Fatal("relative script with --stdio must be rejected in live mode")
+	// Relative entrypoints for generic MCP/LSP helpers are recognized lexically
+	// or by explicit protocol flags. Live FS verification is unavailable because
+	// /proc/<pid>/cwd may reflect a post-launch chdir, so these keep the
+	// pre-PR1 lexical/flag behavior.
+	for _, argv := range [][]string{
+		{"node", "./mcp/server.mjs"},
+		{"node", "./mcp/launch.mjs", "--stdio"},
+		{"node", "./bin/typescript-language-server"},
+		{"node", "./cli.js", "--stdio"},
+		{"node", "./cli.js", "--transport=stdio"},
+		{"node", "./cli.js", "--transport", "stdio"},
+	} {
+		if !panePersistentHelperWithMode(argv, true) {
+			t.Errorf("relative helper %q must be recognized in live mode", argv)
+		}
 	}
-	if paneMCPServerArgvWithMode([]string{"node", "./cli.js", "--mcp"}, true) {
-		t.Fatal("relative script with --mcp must be rejected in live mode")
+	for _, argv := range [][]string{
+		{"node", "./mcp/server.mjs"},
+		{"node", "./mcp/launch.mjs", "--mcp"},
+		{"node", "./cli.js", "--mcp"},
+		{"node", "./cli.js", "--mcp-server"},
+	} {
+		if !paneMCPServerArgvWithMode(argv, true) {
+			t.Errorf("relative MCP entry %q must be recognized in live mode", argv)
+		}
 	}
-	if paneAgentMemorySidecarArgvWithMode([]string{"node", "agentmemory/dist/standalone.mjs"}, true) {
-		t.Fatal("relative agentmemory bundle must be rejected in live mode")
+
+	// The agentmemory standalone bundle keeps the strict absolute-path and
+	// lexical agreement contract: relative forms are rejected by every
+	// classifier, and generic protocol flags must not bypass the bundle guard.
+	for _, argv := range [][]string{
+		{"node", "agentmemory/dist/standalone.mjs"},
+		{"node", "./agentmemory/dist/standalone.js"},
+		{"node", "./agentmemory/dist/standalone.cjs", "--stdio"},
+		{"node", "agentmemory/dist/standalone.mjs", "--mcp"},
+	} {
+		if paneAgentMemorySidecarArgvWithMode(argv, true) {
+			t.Errorf("relative agentmemory bundle %q must be rejected as sidecar", argv)
+		}
+		if panePersistentHelperWithMode(argv, true) {
+			t.Errorf("relative agentmemory bundle %q must not be a generic helper", argv)
+		}
+		if paneMCPServerArgvWithMode(argv, true) {
+			t.Errorf("relative agentmemory bundle %q must not be classified as MCP", argv)
+		}
 	}
 
 	// Non-existent file must be rejected in live mode.
@@ -466,6 +502,106 @@ func TestLiveClassifierSymlinkResolutionAndPreservedFlags(t *testing.T) {
 	divergent := subLink + "/../cli.js"
 	if _, ok := resolveJSEntrypointPath(divergent, true); ok {
 		t.Fatal("divergent .. traversal across symlink must be rejected")
+	}
+}
+
+func TestLiveClassifierBinFileSymlinkShims(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlink semantics differ on Windows")
+	}
+	t.Parallel()
+
+	root := t.TempDir()
+	packages := map[string]string{
+		"typescript-language-server": "lib/node_modules/typescript-language-server/lib/cli.mjs",
+		"my-tool":                    "lib/node_modules/my-tool/dist/index.js",
+		"server-memory":              "lib/node_modules/@modelcontextprotocol/server-memory/dist/index.js",
+	}
+	for _, rel := range packages {
+		target := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(target, []byte("void 0\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	binDir := filepath.Join(root, "bin")
+	if err := os.MkdirAll(binDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// npm/Homebrew/nvm/fnm bin shims keep their launcher name in the lexical
+	// argv while EvalSymlinks resolves to a generic cli.mjs/index.js target.
+	shims := map[string]string{
+		"typescript-language-server": "../lib/node_modules/typescript-language-server/lib/cli.mjs",
+		"my-mcp-server":              "../lib/node_modules/my-tool/dist/index.js",
+		"generic-launcher":           "../lib/node_modules/@modelcontextprotocol/server-memory/dist/index.js",
+	}
+	for name, target := range shims {
+		if err := os.Symlink(target, filepath.Join(binDir, name)); err != nil {
+			t.Skipf("symlink creation unsupported: %v", err)
+		}
+	}
+
+	tsShim := filepath.Join(binDir, "typescript-language-server")
+	mcpShim := filepath.Join(binDir, "my-mcp-server")
+	resolvedOnlyShim := filepath.Join(binDir, "generic-launcher")
+
+	// No explicit protocol flags: name matching must accept the lexical shim
+	// name even when the resolved basename is generic.
+	if !panePersistentHelperWithMode([]string{"node", tsShim}, true) {
+		t.Fatalf("typescript-language-server shim must be a persistent helper in live mode")
+	}
+	if !paneMCPServerArgvWithMode([]string{"node", mcpShim}, true) {
+		t.Fatalf("my-mcp-server shim must be an MCP server in live mode")
+	}
+	if !panePersistentHelperWithMode([]string{"node", mcpShim}, true) {
+		t.Fatalf("my-mcp-server shim must be a persistent helper in live mode")
+	}
+	// The resolved package token also matches even when the lexical shim name
+	// itself is generic (OR rather than AND).
+	if !paneMCPServerArgvWithMode([]string{"node", resolvedOnlyShim}, true) {
+		t.Fatalf("resolved @modelcontextprotocol entrypoint must match in live mode")
+	}
+
+	srv := &Server{}
+	info := PaneProcessInfo{
+		ShellPID:          10,
+		ForegroundGroupID: 20,
+		ForegroundProcesses: []PaneProcess{{
+			PID: 20, Name: "claude", Argv: []string{"/usr/local/bin/claude"},
+		}},
+	}
+
+	// A recognized helper shim keeps the existing helper subtree semantics:
+	// the shim and its descendants are ignored rather than reported as work.
+	for _, shim := range []string{tsShim, mcpShim, resolvedOnlyShim} {
+		tree := []procTreeEntry{
+			{PID: 20, PPID: 10, PGID: 20},
+			{PID: 30, PPID: 20, PGID: 30},
+			{PID: 40, PPID: 30, PGID: 40},
+		}
+		args := map[int][]string{
+			20: {"/usr/local/bin/claude"},
+			30: {"node", shim},
+			40: {"sleep", "30"},
+		}
+		if srv.paneHasWorkDescendantWithMode(info, "claude", tree, args, true) {
+			t.Fatalf("helper shim %q subtree must remain ignored", shim)
+		}
+	}
+
+	// An ordinary background job beneath the agent is still active work.
+	jobTree := []procTreeEntry{
+		{PID: 20, PPID: 10, PGID: 20},
+		{PID: 50, PPID: 20, PGID: 50},
+	}
+	jobArgs := map[int][]string{
+		20: {"/usr/local/bin/claude"},
+		50: {"go", "test", "./..."},
+	}
+	if !srv.paneHasWorkDescendantWithMode(info, "claude", jobTree, jobArgs, true) {
+		t.Fatal("ordinary background job must still count as active work")
 	}
 }
 
@@ -620,6 +756,178 @@ func TestTriStateLocalPaneWorkProbeAndFailClosed(t *testing.T) {
 		if sp.workerGCQuiet(ctx, candLocal) {
 			t.Fatal("workerGCQuiet must return false for active child")
 		}
+	}
+}
+
+func TestPaneProcessArgsErrReadFailureAndProbeFailClosed(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("/proc/<pid>/cmdline reading is Linux-specific")
+	}
+	// Serial: overrides the package-level /proc read seam.
+	originalReader := procCmdlineReader
+	t.Cleanup(func() { procCmdlineReader = originalReader })
+
+	descendants := []procTreeEntry{{PID: 111}, {PID: 222}}
+
+	// ENOENT (process exited between scan and read) is tolerated and skipped.
+	procCmdlineReader = func(pid int) ([]byte, error) {
+		if pid == 111 {
+			return nil, os.ErrNotExist
+		}
+		return []byte("node\x00server.js\x00"), nil
+	}
+	args, err := paneProcessArgsErr(context.Background(), descendants)
+	if err != nil {
+		t.Fatalf("ENOENT cmdline read must be tolerated: %v", err)
+	}
+	if _, ok := args[111]; ok {
+		t.Fatal("exited process must be omitted from args")
+	}
+	if got := args[222]; len(got) != 2 || got[0] != "node" || got[1] != "server.js" {
+		t.Fatalf("args[222] = %q, want [node server.js]", got)
+	}
+
+	// A non-ENOENT read error propagates with the partial map.
+	readErr := errors.New("permission denied")
+	procCmdlineReader = func(pid int) ([]byte, error) {
+		if pid == 111 {
+			return []byte("sh\x00"), nil
+		}
+		return nil, readErr
+	}
+	args, err = paneProcessArgsErr(context.Background(), descendants)
+	if !errors.Is(err, readErr) {
+		t.Fatalf("paneProcessArgsErr error = %v, want %v", err, readErr)
+	}
+	if _, ok := args[111]; !ok {
+		t.Fatalf("partial args must retain earlier entries: %v", args)
+	}
+	// The best-effort wrapper keeps ignoring the error.
+	if bestEffort := paneProcessArgs(context.Background(), descendants); len(bestEffort) != 1 {
+		t.Fatalf("paneProcessArgs = %v, want partial map", bestEffort)
+	}
+
+	// End-to-end: a live shell with a child whose cmdline cannot be read must
+	// make the tri-state probe uncertain and workerGCQuiet fail closed.
+	jobCtx, jobCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer jobCancel()
+	shellCmd := exec.CommandContext(jobCtx, "sh", "-c",
+		`sleep 30 & child=$!; echo "$child"; read _; kill "$child" 2>/dev/null; wait "$child" 2>/dev/null`)
+	stdin, err := shellCmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stdout, err := shellCmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := shellCmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = stdin.Close()
+		_ = shellCmd.Wait()
+	})
+	if _, err := bufio.NewReader(stdout).ReadString('\n'); err != nil {
+		t.Fatal(err)
+	}
+
+	procCmdlineReader = func(pid int) ([]byte, error) {
+		return nil, readErr
+	}
+	local := &gcMockNode{panes: []gcMockPane{{
+		name: "wk-cmdline-err", paneID: "w1:p1", wsID: "w1", kind: "claude",
+		status: "idle", sess: "s-cmdline-err", screen: "> ",
+	}}}
+	srv, sp := newWorkerGCTestEnv(t, local, nil)
+	local.mu.Lock()
+	local.processInfo = map[string]PaneProcessInfo{"w1:p1": {ShellPID: shellCmd.Process.Pid}}
+	local.mu.Unlock()
+
+	if got := srv.probeLocalPaneWork(context.Background(), "w1:p1", "claude"); got != localPaneWorkUncertain {
+		t.Fatalf("cmdline read failure probe = %v, want localPaneWorkUncertain", got)
+	}
+	cand := workerGCCandidate{
+		workerRef: workerRef{name: "wk-cmdline-err", paneID: "w1:p1", workspaceID: "w1"},
+		kind:      "claude",
+	}
+	if sp.workerGCQuiet(context.Background(), cand) {
+		t.Fatal("workerGCQuiet must fail closed when cmdline reads fail")
+	}
+}
+
+func TestNodeScriptArgCommonNode22Flags(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"disable-warning equals", []string{"--disable-warning=DEP0040", "/usr/local/bin/claude"}, "/usr/local/bin/claude"},
+		{"disable-warning value", []string{"--disable-warning", "DEP0040", "/usr/local/bin/claude"}, "/usr/local/bin/claude"},
+		{"use-env-proxy bool", []string{"--use-env-proxy", "/usr/local/bin/claude"}, "/usr/local/bin/claude"},
+		{"mixed common flags", []string{"--max-old-space-size=4096", "--use-env-proxy", "--disable-warning=DEP0040", "/opt/bin/codex.js"}, "/opt/bin/codex.js"},
+	}
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := nodeScriptArg(tc.args); got != tc.want {
+				t.Fatalf("nodeScriptArg(%q) = %q, want %q", tc.args, got, tc.want)
+			}
+		})
+	}
+
+	for _, argv := range [][]string{
+		{"node", "--disable-warning=DEP0040", "/usr/local/bin/claude"},
+		{"node", "--disable-warning", "DEP0040", "/usr/local/bin/claude"},
+		{"node", "--use-env-proxy", "/usr/local/bin/claude"},
+	} {
+		if !matchesNativeAgentProcess("claude", PaneProcess{Argv: argv}) {
+			t.Errorf("agent process %q must be recognized with common Node flags", argv)
+		}
+	}
+
+	// Unknown flags still fail closed for the sidecar/helper classifiers.
+	for _, args := range [][]string{
+		{"--unknown-flag", "server.js"},
+		{"--unknown-opt=1", "server.js"},
+	} {
+		if got := nodeScriptArg(args); got != "" {
+			t.Errorf("nodeScriptArg(%q) = %q, want strict rejection", args, got)
+		}
+	}
+	if paneAgentMemorySidecarArgv([]string{"node", "--unknown-flag", "/opt/tools/agentmemory/dist/standalone.mjs"}) {
+		t.Error("unknown Node flag must not bypass the sidecar classifier")
+	}
+}
+
+func TestAgyRelayCustomDetectAsPlugin(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeTestLegacyAgentPlugin(t, dir, "my-agy-tui", "tui", "/opt/bin/my-agy-tui", "agy")
+	srv := &Server{dataDir: dir}
+
+	info := PaneProcessInfo{
+		ShellPID:          10,
+		ForegroundGroupID: 20,
+		ForegroundProcesses: []PaneProcess{{
+			PID:  20,
+			Name: "my-agy-tui",
+			Argv: []string{"/opt/bin/my-agy-tui", "--model", "demo"},
+		}},
+	}
+	tree := []procTreeEntry{
+		{PID: 20, PPID: 10, PGID: 20},
+		{PID: 30, PPID: 20, PGID: 30},
+	}
+	args := map[int][]string{
+		20: {"/opt/bin/my-agy-tui", "--model", "demo"},
+		30: {"agy-relay"},
+	}
+	if srv.paneHasWorkDescendantWithMode(info, "my-agy-tui", tree, args, true) {
+		t.Fatal("relay directly under custom detect_as:agy plugin must be exempted")
 	}
 }
 
@@ -944,6 +1252,135 @@ func TestIdempotentWaitingOneShotRetire(t *testing.T) {
 		snap := *sp.st.Workers[w.Name]
 		sp.mu.Unlock()
 		t.Fatalf("oneshot did not retire after waiting cleared: %+v", snap)
+	})
+
+	t.Run("persistent background work does not re-arm after failed grace run", func(t *testing.T) {
+		t0 := time.Date(2026, 12, 25, 10, 30, 0, 0, time.UTC)
+		node := &gcMockNode{
+			panes: []gcMockPane{{
+				name: "wk-bg-loop", paneID: "w7:p1", wsID: "w7", kind: "claude",
+				status: "idle", sess: "s-bg-loop", screen: bgScreen,
+			}},
+			processErr: errors.New("probe failure"),
+		}
+		sp := setupEnv(t, node, 40*time.Millisecond)
+		sp.nowFn = func() time.Time { return t0 }
+
+		w := &Worker{
+			Name: "wk-bg-loop", Kind: "claude", Cwd: sp.dir, Thread: mainThread,
+			PaneID: "w7:p1", WorkspaceID: "w7", Session: "s-bg-loop",
+			CreatedBy: routerName, CreatedAt: t0.Add(-time.Minute),
+			Status: workerStatusWorking, OneShot: true,
+		}
+		sp.mu.Lock()
+		sp.installWorkerGenerationLocked(w)
+		sp.workerTurnAt[w.Name] = t0.Add(-30 * time.Second)
+		sp.mu.Unlock()
+
+		if err := sp.reportWorkerWithOpts(w.Name, w.PaneID, "done", false); err != nil {
+			t.Fatal(err)
+		}
+		sp.testSettleWorker(context.Background(), w, false, workerStatusIdle, false)
+
+		sp.mu.Lock()
+		gen1 := sp.workerOneShotGen[w.Name]
+		timer1 := sp.workerOneShotTimers[w.Name]
+		sp.mu.Unlock()
+		if timer1 == nil {
+			t.Fatal("first waiting entry must arm the grace timer")
+		}
+
+		// Quiet footer but the local probe still fails: the armed run aborts
+		// fail-closed and clears timer/report metadata.
+		node.mu.Lock()
+		node.panes[0].screen = quietScreen
+		node.mu.Unlock()
+		deadline := time.Now().Add(2 * time.Second)
+		ran := false
+		for time.Now().Before(deadline) {
+			sp.mu.Lock()
+			timerGone := sp.workerOneShotTimers[w.Name] == nil
+			repGone := sp.workerOneShotReportAt[w.Name].IsZero()
+			sp.mu.Unlock()
+			if timerGone && repGone {
+				ran = true
+				break
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		if !ran {
+			t.Fatal("grace run did not finish and clear arm metadata")
+		}
+
+		// Background work persists: repeated waiting rechecks must not arm a
+		// fresh timer, bump the generation, issue another process probe, or
+		// close the workspace.
+		node.mu.Lock()
+		node.panes[0].screen = bgScreen
+		node.mu.Unlock()
+		node.mu.Lock()
+		processCallsBefore := node.processCalls
+		node.mu.Unlock()
+		for i := 0; i < 4; i++ {
+			sp.testSettleWorker(context.Background(), w, false, workerStatusIdle, false)
+			sp.mu.Lock()
+			genCur := sp.workerOneShotGen[w.Name]
+			timerCur := sp.workerOneShotTimers[w.Name]
+			repCur := sp.workerOneShotReportAt[w.Name]
+			status := w.Status
+			sp.mu.Unlock()
+			if timerCur != nil || !repCur.IsZero() || genCur != gen1 || status != workerStatusWaiting {
+				t.Fatalf("recheck %d re-armed retire: gen %d->%d timer=%v reportAt=%v status=%q",
+					i, gen1, genCur, timerCur != nil, repCur, status)
+			}
+			node.mu.Lock()
+			calls := node.processCalls
+			closed := len(node.closedWS)
+			node.mu.Unlock()
+			if calls != processCallsBefore || closed != 0 {
+				t.Fatalf("recheck %d drove another probe/close: processCalls %d->%d closed=%d",
+					i, processCallsBefore, calls, closed)
+			}
+		}
+
+		// Background clears and the probe recovers: the no-background settle
+		// path re-arms and the next grace run retires cleanly.
+		node.mu.Lock()
+		node.processErr = nil
+		node.panes[0].screen = quietScreen
+		node.mu.Unlock()
+		sp.testSettleWorker(context.Background(), w, false, workerStatusIdle, false)
+
+		sp.mu.Lock()
+		timer2 := sp.workerOneShotTimers[w.Name]
+		gen2 := sp.workerOneShotGen[w.Name]
+		sp.mu.Unlock()
+		if timer2 == nil || gen2 <= gen1 {
+			t.Fatalf("bg clear must re-arm retire: timer=%v gen %d->%d", timer2 != nil, gen1, gen2)
+		}
+
+		deadline = time.Now().Add(2 * time.Second)
+		for time.Now().Before(deadline) {
+			sp.mu.Lock()
+			cur := sp.st.Workers[w.Name]
+			retired := cur != nil && cur.Ended && cur.Status == workerStatusDone &&
+				!cur.Hibernating && cur.PaneID == "" && cur.WorkspaceID == ""
+			sp.mu.Unlock()
+			node.mu.Lock()
+			closed := len(node.closedWS)
+			node.mu.Unlock()
+			if retired {
+				if closed != 1 {
+					t.Fatalf("closedWS=%d, want 1", closed)
+				}
+				return
+			}
+			time.Sleep(15 * time.Millisecond)
+		}
+		sp.mu.Lock()
+		snap := *sp.st.Workers[w.Name]
+		sp.mu.Unlock()
+		t.Fatalf("oneshot did not retire after background cleared: %+v", snap)
 	})
 
 	t.Run("follow-up prompt cancels waiting oneshot retire", func(t *testing.T) {
