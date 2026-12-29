@@ -1158,6 +1158,34 @@ func (sp *Super) observeWorkerBlockedScreenLocked(name, paneID string, res ReadR
 	}
 }
 
+func (sp *Super) commitBlockedWorkerNotificationLocked(obs workerObservation, readRes ReadResult, readOK bool, summary, choices, screenText string) {
+	w := sp.observedWorkerLocked(obs)
+	if w == nil {
+		return
+	}
+	delete(sp.workerBgCheckAt, w.Name)
+	delete(sp.workerWaitingClearAt, w.Name)
+	delete(sp.workerPendingAck, w.Name)
+	sp.markWorkerPostReportWorkLocked(w.Name)
+	now := sp.now()
+	if readOK {
+		sp.observeWorkerBlockedScreenLocked(w.Name, w.PaneID, readRes, now)
+	}
+	askNow := sp.st.Settings.AskPermissions
+	surfaceNow := sp.markWorkerBlockedLocked(w.Name, now, askNow)
+	note := "human sees card"
+	if !askNow && !surfaceNow {
+		note = fmt.Sprintf("bypass: silent for %ds before surfacing", int(sp.bypassBlockedGrace().Seconds()))
+	}
+	text := formatWorkerBlockedTriggerText(w.Name, note, sp.cliBin(), summary, choices, askNow, screenText)
+	quote := workerScreenQuote("等你确认", summary+choices)
+	if surfaceNow {
+		sp.ingestWorkerEventLocked(w, workerTriggerBlocked, text, quote, w.Name+" 等你确认", "blocked")
+	} else {
+		sp.ingestWorkerTriggerLocked(w, workerTriggerBlocked, text, quote)
+	}
+}
+
 // markWorkerBlockedLocked records a worker's active blocked dialog timestamp
 // and returns true once when it should surface to the human (immediately when
 // AskPermissions is enabled, or after bypassBlockedGrace of screen stillness in
@@ -1403,31 +1431,7 @@ func (sp *Super) workerSettled(ctx context.Context, fin tickFinishedWorker) {
 		choices := sp.choicesText(ctx, snapshot.PaneID)
 		sp.mu.Lock()
 		defer sp.mu.Unlock()
-		w := sp.observedWorkerLocked(obs)
-		if w == nil {
-			return
-		}
-		delete(sp.workerBgCheckAt, w.Name)
-		delete(sp.workerWaitingClearAt, w.Name)
-		delete(sp.workerPendingAck, w.Name)
-		sp.markWorkerPostReportWorkLocked(w.Name)
-		now := sp.now()
-		if readOK {
-			sp.observeWorkerBlockedScreenLocked(w.Name, w.PaneID, readRes, now)
-		}
-		askNow := sp.st.Settings.AskPermissions
-		surfaceNow := sp.markWorkerBlockedLocked(w.Name, now, askNow)
-		note := "human sees card"
-		if !askNow && !surfaceNow {
-			note = fmt.Sprintf("bypass: silent for %ds before surfacing", int(sp.bypassBlockedGrace().Seconds()))
-		}
-		text := formatWorkerBlockedTriggerText(w.Name, note, sp.cliBin(), summary, choices, askNow, screenText)
-		quote := workerScreenQuote("等你确认", summary+choices)
-		if surfaceNow {
-			sp.ingestWorkerEventLocked(w, workerTriggerBlocked, text, quote, w.Name+" 等你确认", "blocked")
-		} else {
-			sp.ingestWorkerTriggerLocked(w, workerTriggerBlocked, text, quote)
-		}
+		sp.commitBlockedWorkerNotificationLocked(obs, readRes, readOK, summary, choices, screenText)
 		return
 	}
 	errInfo := sp.detectWorkerAPIError(ctx, &snapshot, summary)

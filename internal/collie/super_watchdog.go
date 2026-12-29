@@ -320,35 +320,17 @@ func (sp *Super) watchWorker(ctx context.Context, obs workerObservation, a liveA
 	sp.watchWorkerAt(ctx, obs, a, stall, now, false)
 }
 
-// readSampleTime keeps explicit synthetic timestamps exact unless an injected
-// clock moved forward during the read; live callers always sample sp.now()
-// immediately after the read completes so slow remote reads are not backdated.
-func (sp *Super) readSampleTime(now, nowBefore time.Time, useLiveClock bool) time.Time {
-	if useLiveClock {
-		return sp.now()
-	}
-	if sp != nil && sp.nowFn != nil {
-		if after := sp.now(); after.After(nowBefore) {
-			return after
-		}
-	}
-	return now
-}
-
 func (sp *Super) watchWorkerAt(ctx context.Context, obs workerObservation, a liveAgent, stall time.Duration, now time.Time, useLiveClock bool) {
 	if a.Pane == "" || (obs.paneID != "" && a.Pane != "" && obs.paneID != a.Pane) {
 		return
 	}
-	readStart := time.Now()
-	nowBefore := sp.now()
 	res, err := sp.s.herdr.Read(ctx, a.Pane, "detection", "text", 0)
 	if err != nil {
-		if probeExpired(ctx) {
-			sp.logWorkerProbeExpired(obs.name, a.Pane, "watchdog", time.Since(readStart), sp.now())
-		}
 		return
 	}
-	now = sp.readSampleTime(now, nowBefore, useLiveClock)
+	if useLiveClock {
+		now = sp.now()
+	}
 	h, workingHint := progressHashWithHint(res.Text)
 	sp.mu.Lock()
 	w := sp.observedWorkerLocked(obs)
@@ -1160,13 +1142,14 @@ func (sp *Super) checkStartingWorkerAt(ctx context.Context, ref workerRef, live 
 	sampleAt := now
 	if paneID != "" && (paneExists || !herdrReachable) {
 		var rerr error
-		nowBefore := sp.now()
 		rr, rerr = sp.s.herdr.Read(ctx, paneID, "detection", "text", 0)
 		if rerr == nil {
 			haveScreen = true
 			paneExists = true
 			herdrReachable = true
-			sampleAt = sp.readSampleTime(now, nowBefore, useLiveClock)
+			if useLiveClock {
+				sampleAt = sp.now()
+			}
 		} else if isHerdrNotFoundErr(rerr) {
 			paneExists = false
 			herdrReachable = true

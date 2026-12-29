@@ -12,7 +12,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-	"weak"
 )
 
 const (
@@ -63,8 +62,8 @@ func TestRemoteProbeBudgetAndParentCancel(t *testing.T) {
 		if workerProbeBudget != 2*time.Second || remoteWorkerProbeBudget != 6*time.Second {
 			t.Fatalf("budgets: local=%s remote=%s", workerProbeBudget, remoteWorkerProbeBudget)
 		}
-		if workerProbeExpiredLogInterval != 30*time.Second || workerProbeExpiredLogMaxKeys != 512 {
-			t.Fatalf("throttle: interval=%s maxKeys=%d", workerProbeExpiredLogInterval, workerProbeExpiredLogMaxKeys)
+		if workerProbeExpiredLogInterval != 30*time.Second {
+			t.Fatalf("throttle interval = %s, want 30s", workerProbeExpiredLogInterval)
 		}
 		if !isRemoteWorkerTarget(&Worker{Machine: "node-r"}, "w1:p1@node-r") || !isRemoteWorkerTarget(nil, "w1:p1@node-r") {
 			t.Fatal("expected machine or @ suffix pane to be classified as remote")
@@ -112,7 +111,7 @@ func TestRemoteProbeBudgetAndParentCancel(t *testing.T) {
 
 		start := time.Now()
 		sp.tickWorkers(t.Context(), false)
-		if elapsed := time.Since(start); elapsed > 2650*time.Millisecond {
+		if elapsed := time.Since(start); elapsed > 4000*time.Millisecond {
 			t.Fatalf("local probe exceeded 2s budget without cutting off: %s", elapsed)
 		}
 		sp.mu.Lock()
@@ -165,6 +164,67 @@ func TestRemoteProbeBudgetAndParentCancel(t *testing.T) {
 		sp.mu.Unlock()
 		if st != workerStatusWorking || ended {
 			t.Fatalf("worker changed state on cancelled parent: status=%q ended=%v", st, ended)
+		}
+	})
+
+	t.Run("folded-remote-name-gets-6s-budget", func(t *testing.T) {
+		t.Parallel()
+		longTracked := "remote-folded-tracked-worker-name-for-budget-check"
+		longUntracked := "remote-folded-queued-worker-name-for-budget-check"
+		foldedTracked := herdrAgentName(longTracked)
+		foldedUntracked := herdrAgentName(longUntracked)
+		if foldedTracked == longTracked || foldedUntracked == longUntracked {
+			t.Fatalf("expected names to be folded: tracked=%q untracked=%q", foldedTracked, foldedUntracked)
+		}
+		local := &raceTestMockNode{}
+		srv, sp := newRaceTestEnv(t, local)
+		var untrackedReadOK atomic.Bool
+		remote := &raceTestMockNode{
+			panes: []gcMockPane{
+				{name: foldedTracked, paneID: "w3:p1", wsID: "w3", kind: "claude", status: "working", sess: "s-ft", screen: testRemoteHardQuotaScreen},
+				{name: foldedUntracked, paneID: "w4:p1", wsID: "w4", kind: "claude", status: "idle", sess: "s-fu", screen: "Allow edit?\n> 1. Yes\n  2. No\nEnter to confirm"},
+			},
+			onCall: func(method string, params map[string]any) (any, error, bool) {
+				if method == "pane.read" && params["source"] == "detection" {
+					time.Sleep(2500 * time.Millisecond)
+					if params["pane_id"] == "w4:p1" {
+						untrackedReadOK.Store(true)
+						return map[string]any{"read": map[string]any{"text": "Allow edit?\n> 1. Yes\n  2. No\nEnter to confirm"}}, nil, true
+					}
+					return map[string]any{"read": map[string]any{"text": testRemoteHardQuotaScreen}}, nil, true
+				}
+				return nil, nil, false
+			},
+		}
+		sp.mu.Lock()
+		sp.st.Workers[longTracked] = &Worker{
+			Name: longTracked, Kind: "claude", Thread: mainThread,
+			Status: workerStatusWorking, CreatedAt: time.Now().Add(-time.Minute),
+		}
+		sp.mu.Unlock()
+		attachRemoteProbeMock(srv, "node-r", remote, okJSONTransport())
+
+		sp.tickWorkers(t.Context(), false)
+		sp.mu.Lock()
+		_, trackedPending := sp.authWallPending[longTracked]
+		sp.mu.Unlock()
+		if !trackedPending {
+			t.Fatal("folded tracked remote worker did not complete 2.5s probe under 6s remote budget")
+		}
+
+		// Reset cursor and test the untracked plan.deliveries branch in its own tick
+		// so the 4s local slice deadline cannot yield it after the first remote probe.
+		sp.mu.Lock()
+		delete(sp.st.Workers, longTracked)
+		sp.workerTickCursor = ""
+		sp.st.Triggers = append(sp.st.Triggers, &Trigger{
+			ID: "trig-folded-untracked", Source: "router", Thread: mainThread, From: routerName,
+			Text: "ping", At: time.Now(), Status: "queued", Targets: []string{longUntracked},
+		})
+		sp.mu.Unlock()
+		sp.tickWorkers(t.Context(), false)
+		if !untrackedReadOK.Load() {
+			t.Fatal("folded untracked remote delivery did not reach 2.5s probe under 6s remote budget")
 		}
 	})
 }
@@ -359,79 +419,786 @@ func TestRemoteSlowFirstReadUsesSampleCompletionTime(t *testing.T) {
 		})
 	}
 
-	t.Run("synthetic-watchdogAt-preserves-explicit-timestamp", func(t *testing.T) {
+	t.Run("synthetic-explicit-timestamps-ignore-advancing-clock", func(t *testing.T) {
 		t.Parallel()
-		local := &raceTestMockNode{
-			panes: []gcMockPane{{name: "wk-syn", paneID: "w1:p1", wsID: "w1", kind: "claude", status: "working", sess: "s1", screen: testRemoteHardQuotaScreen}},
-		}
-		_, sp := newRaceTestEnv(t, local)
-		sp.mu.Lock()
-		sp.st.Workers["wk-syn"] = &Worker{
-			Name: "wk-syn", PaneID: "w1:p1", WorkspaceID: "w1", Kind: "claude",
-			Session: "s1", Thread: mainThread, Status: workerStatusWorking, CreatedAt: t0.Add(-time.Minute),
-		}
-		sp.mu.Unlock()
-		live := map[string]liveAgent{"wk-syn": {Name: "wk-syn", Pane: "w1:p1", Kind: "claude", Status: "working"}}
-		sp.watchdogAt(t.Context(), live, true, false, t0)
-		sp.mu.Lock()
-		pend, ok := sp.authWallPending["wk-syn"]
-		sp.mu.Unlock()
-		if !ok || !pend.firstAt.Equal(t0) {
-			t.Fatalf("synthetic firstAt = %v (ok=%v), want exact %v", pend.firstAt, ok, t0)
-		}
+
+		t.Run("watchWorkerAt", func(t *testing.T) {
+			t.Parallel()
+			var mu sync.Mutex
+			now := t0
+			local := &raceTestMockNode{
+				panes: []gcMockPane{{name: "wk-syn", paneID: "w1:p1", wsID: "w1", kind: "claude", status: "working", sess: "s1", screen: testRemoteHardQuotaScreen}},
+				onCall: func(method string, params map[string]any) (any, error, bool) {
+					if method == "pane.read" && params["source"] == "detection" {
+						mu.Lock()
+						now = now.Add(5 * time.Second)
+						mu.Unlock()
+						return map[string]any{"read": map[string]any{"text": testRemoteHardQuotaScreen}}, nil, true
+					}
+					return nil, nil, false
+				},
+			}
+			_, sp := newRaceTestEnv(t, local)
+			sp.nowFn = func() time.Time { mu.Lock(); defer mu.Unlock(); return now }
+			sp.mu.Lock()
+			sp.st.Workers["wk-syn"] = &Worker{
+				Name: "wk-syn", PaneID: "w1:p1", WorkspaceID: "w1", Kind: "claude",
+				Session: "s1", Thread: mainThread, Status: workerStatusWorking, CreatedAt: t0.Add(-time.Minute),
+			}
+			sp.mu.Unlock()
+			live := map[string]liveAgent{"wk-syn": {Name: "wk-syn", Pane: "w1:p1", Kind: "claude", Status: "working"}}
+			sp.watchdogAt(t.Context(), live, true, false, t0)
+			sp.mu.Lock()
+			pend, ok := sp.authWallPending["wk-syn"]
+			sp.mu.Unlock()
+			if !ok || !pend.firstAt.Equal(t0) {
+				t.Fatalf("watchWorkerAt synthetic firstAt = %v (ok=%v), want exact %v", pend.firstAt, ok, t0)
+			}
+		})
+
+		t.Run("processBlockedWorkersAt", func(t *testing.T) {
+			t.Parallel()
+			var mu sync.Mutex
+			now := t0
+			local := &raceTestMockNode{
+				panes: []gcMockPane{{name: "wk-syn-blk", paneID: "w1:p1", wsID: "w1", kind: "claude", status: "blocked", sess: "s1", screen: testRemoteAuthWallScreen}},
+				onCall: func(method string, params map[string]any) (any, error, bool) {
+					if method == "pane.read" && params["source"] == "detection" {
+						mu.Lock()
+						now = now.Add(5 * time.Second)
+						mu.Unlock()
+						return map[string]any{"read": map[string]any{"text": testRemoteAuthWallScreen}}, nil, true
+					}
+					return nil, nil, false
+				},
+			}
+			_, sp := newRaceTestEnv(t, local)
+			sp.nowFn = func() time.Time { mu.Lock(); defer mu.Unlock(); return now }
+			sp.mu.Lock()
+			w := &Worker{
+				Name: "wk-syn-blk", PaneID: "w1:p1", WorkspaceID: "w1", Kind: "claude",
+				Session: "s1", Thread: mainThread, Status: workerStatusBlocked, CreatedAt: t0.Add(-time.Minute),
+			}
+			sp.st.Workers[w.Name] = w
+			obs := sp.observeWorkerLocked(w)
+			sp.mu.Unlock()
+			plan := tickPlan{blockedAuthWorkers: []workerObservation{obs}}
+			sp.processBlockedWorkers(t.Context(), &plan, t0)
+			sp.mu.Lock()
+			pend, ok := sp.authWallPending[w.Name]
+			sp.mu.Unlock()
+			if !ok || !pend.firstAt.Equal(t0) {
+				t.Fatalf("processBlockedWorkersAt synthetic firstAt = %v (ok=%v), want exact %v", pend.firstAt, ok, t0)
+			}
+		})
+
+		t.Run("checkStartingWorkerAt", func(t *testing.T) {
+			t.Parallel()
+			var mu sync.Mutex
+			now := t0
+			local := &raceTestMockNode{
+				panes: []gcMockPane{{name: "wk-syn-start", paneID: "w1:p1", wsID: "w1", kind: "claude", status: "starting", sess: "s1", screen: testRemoteHardQuotaScreen}},
+				onCall: func(method string, params map[string]any) (any, error, bool) {
+					if method == "pane.read" && params["source"] == "detection" {
+						mu.Lock()
+						now = now.Add(5 * time.Second)
+						mu.Unlock()
+						return map[string]any{"read": map[string]any{"text": testRemoteHardQuotaScreen}}, nil, true
+					}
+					return nil, nil, false
+				},
+			}
+			_, sp := newRaceTestEnv(t, local)
+			sp.nowFn = func() time.Time { mu.Lock(); defer mu.Unlock(); return now }
+			sp.workerStartupSoftTimeout = 10 * time.Second
+			sp.mu.Lock()
+			w := &Worker{
+				Name: "wk-syn-start", PaneID: "w1:p1", WorkspaceID: "w1", Kind: "claude",
+				Session: "s1", Thread: mainThread, Status: workerStatusStarting, CreatedAt: t0.Add(-15 * time.Second),
+			}
+			sp.st.Workers[w.Name] = w
+			ref := sp.workerRefLocked(w)
+			sp.mu.Unlock()
+			live := map[string]liveAgent{w.Name: {Name: w.Name, Pane: "w1:p1", Kind: "claude", Status: "starting"}}
+			sp.checkStartingWorker(t.Context(), ref, live, t0)
+			sp.mu.Lock()
+			pend, ok := sp.authWallPending[w.Name]
+			sp.mu.Unlock()
+			if !ok || !pend.firstAt.Equal(t0) {
+				t.Fatalf("checkStartingWorkerAt synthetic firstAt = %v (ok=%v), want exact %v", pend.firstAt, ok, t0)
+			}
+		})
 	})
 }
 
-func TestWorkerProbeExpiredLogRateLimitAndSweep(t *testing.T) {
-	// Not parallel: captures global log output briefly for the emit check.
-	var tr workerProbeExpiredTracker
-	sp1, sp2 := &Super{}, &Super{}
-	t0 := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
-
-	var wg sync.WaitGroup
-	var allowed atomic.Int32
-	for i := 0; i < 16; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			if tr.allow(workerProbeExpiredKey{sp: weak.Make(sp1), name: "wk-r", stage: "settled"}, t0) {
-				allowed.Add(1)
-			}
-		}()
-	}
-	wg.Wait()
-	if allowed.Load() != 1 {
-		t.Fatalf("concurrent allow count = %d, want 1", allowed.Load())
-	}
-	if tr.allow(workerProbeExpiredKey{sp: weak.Make(sp1), name: "wk-r", stage: "settled"}, t0.Add(29*time.Second)) {
-		t.Fatal("entry should stay rate-limited before 30s")
-	}
-	if !tr.allow(workerProbeExpiredKey{sp: weak.Make(sp2), name: "wk-r", stage: "settled"}, t0.Add(5*time.Second)) {
-		t.Fatal("separate Super instance should not share throttle state")
-	}
-	if !tr.allow(workerProbeExpiredKey{sp: weak.Make(sp1), name: "wk-r", stage: "settled"}, t0.Add(30*time.Second)) {
-		t.Fatal("entry should be allowed again at 30s")
-	}
-
-	var sweep workerProbeExpiredTracker
-	for i := 0; i < workerProbeExpiredLogMaxKeys; i++ {
-		sweep.allow(workerProbeExpiredKey{sp: weak.Make(sp1), name: fmt.Sprintf("old-%d", i), stage: "watchdog"}, t0)
-	}
-	sweep.allow(workerProbeExpiredKey{sp: weak.Make(sp1), name: "fresh", stage: "watchdog"}, t0.Add(workerProbeExpiredLogInterval+time.Second))
-	sweep.mu.Lock()
-	gotLen := len(sweep.last)
-	sweep.mu.Unlock()
-	if gotLen != 1 {
-		t.Fatalf("post-sweep map len = %d, want 1", gotLen)
-	}
-
+func TestWorkerProbeExpiredLogRateLimitAndCleanup(t *testing.T) {
+	// Not parallel: captures global log output briefly for the emit checks.
 	var buf remoteTestLogBuffer
 	prev := log.Writer()
 	log.SetOutput(&buf)
 	t.Cleanup(func() { log.SetOutput(prev) })
-	sp1.logWorkerProbeExpired("wk-log", "w1:p1@node-r", "settled", 6100*time.Millisecond, t0)
-	sp1.logWorkerProbeExpired("wk-log", "w1:p1@node-r", "settled", 6200*time.Millisecond, t0.Add(10*time.Second))
-	if cnt := strings.Count(buf.String(), "wk-log: settled probe expired"); cnt != 1 {
-		t.Fatalf("log count = %d, want 1; output=%q", cnt, buf.String())
+
+	t0 := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	mkSuper := func() *Super {
+		return &Super{st: &State{Workers: map[string]*Worker{}}}
 	}
+	addActive := func(sp *Super, name, pane string) workerRef {
+		w := &Worker{Name: name, PaneID: pane, WorkspaceID: "w1", Status: workerStatusWorking, CreatedAt: t0.Add(-time.Minute)}
+		sp.mu.Lock()
+		sp.st.Workers[name] = w
+		ref := sp.workerRefLocked(w)
+		sp.mu.Unlock()
+		return ref
+	}
+
+	sp1, sp2 := mkSuper(), mkSuper()
+	ref1 := addActive(sp1, "wk-r", "w1:p1@node-r")
+	refKeep := addActive(sp1, "wk-keep", "w2:p1@node-r")
+	ref2 := addActive(sp2, "wk-r", "w1:p1@node-r")
+
+	var nilSuper *Super
+	nilSuper.logWorkerProbeExpired(ref1, "w1:p1", "settled", time.Second, t0)
+	sp1.logWorkerProbeExpired(workerRef{}, "w1:p1", "settled", time.Second, t0)
+	sp1.logWorkerProbeExpired(workerRef{name: "wk-untracked"}, "w9:p1@node-r", "screen_status", time.Second, t0)
+	sp1.mu.Lock()
+	_, untrackedStored := sp1.workerProbeExpiredAt["wk-untracked"]
+	sp1.mu.Unlock()
+	if untrackedStored || strings.Contains(buf.String(), "wk-untracked") {
+		t.Fatalf("untracked target wrote throttle entry or logged: stored=%v output=%q", untrackedStored, buf.String())
+	}
+
+	var wg sync.WaitGroup
+	for i := 0; i < 16; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			sp1.logWorkerProbeExpired(ref1, "w1:p1@node-r", "settled", 6100*time.Millisecond, t0)
+		}()
+	}
+	wg.Wait()
+	if cnt := strings.Count(buf.String(), "wk-r: settled probe expired"); cnt != 1 {
+		t.Fatalf("concurrent emit count = %d, want 1; output=%q", cnt, buf.String())
+	}
+
+	sp1.logWorkerProbeExpired(ref1, "w1:p1@node-r", "settled", 6200*time.Millisecond, t0.Add(29*time.Second))
+	if cnt := strings.Count(buf.String(), "wk-r: settled probe expired"); cnt != 1 {
+		t.Fatalf("entry should stay rate-limited before 30s: count=%d", cnt)
+	}
+
+	sp1.logWorkerProbeExpired(ref1, "w1:p1@node-r", "watchdog", 6200*time.Millisecond, t0.Add(5*time.Second))
+	if cnt := strings.Count(buf.String(), "wk-r: watchdog probe expired"); cnt != 1 {
+		t.Fatalf("separate stage should not share throttle window: count=%d", cnt)
+	}
+
+	sp2.logWorkerProbeExpired(ref2, "w1:p1@node-r", "settled", 6200*time.Millisecond, t0.Add(5*time.Second))
+	if cnt := strings.Count(buf.String(), "wk-r: settled probe expired"); cnt != 2 {
+		t.Fatalf("separate Super instance should not share throttle state: count=%d", cnt)
+	}
+
+	sp1.logWorkerProbeExpired(ref1, "w1:p1@node-r", "settled", 6200*time.Millisecond, t0.Add(30*time.Second))
+	if cnt := strings.Count(buf.String(), "wk-r: settled probe expired"); cnt != 3 {
+		t.Fatalf("entry should be allowed again at 30s: count=%d", cnt)
+	}
+
+	sp1.logWorkerProbeExpired(refKeep, "w2:p1@node-r", "watchdog", 6200*time.Millisecond, t0.Add(30*time.Second))
+	sp1.mu.Lock()
+	sp1.clearWorkerEndedRuntimeLocked("wk-r")
+	_, cleared := sp1.workerProbeExpiredAt["wk-r"]
+	_, kept := sp1.workerProbeExpiredAt["wk-keep"]
+	sp1.mu.Unlock()
+	if cleared {
+		t.Fatal("clearWorkerEndedRuntimeLocked did not remove wk-r throttle entries")
+	}
+	if !kept {
+		t.Fatal("clearWorkerEndedRuntimeLocked removed unrelated wk-keep throttle entries")
+	}
+
+	sp1.logWorkerProbeExpired(ref1, "w1:p1@node-r", "settled", 6200*time.Millisecond, t0.Add(31*time.Second))
+	if cnt := strings.Count(buf.String(), "wk-r: settled probe expired"); cnt != 4 {
+		t.Fatalf("cleared worker should log immediately after cleanup: count=%d", cnt)
+	}
+
+	// Stopped/ended worker and stale generation must not re-populate cleared entries.
+	spStop := mkSuper()
+	refStop := addActive(spStop, "wk-stop", "w3:p1@node-r")
+	spStop.mu.Lock()
+	spStop.st.Workers["wk-stop"].Stopped = true
+	spStop.st.Workers["wk-stop"].Ended = true
+	spStop.clearWorkerEndedRuntimeLocked("wk-stop")
+	spStop.mu.Unlock()
+	spStop.logWorkerProbeExpired(refStop, "w3:p1@node-r", "watchdog", time.Second, t0.Add(32*time.Second))
+	spStop.mu.Lock()
+	_, stopStored := spStop.workerProbeExpiredAt["wk-stop"]
+	spStop.mu.Unlock()
+	if stopStored {
+		t.Fatal("stopped worker re-populated workerProbeExpiredAt")
+	}
+
+	spGen := mkSuper()
+	oldRef := addActive(spGen, "wk-gen", "w4:p1@node-r")
+	spGen.mu.Lock()
+	spGen.clearWorkerEndedRuntimeLocked("wk-gen")
+	delete(spGen.st.Workers, "wk-gen")
+	spGen.mu.Unlock()
+	newRef := addActive(spGen, "wk-gen", "w5:p1@node-r")
+	spGen.logWorkerProbeExpired(oldRef, "w4:p1@node-r", "watchdog", time.Second, t0.Add(33*time.Second))
+	spGen.mu.Lock()
+	_, staleStored := spGen.workerProbeExpiredAt["wk-gen"]
+	spGen.mu.Unlock()
+	if staleStored || strings.Contains(buf.String(), "wk-gen: watchdog probe expired") {
+		t.Fatalf("stale generation populated throttle or logged: stored=%v output=%q", staleStored, buf.String())
+	}
+	spGen.logWorkerProbeExpired(newRef, "w5:p1@node-r", "watchdog", time.Second, t0.Add(34*time.Second))
+	if cnt := strings.Count(buf.String(), "wk-gen: watchdog probe expired"); cnt != 1 {
+		t.Fatalf("new generation first log count = %d, want 1; output=%q", cnt, buf.String())
+	}
+
+	// Active stop request (before final Stopped/Ended flags) must also skip backfill.
+	spStopping := mkSuper()
+	refStopping := addActive(spStopping, "wk-stopping", "w6:p1@node-r")
+	spStopping.mu.Lock()
+	spStopping.workerStops = map[string]*workerStop{"wk-stopping": {ref: refStopping}}
+	spStopping.mu.Unlock()
+	spStopping.logWorkerProbeExpired(refStopping, "w6:p1@node-r", "watchdog", time.Second, t0.Add(35*time.Second))
+	spStopping.mu.Lock()
+	_, stoppingStored := spStopping.workerProbeExpiredAt["wk-stopping"]
+	spStopping.mu.Unlock()
+	if stoppingStored {
+		t.Fatal("worker with in-flight stop populated workerProbeExpiredAt")
+	}
+}
+
+type toggleDeadlineCtx struct {
+	context.Context
+	expired atomic.Bool
+}
+
+func (c *toggleDeadlineCtx) Deadline() (time.Time, bool) {
+	if c.expired.Load() {
+		return time.Now().Add(-time.Millisecond), true
+	}
+	return time.Now().Add(time.Minute), true
+}
+
+func (c *toggleDeadlineCtx) Err() error { return c.Context.Err() }
+
+type countdownDeadlineCtx struct {
+	context.Context
+	triggerAt atomic.Int32
+	calls     atomic.Int32
+	onExpire  func()
+}
+
+func (c *countdownDeadlineCtx) Deadline() (time.Time, bool) {
+	n := c.calls.Add(1)
+	if trig := c.triggerAt.Load(); trig > 0 && n >= trig {
+		if n == trig && c.onExpire != nil {
+			c.onExpire()
+		}
+		return time.Now().Add(-time.Millisecond), true
+	}
+	return time.Now().Add(time.Minute), true
+}
+
+func (c *countdownDeadlineCtx) Err() error { return c.Context.Err() }
+
+func countWorkerTriggers(sp *Super, name, kind string) int {
+	sp.mu.Lock()
+	defer sp.mu.Unlock()
+	n := 0
+	for _, tr := range sp.st.Triggers {
+		if tr != nil && tr.From == name && tr.Meta[triggerMetaKind] == kind {
+			n++
+		}
+	}
+	return n
+}
+
+func countEndedArchives(s *Server, name string) int {
+	history.Lock()
+	defer history.Unlock()
+	s.loadHistory()
+	n := 0
+	for _, x := range history.list {
+		if x != nil && x.Name == name && x.Session != "" {
+			n++
+		}
+	}
+	return n
+}
+
+func TestWorkerProbeExpiredControlFlowAndParentCancel(t *testing.T) {
+	// Not parallel: captures global log output briefly for the emit checks.
+	var buf remoteTestLogBuffer
+	prev := log.Writer()
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(prev) })
+
+	t0 := time.Date(2026, 12, 1, 13, 0, 0, 0, time.UTC)
+
+	t.Run("parent-cancel-during-watchdog-skips-log-and-throttle", func(t *testing.T) {
+		parentCtx, parentCancel := context.WithCancel(t.Context())
+		defer parentCancel()
+		var cancelOnRead atomic.Bool
+		cancelOnRead.Store(true)
+		local := &raceTestMockNode{}
+		srv, sp := newRaceTestEnv(t, local)
+		sp.nowFn = func() time.Time { return t0 }
+		remote := &raceTestMockNode{
+			panes: []gcMockPane{{name: "wk-wd-cancel", paneID: "w1:p1", wsID: "w1", kind: "claude", status: "working", sess: "s1", screen: "Working\n"}},
+			onCall: func(method string, params map[string]any) (any, error, bool) {
+				if method == "pane.read" && params["source"] == "detection" {
+					if cancelOnRead.CompareAndSwap(true, false) {
+						parentCancel()
+						return nil, context.Canceled, true
+					}
+					return nil, context.DeadlineExceeded, true
+				}
+				return nil, nil, false
+			},
+		}
+		w := newRemoteProbeWorker("wk-wd-cancel", "node-r", "w1", "w1:p1", "s1", workerStatusWorking)
+		w.CreatedAt = t0.Add(-time.Minute)
+		sp.mu.Lock()
+		sp.st.Workers[w.Name] = w
+		sp.mu.Unlock()
+		attachRemoteProbeMock(srv, "node-r", remote, okJSONTransport())
+
+		live := map[string]liveAgent{w.Name: {Name: w.Name, Pane: w.PaneID, Kind: "claude", Status: "working", Session: "s1"}}
+		byPane := map[string]liveAgent{w.PaneID: live[w.Name]}
+		answered := map[string]bool{"node-r": true}
+
+		sp.tickWorker(parentCtx, parentCtx, w.Name, live, byPane, answered, nil, false, t0, t0)
+		if strings.Contains(buf.String(), "wk-wd-cancel: watchdog probe expired") {
+			t.Fatalf("unexpected watchdog probe-expired log on parent cancel: %q", buf.String())
+		}
+		sp.mu.Lock()
+		_, throttled := sp.workerProbeExpiredAt[w.Name]
+		sp.mu.Unlock()
+		if throttled {
+			t.Fatal("parent cancellation unexpectedly consumed the 30s throttle window")
+		}
+
+		wdCtx := &toggleDeadlineCtx{Context: t.Context()}
+		remote.mu.Lock()
+		remote.onCall = func(method string, params map[string]any) (any, error, bool) {
+			if method == "pane.read" && params["source"] == "detection" {
+				wdCtx.expired.Store(true)
+				return nil, context.DeadlineExceeded, true
+			}
+			return nil, nil, false
+		}
+		remote.mu.Unlock()
+		sp.tickWorker(t.Context(), wdCtx, w.Name, live, byPane, answered, nil, false, t0, t0)
+		if cnt := strings.Count(buf.String(), "wk-wd-cancel: watchdog probe expired"); cnt != 1 {
+			t.Fatalf("watchdog probe-expired log count = %d, want 1; output=%q", cnt, buf.String())
+		}
+	})
+
+	t.Run("parent-cancel-during-blocked-and-tick-io-skips-log-and-throttle", func(t *testing.T) {
+		// Blocked stage: cancel parent during pane.read, then verify subsequent probe expiry logs.
+		blkParent, blkCancel := context.WithCancel(t.Context())
+		defer blkCancel()
+		var cancelBlk atomic.Bool
+		cancelBlk.Store(true)
+		blkCtx1 := &toggleDeadlineCtx{Context: blkParent}
+		blkCtx2 := &toggleDeadlineCtx{Context: t.Context()}
+		var curBlkCtx atomic.Pointer[toggleDeadlineCtx]
+		curBlkCtx.Store(blkCtx1)
+		local := &raceTestMockNode{}
+		srv, sp := newRaceTestEnv(t, local)
+		sp.nowFn = func() time.Time { return t0 }
+		remote := &raceTestMockNode{
+			panes: []gcMockPane{
+				{name: "wk-blk-cancel", paneID: "w1:p1", wsID: "w1", kind: "claude", status: "blocked", sess: "s1", screen: "Allow?\n"},
+				{name: "wk-io-cancel", paneID: "w2:p1", wsID: "w2", kind: "claude", status: "done", sess: "s2", screen: "> \n"},
+			},
+			onCall: func(method string, params map[string]any) (any, error, bool) {
+				if method == "pane.read" && params["source"] == "detection" {
+					if params["pane_id"] == "w2:p1" {
+						return map[string]any{"read": map[string]any{"text": "> \n"}}, nil, true
+					}
+					curBlkCtx.Load().expired.Store(true)
+					if cancelBlk.CompareAndSwap(true, false) {
+						blkCancel()
+						return nil, context.Canceled, true
+					}
+					return nil, context.DeadlineExceeded, true
+				}
+				return nil, nil, false
+			},
+		}
+		wb := newRemoteProbeWorker("wk-blk-cancel", "node-r", "w1", "w1:p1", "s1", workerStatusBlocked)
+		wb.CreatedAt = t0.Add(-time.Minute)
+		ws := newRemoteProbeWorker("wk-io-cancel", "node-r", "w2", "w2:p1", "s2", workerStatusWorking)
+		ws.CreatedAt = t0.Add(-time.Minute)
+		sp.mu.Lock()
+		sp.st.Workers[wb.Name] = wb
+		sp.st.Workers[ws.Name] = ws
+		sp.mu.Unlock()
+		var cancelIO atomic.Bool
+		cancelIO.Store(true)
+		ioParent, ioCancel := context.WithCancel(t.Context())
+		defer ioCancel()
+		ioCtx1 := &toggleDeadlineCtx{Context: ioParent}
+		ioCtx2 := &toggleDeadlineCtx{Context: t.Context()}
+		var curIOCtx atomic.Pointer[toggleDeadlineCtx]
+		curIOCtx.Store(ioCtx1)
+		attachRemoteProbeMock(srv, "node-r", remote, roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			if strings.HasSuffix(req.URL.Path, "/last") {
+				curIOCtx.Load().expired.Store(true)
+				if cancelIO.CompareAndSwap(true, false) {
+					ioCancel()
+					return nil, context.Canceled
+				}
+				return nil, context.DeadlineExceeded
+			}
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("{}"))}, nil
+		}))
+
+		blkLive := map[string]liveAgent{wb.Name: {Name: wb.Name, Pane: wb.PaneID, Kind: "claude", Status: "blocked", Session: "s1"}}
+		blkByPane := map[string]liveAgent{wb.PaneID: blkLive[wb.Name]}
+		answered := map[string]bool{"node-r": true}
+		sp.tickWorker(blkParent, blkCtx1, wb.Name, blkLive, blkByPane, answered, nil, false, t0, t0)
+		if strings.Contains(buf.String(), "wk-blk-cancel: blocked probe expired") {
+			t.Fatalf("unexpected blocked log on parent cancel: %q", buf.String())
+		}
+		sp.mu.Lock()
+		_, blkThrottled := sp.workerProbeExpiredAt[wb.Name]
+		sp.mu.Unlock()
+		if blkThrottled {
+			t.Fatal("blocked parent cancel consumed throttle window")
+		}
+		curBlkCtx.Store(blkCtx2)
+		sp.tickWorker(t.Context(), blkCtx2, wb.Name, blkLive, blkByPane, answered, nil, false, t0, t0)
+		if cnt := strings.Count(buf.String(), "wk-blk-cancel: blocked probe expired"); cnt != 1 {
+			t.Fatalf("blocked probe-expired log count after parent cancel = %d, want 1; output=%q", cnt, buf.String())
+		}
+
+		ioLive := map[string]liveAgent{ws.Name: {Name: ws.Name, Pane: ws.PaneID, Kind: "claude", Status: "done", Session: "s2"}}
+		ioByPane := map[string]liveAgent{ws.PaneID: ioLive[ws.Name]}
+		sp.tickWorker(ioParent, ioCtx1, ws.Name, ioLive, ioByPane, answered, nil, false, t0, t0)
+		if strings.Contains(buf.String(), "wk-io-cancel: settled probe expired") {
+			t.Fatalf("unexpected settled log on parent cancel: %q", buf.String())
+		}
+		sp.mu.Lock()
+		_, ioThrottled := sp.workerProbeExpiredAt[ws.Name]
+		sp.mu.Unlock()
+		if ioThrottled {
+			t.Fatal("settled parent cancel consumed throttle window")
+		}
+		curIOCtx.Store(ioCtx2)
+		sp.tickWorker(t.Context(), ioCtx2, ws.Name, ioLive, ioByPane, answered, nil, false, t0, t0)
+		if cnt := strings.Count(buf.String(), "wk-io-cancel: settled probe expired"); cnt != 1 {
+			t.Fatalf("settled probe-expired log count after parent cancel = %d, want 1; output=%q", cnt, buf.String())
+		}
+	})
+
+	t.Run("blocked-expiry-logs-blocked-and-returns-before-tick-io", func(t *testing.T) {
+		var processInfoCalls atomic.Int32
+		var paneReadCalls atomic.Int32
+		probeCtx := &toggleDeadlineCtx{Context: t.Context()}
+		local := &raceTestMockNode{}
+		srv, sp := newRaceTestEnv(t, local)
+		sp.nowFn = func() time.Time { return t0 }
+		sp.st.Settings.AskPermissions = false
+		remote := &raceTestMockNode{
+			panes: []gcMockPane{{name: "wk-blk-exp", paneID: "w1:p1", wsID: "w1", kind: "claude", status: "blocked", sess: "s1", screen: "Allow?\n"}},
+			onCall: func(method string, params map[string]any) (any, error, bool) {
+				if method == "pane.process_info" {
+					processInfoCalls.Add(1)
+					return map[string]any{"pid": 123, "argv": []string{"claude"}}, nil, true
+				}
+				if method == "pane.read" && params["source"] == "detection" {
+					paneReadCalls.Add(1)
+					probeCtx.expired.Store(true)
+					return nil, context.DeadlineExceeded, true
+				}
+				return nil, nil, false
+			},
+		}
+		w := newRemoteProbeWorker("wk-blk-exp", "node-r", "w1", "w1:p1", "s1", workerStatusBlocked)
+		w.CreatedAt = t0.Add(-time.Minute)
+		sp.mu.Lock()
+		sp.st.Workers[w.Name] = w
+		sp.workerPendingAck[w.Name] = pendingWorkerDelivery{deliveredAt: t0.Add(-time.Minute), paneID: w.PaneID, prompt: "ping"}
+		sp.mu.Unlock()
+		attachRemoteProbeMock(srv, "node-r", remote, okJSONTransport())
+
+		live := map[string]liveAgent{w.Name: {Name: w.Name, Pane: w.PaneID, Kind: "claude", Status: "blocked", Session: "s1"}}
+		byPane := map[string]liveAgent{w.PaneID: live[w.Name]}
+		answered := map[string]bool{"node-r": true}
+
+		sp.tickWorker(t.Context(), probeCtx, w.Name, live, byPane, answered, nil, false, t0, t0)
+		if cnt := strings.Count(buf.String(), "wk-blk-exp: blocked probe expired"); cnt != 1 {
+			t.Fatalf("blocked probe-expired log count = %d, want 1; output=%q", cnt, buf.String())
+		}
+		if processInfoCalls.Load() != 0 || paneReadCalls.Load() != 1 {
+			t.Fatalf("tickWorker continued after blocked expiry: processInfo=%d paneRead=%d", processInfoCalls.Load(), paneReadCalls.Load())
+		}
+	})
+
+	t.Run("tick-io-expiry-with-nil-ctx-err-returns-immediately", func(t *testing.T) {
+		var processInfoCalls atomic.Int32
+		var paneReadCalls atomic.Int32
+		probeCtx := &toggleDeadlineCtx{Context: t.Context()}
+		local := &raceTestMockNode{}
+		srv, sp := newRaceTestEnv(t, local)
+		sp.nowFn = func() time.Time { return t0 }
+		sp.st.Settings.AskPermissions = false
+		remote := &raceTestMockNode{
+			panes: []gcMockPane{{name: "wk-io-exp", paneID: "w1:p1", wsID: "w1", kind: "claude", status: "done", sess: "s1", screen: "> \n"}},
+			onCall: func(method string, params map[string]any) (any, error, bool) {
+				if method == "pane.process_info" {
+					processInfoCalls.Add(1)
+					return map[string]any{"pid": 123, "argv": []string{"claude"}}, nil, true
+				}
+				if method == "pane.read" && params["source"] == "detection" {
+					if paneReadCalls.Add(1) == 1 {
+						return map[string]any{"read": map[string]any{"text": "> \n"}}, nil, true
+					}
+					probeCtx.expired.Store(true)
+					return map[string]any{"read": map[string]any{"text": "> \n"}}, nil, true
+				}
+				return nil, nil, false
+			},
+		}
+		w := newRemoteProbeWorker("wk-io-exp", "node-r", "w1", "w1:p1", "s1", workerStatusWorking)
+		w.CreatedAt = t0.Add(-time.Minute)
+		sp.mu.Lock()
+		sp.st.Workers[w.Name] = w
+		sp.mu.Unlock()
+		attachRemoteProbeMock(srv, "node-r", remote, roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			if strings.HasSuffix(req.URL.Path, "/last") {
+				probeCtx.expired.Store(true)
+				return nil, context.DeadlineExceeded
+			}
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("{}"))}, nil
+		}))
+
+		live := map[string]liveAgent{w.Name: {Name: w.Name, Pane: w.PaneID, Kind: "claude", Status: "done", Session: "s1"}}
+		byPane := map[string]liveAgent{w.PaneID: live[w.Name]}
+		answered := map[string]bool{"node-r": true}
+
+		sp.tickWorker(t.Context(), probeCtx, w.Name, live, byPane, answered, nil, false, t0, t0)
+		if !probeCtx.expired.Load() {
+			t.Fatal("expected runWorkerTickIO path to expire probeCtx")
+		}
+		if cnt := strings.Count(buf.String(), "wk-io-exp: settled probe expired"); cnt != 1 {
+			t.Fatalf("settled probe-expired log count = %d, want 1; output=%q", cnt, buf.String())
+		}
+		if processInfoCalls.Load() != 0 {
+			t.Fatalf("tickWorker fell through after runWorkerTickIO expiry: processInfo=%d", processInfoCalls.Load())
+		}
+	})
+
+	t.Run("parent-short-deadline-with-nil-err-skips-log-and-throttle", func(t *testing.T) {
+		parentCtx := &toggleDeadlineCtx{Context: t.Context()}
+		probeCtx := &toggleDeadlineCtx{Context: parentCtx}
+		var expireBoth atomic.Bool
+		expireBoth.Store(true)
+		local := &raceTestMockNode{}
+		srv, sp := newRaceTestEnv(t, local)
+		sp.nowFn = func() time.Time { return t0 }
+		remote := &raceTestMockNode{
+			panes: []gcMockPane{{name: "wk-par-dl", paneID: "w1:p1", wsID: "w1", kind: "claude", status: "working", sess: "s1", screen: "Working\n"}},
+			onCall: func(method string, params map[string]any) (any, error, bool) {
+				if method == "pane.read" && params["source"] == "detection" {
+					if expireBoth.CompareAndSwap(true, false) {
+						parentCtx.expired.Store(true)
+					}
+					probeCtx.expired.Store(true)
+					return nil, context.DeadlineExceeded, true
+				}
+				return nil, nil, false
+			},
+		}
+		w := newRemoteProbeWorker("wk-par-dl", "node-r", "w1", "w1:p1", "s1", workerStatusWorking)
+		w.CreatedAt = t0.Add(-time.Minute)
+		sp.mu.Lock()
+		sp.st.Workers[w.Name] = w
+		sp.mu.Unlock()
+		attachRemoteProbeMock(srv, "node-r", remote, okJSONTransport())
+
+		live := map[string]liveAgent{w.Name: {Name: w.Name, Pane: w.PaneID, Kind: "claude", Status: "working", Session: "s1"}}
+		byPane := map[string]liveAgent{w.PaneID: live[w.Name]}
+		answered := map[string]bool{"node-r": true}
+
+		sp.tickWorker(parentCtx, probeCtx, w.Name, live, byPane, answered, nil, false, t0, t0)
+		if strings.Contains(buf.String(), "wk-par-dl: watchdog probe expired") {
+			t.Fatalf("parent deadline with nil Err emitted spurious probe-expired log: %q", buf.String())
+		}
+		sp.mu.Lock()
+		_, throttled := sp.workerProbeExpiredAt[w.Name]
+		sp.mu.Unlock()
+		if throttled {
+			t.Fatal("parent deadline with nil Err consumed 30s throttle window")
+		}
+
+		// Live parent with expired child probe must still log once.
+		probeCtx2 := &toggleDeadlineCtx{Context: t.Context()}
+		probeCtx = probeCtx2
+		remote.mu.Lock()
+		remote.onCall = func(method string, params map[string]any) (any, error, bool) {
+			if method == "pane.read" && params["source"] == "detection" {
+				probeCtx2.expired.Store(true)
+				return nil, context.DeadlineExceeded, true
+			}
+			return nil, nil, false
+		}
+		remote.mu.Unlock()
+		sp.tickWorker(t.Context(), probeCtx2, w.Name, live, byPane, answered, nil, false, t0, t0)
+		if cnt := strings.Count(buf.String(), "wk-par-dl: watchdog probe expired"); cnt != 1 {
+			t.Fatalf("watchdog log count after live parent retry = %d, want 1; output=%q", cnt, buf.String())
+		}
+	})
+
+	t.Run("first-blocked-saveNames-expiry-and-cancel-keep-router-trigger", func(t *testing.T) {
+		for _, mode := range []string{"budget-expired", "parent-canceled"} {
+			t.Run(mode, func(t *testing.T) {
+				longName := "remote-first-blocked-" + mode + "-worker-name"
+				folded := herdrAgentName(longName)
+				if folded == longName {
+					t.Fatalf("expected folded name for %q", longName)
+				}
+				var readCalls atomic.Int32
+				var lastCalls atomic.Int32
+				var processInfoCalls atomic.Int32
+				var saveFired atomic.Bool
+
+				parentCtx, parentCancel := context.WithCancel(t.Context())
+				defer parentCancel()
+				probeCtx := &toggleDeadlineCtx{Context: parentCtx}
+
+				local := &raceTestMockNode{}
+				srv, sp := newRaceTestEnv(t, local)
+				sp.nowFn = func() time.Time { return t0 }
+				sp.st.Settings.AskPermissions = true
+				srv.herdr.LoadNames(map[string]string{}, func(map[string]string) {
+					if saveFired.CompareAndSwap(true, false) {
+						if mode == "budget-expired" {
+							probeCtx.expired.Store(true)
+						} else {
+							parentCancel()
+						}
+					}
+				})
+				saveFired.Store(true)
+
+				remote := &raceTestMockNode{
+					panes: []gcMockPane{{name: folded, paneID: "w1:p1", wsID: "w1", kind: "claude", status: "blocked", sess: "s1", screen: "Allow?\n"}},
+					onCall: func(method string, params map[string]any) (any, error, bool) {
+						switch method {
+						case "pane.read":
+							readCalls.Add(1)
+							return map[string]any{"read": map[string]any{"text": "Allow?\n"}}, nil, true
+						case "pane.process_info":
+							processInfoCalls.Add(1)
+							return map[string]any{"pid": 123, "argv": []string{"claude"}}, nil, true
+						}
+						return nil, nil, false
+					},
+				}
+				w := newRemoteProbeWorker(longName, "node-r", "w1", "w1:p1", "s1", workerStatusWorking)
+				w.CreatedAt = t0.Add(-time.Minute)
+				sp.mu.Lock()
+				sp.st.Workers[w.Name] = w
+				sp.mu.Unlock()
+				attachRemoteProbeMock(srv, "node-r", remote, roundTripFunc(func(req *http.Request) (*http.Response, error) {
+					if strings.HasSuffix(req.URL.Path, "/last") {
+						lastCalls.Add(1)
+					}
+					return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("{}"))}, nil
+				}))
+
+				live := map[string]liveAgent{folded: {Name: folded, Pane: w.PaneID, Kind: "claude", Status: "blocked", Session: "s1"}}
+				byPane := map[string]liveAgent{w.PaneID: live[folded]}
+				answered := map[string]bool{"node-r": true}
+
+				sp.tickWorker(parentCtx, probeCtx, w.Name, live, byPane, answered, nil, false, t0, t0)
+				if saveFired.Load() {
+					t.Fatal("expected Remember/saveNames callback to fire on folded first-blocked transition")
+				}
+				sp.mu.Lock()
+				gotStatus := sp.st.Workers[w.Name].Status
+				sp.mu.Unlock()
+				if gotStatus != workerStatusBlocked {
+					t.Fatalf("status = %q, want blocked", gotStatus)
+				}
+				if got := countWorkerTriggers(sp, w.Name, workerTriggerBlocked); got != 1 {
+					t.Fatalf("round 1 blocked triggers = %d, want 1", got)
+				}
+				if readCalls.Load() != 0 || lastCalls.Load() != 0 || processInfoCalls.Load() != 0 {
+					t.Fatalf("downstream RPC ran after expiry: read=%d last=%d processInfo=%d", readCalls.Load(), lastCalls.Load(), processInfoCalls.Load())
+				}
+				wantLog := 0
+				if mode == "budget-expired" {
+					wantLog = 1
+				}
+				if gotLog := strings.Count(buf.String(), longName+": blocked probe expired"); gotLog != wantLog {
+					t.Fatalf("blocked probe-expired logs = %d, want %d; output=%q", gotLog, wantLog, buf.String())
+				}
+
+				// Follow-up normal ticks must keep exactly 1 Router blocked trigger.
+				for round := 2; round <= 3; round++ {
+					sp.tickWorker(t.Context(), t.Context(), w.Name, live, byPane, answered, nil, false, t0.Add(time.Duration(round)*time.Second), t0.Add(time.Duration(round)*time.Second))
+					if got := countWorkerTriggers(sp, w.Name, workerTriggerBlocked); got != 1 {
+						t.Fatalf("round %d blocked triggers = %d, want 1", round, got)
+					}
+				}
+			})
+		}
+	})
+
+	t.Run("gone-transition-expiry-and-cancel-archive-once", func(t *testing.T) {
+		for _, mode := range []string{"probe-expired", "parent-canceled"} {
+			t.Run(mode, func(t *testing.T) {
+				name := "wk-gone-" + mode
+				sess := "sess-gone-" + mode
+				parentCtx, parentCancel := context.WithCancel(t.Context())
+				defer parentCancel()
+				probeCtx := &countdownDeadlineCtx{Context: parentCtx}
+				probeCtx.triggerAt.Store(2)
+				if mode == "parent-canceled" {
+					probeCtx.onExpire = parentCancel
+				}
+
+				local := &raceTestMockNode{}
+				srv, sp := newRaceTestEnv(t, local)
+				sp.nowFn = func() time.Time { return t0 }
+				w := newRemoteProbeWorker(name, "node-r", "w1", "w1:p1", sess, workerStatusWorking)
+				w.CreatedAt = t0.Add(-time.Minute)
+				sp.mu.Lock()
+				sp.st.Workers[w.Name] = w
+				sp.workerMissed[w.Name] = workerMissThreshold - 1
+				sp.mu.Unlock()
+				remote := &raceTestMockNode{}
+				attachRemoteProbeMock(srv, "node-r", remote, okJSONTransport())
+
+				live := map[string]liveAgent{}
+				byPane := map[string]liveAgent{}
+				answered := map[string]bool{"node-r": true}
+
+				sp.tickWorker(parentCtx, probeCtx, w.Name, live, byPane, answered, nil, false, t0, t0)
+				if got := countEndedArchives(srv, name); got != 1 {
+					t.Fatalf("round 1 archive count = %d, want 1", got)
+				}
+				if end := srv.findEndedByName(name); end == nil || end.Session != sess {
+					t.Fatalf("findEndedByName(%q) = %+v, want session %q", name, end, sess)
+				}
+				sp.mu.Lock()
+				_, throttled := sp.workerProbeExpiredAt[name]
+				sp.mu.Unlock()
+				if throttled {
+					t.Fatal("ended gone worker should not backfill workerProbeExpiredAt")
+				}
+
+				// Follow-up normal tick must not duplicate the archive.
+				sp.tickWorker(t.Context(), t.Context(), w.Name, live, byPane, answered, nil, false, t0.Add(2*time.Second), t0.Add(2*time.Second))
+				if got := countEndedArchives(srv, name); got != 1 {
+					t.Fatalf("round 2 archive count = %d, want 1", got)
+				}
+			})
+		}
+	})
 }

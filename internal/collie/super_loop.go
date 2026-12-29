@@ -10,10 +10,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"time"
-	"weak"
 )
 
 // ---------------------------------------------------------------- run loop
@@ -180,7 +178,6 @@ const (
 	workerProbeBudget             = 2 * time.Second
 	remoteWorkerProbeBudget       = 6 * time.Second
 	workerProbeExpiredLogInterval = 30 * time.Second
-	workerProbeExpiredLogMaxKeys  = 512 // triggers expired-entry sweep, not a hard cap
 	workerTickProbeLimit          = 16
 	slowWorkerProbe               = 500 * time.Millisecond
 )
@@ -189,42 +186,31 @@ func isRemoteWorkerTarget(w *Worker, paneID string) bool {
 	return workerMachineID(w) != "" || (paneID != "" && !isHubLocalPane(paneID))
 }
 
-type workerProbeExpiredKey struct {
-	sp          weak.Pointer[Super]
-	name, stage string
-}
-
-type workerProbeExpiredTracker struct {
-	mu   sync.Mutex
-	last map[workerProbeExpiredKey]time.Time
-}
-
-var workerProbeExpiredLogs workerProbeExpiredTracker
-
-func (tr *workerProbeExpiredTracker) allow(key workerProbeExpiredKey, now time.Time) bool {
-	tr.mu.Lock()
-	defer tr.mu.Unlock()
-	if tr.last == nil {
-		tr.last = map[workerProbeExpiredKey]time.Time{}
+func (sp *Super) logWorkerProbeExpired(ref workerRef, paneID, stage string, elapsed time.Duration, now time.Time) {
+	if sp == nil || ref.name == "" {
+		return
 	}
-	if last := tr.last[key]; !last.IsZero() && !now.Before(last) && now.Sub(last) < workerProbeExpiredLogInterval {
-		return false
+	sp.mu.Lock()
+	w := sp.activeWorkerForRefLocked(ref)
+	if w == nil || sp.workerStopLocked(w) != nil {
+		sp.mu.Unlock()
+		return
 	}
-	if len(tr.last) >= workerProbeExpiredLogMaxKeys {
-		for k, ts := range tr.last {
-			if k.sp.Value() == nil || now.Sub(ts) >= workerProbeExpiredLogInterval {
-				delete(tr.last, k)
-			}
-		}
+	if sp.workerProbeExpiredAt == nil {
+		sp.workerProbeExpiredAt = map[string]map[string]time.Time{}
 	}
-	tr.last[key] = now
-	return true
-}
-
-func (sp *Super) logWorkerProbeExpired(name, paneID, stage string, elapsed time.Duration, now time.Time) {
-	if sp != nil && name != "" && workerProbeExpiredLogs.allow(workerProbeExpiredKey{sp: weak.Make(sp), name: name, stage: stage}, now) {
-		log.Printf("worker %s: %s probe expired after %s (pane=%s)", name, stage, elapsed.Round(time.Millisecond), paneID)
+	stages := sp.workerProbeExpiredAt[ref.name]
+	if stages == nil {
+		stages = map[string]time.Time{}
+		sp.workerProbeExpiredAt[ref.name] = stages
 	}
+	if last := stages[stage]; !last.IsZero() && !now.Before(last) && now.Sub(last) < workerProbeExpiredLogInterval {
+		sp.mu.Unlock()
+		return
+	}
+	stages[stage] = now
+	sp.mu.Unlock()
+	log.Printf("worker %s: %s probe expired after %s (pane=%s)", ref.name, stage, elapsed.Round(time.Millisecond), paneID)
 }
 
 type superTickStats struct {
@@ -987,20 +973,21 @@ func (sp *Super) tickWorkers(parent context.Context, herdrRecovered bool) {
 		if w == nil || w.Stopped || !answered[workerMachineID(w)] || sp.isQuarantinedWorkerLocked(w) {
 			continue
 		}
-		canRestore := false
-		if w.Ended && workerCanRestorePane(w) {
-			_, canRestore = workerTickAgent(name, w.PaneID, live, byPane)
-		}
+		a, alive := workerTickAgent(name, w.PaneID, live, byPane)
+		canRestore := w.Ended && workerCanRestorePane(w) && alive
 		if !w.Ended || w.Hibernating || canRestore || len(plan.deliveries[name]) != 0 {
 			names = append(names, name)
-			isRemote[name] = isRemoteWorkerTarget(w, firstNonEmpty(w.PaneID, live[name].Pane))
+			isRemote[name] = isRemoteWorkerTarget(w, firstNonEmpty(w.PaneID, a.Pane))
 		}
 	}
 	for name := range plan.deliveries {
-		if name != routerName && sp.st.Workers[name] == nil && (!listTimedOut || live[name].Pane != "") {
-			names = append(names, name)
-			if pane := live[name].Pane; pane != "" {
-				isRemote[name] = !isHubLocalPane(pane)
+		if name != routerName && sp.st.Workers[name] == nil {
+			a, _ := workerTickAgent(name, "", live, byPane)
+			if !listTimedOut || a.Pane != "" {
+				names = append(names, name)
+				if a.Pane != "" {
+					isRemote[name] = !isHubLocalPane(a.Pane)
+				}
 			}
 		}
 	}
@@ -1063,8 +1050,8 @@ func (sp *Super) tickWorker(parent, ctx context.Context, name string, live, byPa
 		a.Status = sp.s.herdr.screenStatus(ctx, a.Pane, a.Status, a.Kind)
 		a = sp.resolveLiveSession(a, false)
 		if probeExpired(ctx) {
-			if parent.Err() == nil {
-				sp.logWorkerProbeExpired(name, a.Pane, "screen_status", time.Since(tickStart), sp.now())
+			if !probeExpired(parent) {
+				sp.logWorkerProbeExpired(ref, a.Pane, "screen_status", time.Since(tickStart), sp.now())
 			}
 			return
 		}
@@ -1074,11 +1061,11 @@ func (sp *Super) tickWorker(parent, ctx context.Context, name string, live, byPa
 	sp.mu.Lock()
 	w = sp.st.Workers[name]
 	if probeExpired(ctx) || (ref.generation == 0 && w != nil) || (ref.generation != 0 && sp.workerForRefLocked(ref) == nil) {
-		expired := probeExpired(ctx) && parent.Err() == nil
+		expired := probeExpired(ctx) && !probeExpired(parent)
 		paneID := firstNonEmpty(a.Pane, ref.paneID)
 		sp.mu.Unlock()
 		if expired {
-			sp.logWorkerProbeExpired(name, paneID, "reconcile", time.Since(tickStart), sp.now())
+			sp.logWorkerProbeExpired(ref, paneID, "reconcile", time.Since(tickStart), sp.now())
 		}
 		return
 	}
@@ -1103,15 +1090,25 @@ func (sp *Super) tickWorker(parent, ctx context.Context, name string, live, byPa
 	sp.mu.Unlock()
 
 	sp.processBlockedWorkersAt(ctx, &plan, now, true)
-	sp.runWorkerTickIO(ctx, live, &plan, now)
-	if probeExpired(ctx) && parent.Err() == nil {
-		stage := "tick_io"
-		if len(plan.fin) > 0 {
-			stage = "settled"
+	if probeExpired(ctx) {
+		sp.finishExpiredTickLocalWork(&plan, now)
+		if !probeExpired(parent) {
+			sp.logWorkerProbeExpired(ref, firstNonEmpty(a.Pane, ref.paneID), "blocked", time.Since(tickStart), sp.now())
 		}
-		sp.logWorkerProbeExpired(name, firstNonEmpty(a.Pane, ref.paneID), stage, time.Since(tickStart), sp.now())
+		return
 	}
-	if plan.paused || ctx.Err() != nil {
+	sp.runWorkerTickIO(ctx, live, &plan, now)
+	if probeExpired(ctx) {
+		if !probeExpired(parent) {
+			stage := "tick_io"
+			if len(plan.fin) > 0 {
+				stage = "settled"
+			}
+			sp.logWorkerProbeExpired(ref, firstNonEmpty(a.Pane, ref.paneID), stage, time.Since(tickStart), sp.now())
+		}
+		return
+	}
+	if plan.paused {
 		return
 	}
 	a, alive = live[name]
@@ -1131,6 +1128,9 @@ func (sp *Super) tickWorker(parent, ctx context.Context, name string, live, byPa
 	stall := time.Duration(sp.st.Settings.StallMinutes) * time.Minute
 	sp.mu.Unlock()
 	sp.watchWorkerAt(ctx, obs, a, stall, now, true)
+	if probeExpired(ctx) && !probeExpired(parent) {
+		sp.logWorkerProbeExpired(ref, firstNonEmpty(a.Pane, ref.paneID), "watchdog", time.Since(tickStart), sp.now())
+	}
 }
 
 func workerTickAgent(name, paneID string, live, byPane map[string]liveAgent) (liveAgent, bool) {
@@ -1879,9 +1879,11 @@ func (sp *Super) processBlockedWorkersAt(ctx context.Context, plan *tickPlan, no
 		if obs.paneID == "" {
 			continue
 		}
-		nowBefore := sp.now()
 		if rr, rerr := sp.s.herdr.Read(ctx, obs.paneID, "detection", "text", 0); rerr == nil {
-			sampleAt := sp.readSampleTime(now, nowBefore, useLiveClock)
+			sampleAt := now
+			if useLiveClock {
+				sampleAt = sp.now()
+			}
 			if matched, _ := sp.handleWorkerScreenAuthWall(obs, obs.paneID, rr.Text, sampleAt); matched {
 				authStoppedWorkers[obs.name] = true
 			} else if sp.handleWorkerQuotaDialog(ctx, obs, obs.paneID, rr.Text, "turn") {
@@ -1920,15 +1922,33 @@ func (sp *Super) processBlockedWorkersAt(ctx context.Context, plan *tickPlan, no
 	}
 }
 
-// runWorkerTickIO executes Phase 3 of tick() outside Super.mu so worker session
-// archiving, hibernation reconciliation, turn settlement, ack verification, and
-// no-agent/startup liveness checks never hold the state mutex across file/herdr I/O.
-func (sp *Super) runWorkerTickIO(ctx context.Context, live map[string]liveAgent, plan *tickPlan, now time.Time) {
+func (sp *Super) archiveGoneWorkers(plan *tickPlan, now time.Time) {
 	for _, ga := range plan.goneArchives {
 		if sp.workerRefCurrent(ga.ref) {
 			sp.archiveWorkerSession(&ga.wk, ga.subs, "gone", now)
 		}
 	}
+}
+
+// finishExpiredTickLocalWork executes state-committed, non-RPC work from the
+// local tickPlan before an expired probe returns early.
+func (sp *Super) finishExpiredTickLocalWork(plan *tickPlan, now time.Time) {
+	sp.archiveGoneWorkers(plan, now)
+	for _, f := range plan.fin {
+		if !f.blocked {
+			continue
+		}
+		sp.mu.Lock()
+		sp.commitBlockedWorkerNotificationLocked(f.worker, ReadResult{}, false, "", "", "")
+		sp.mu.Unlock()
+	}
+}
+
+// runWorkerTickIO executes Phase 3 of tick() outside Super.mu so worker session
+// archiving, hibernation reconciliation, turn settlement, ack verification, and
+// no-agent/startup liveness checks never hold the state mutex across file/herdr I/O.
+func (sp *Super) runWorkerTickIO(ctx context.Context, live map[string]liveAgent, plan *tickPlan, now time.Time) {
+	sp.archiveGoneWorkers(plan, now)
 	for _, r := range plan.reconcile {
 		sp.reconcileHibernatingWorker(ctx, r, now)
 	}

@@ -244,6 +244,7 @@ type workerRuntime struct {
 	workerSlotWaiting          map[string]uint64                 // worker name → generation currently waiting for an engine slot
 	workerSlotAcquiredAt       map[string]time.Time              // worker name → when engine slot was acquired (startup timeout clock start)
 	workerStartupWarned        map[string]time.Time              // worker → when startup watchdog warning was emitted (dedup)
+	workerProbeExpiredAt       map[string]map[string]time.Time   // worker -> stage -> last probe-expired log time
 	workerStartupSoftTimeout   time.Duration                     // optional test override for startup watchdog soft threshold
 	workerStartupHardTimeout   time.Duration                     // optional test override for startup watchdog hard threshold
 	watchdogLocalWorkFn        func(ctx context.Context, paneID, kind string) bool
