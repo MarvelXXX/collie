@@ -10,8 +10,10 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
+	"weak"
 )
 
 // ---------------------------------------------------------------- run loop
@@ -169,16 +171,61 @@ func runTickSafely(phase string, run func()) {
 }
 
 const (
-	workerStartGrace         = 8 * time.Second
-	workerMissThreshold      = 3
-	workerTickBudget         = 4 * time.Second
-	workerTickListBudget     = 2 * time.Second
-	workerRecoveryListBudget = 750 * time.Millisecond
-	workerSendProbeBudget    = 750 * time.Millisecond
-	workerProbeBudget        = 2 * time.Second
-	workerTickProbeLimit     = 16
-	slowWorkerProbe          = 500 * time.Millisecond
+	workerStartGrace              = 8 * time.Second
+	workerMissThreshold           = 3
+	workerTickBudget              = 4 * time.Second
+	workerTickListBudget          = 2 * time.Second
+	workerRecoveryListBudget      = 750 * time.Millisecond
+	workerSendProbeBudget         = 750 * time.Millisecond
+	workerProbeBudget             = 2 * time.Second
+	remoteWorkerProbeBudget       = 6 * time.Second
+	workerProbeExpiredLogInterval = 30 * time.Second
+	workerProbeExpiredLogMaxKeys  = 512 // triggers expired-entry sweep, not a hard cap
+	workerTickProbeLimit          = 16
+	slowWorkerProbe               = 500 * time.Millisecond
 )
+
+func isRemoteWorkerTarget(w *Worker, paneID string) bool {
+	return workerMachineID(w) != "" || (paneID != "" && !isHubLocalPane(paneID))
+}
+
+type workerProbeExpiredKey struct {
+	sp          weak.Pointer[Super]
+	name, stage string
+}
+
+type workerProbeExpiredTracker struct {
+	mu   sync.Mutex
+	last map[workerProbeExpiredKey]time.Time
+}
+
+var workerProbeExpiredLogs workerProbeExpiredTracker
+
+func (tr *workerProbeExpiredTracker) allow(key workerProbeExpiredKey, now time.Time) bool {
+	tr.mu.Lock()
+	defer tr.mu.Unlock()
+	if tr.last == nil {
+		tr.last = map[workerProbeExpiredKey]time.Time{}
+	}
+	if last := tr.last[key]; !last.IsZero() && !now.Before(last) && now.Sub(last) < workerProbeExpiredLogInterval {
+		return false
+	}
+	if len(tr.last) >= workerProbeExpiredLogMaxKeys {
+		for k, ts := range tr.last {
+			if k.sp.Value() == nil || now.Sub(ts) >= workerProbeExpiredLogInterval {
+				delete(tr.last, k)
+			}
+		}
+	}
+	tr.last[key] = now
+	return true
+}
+
+func (sp *Super) logWorkerProbeExpired(name, paneID, stage string, elapsed time.Duration, now time.Time) {
+	if sp != nil && name != "" && workerProbeExpiredLogs.allow(workerProbeExpiredKey{sp: weak.Make(sp), name: name, stage: stage}, now) {
+		log.Printf("worker %s: %s probe expired after %s (pane=%s)", name, stage, elapsed.Round(time.Millisecond), paneID)
+	}
+}
 
 type superTickStats struct {
 	priorityDeliveries atomic.Uint64
@@ -935,6 +982,7 @@ func (sp *Super) tickWorkers(parent context.Context, herdrRecovered bool) {
 	plan := tickPlan{}
 	sp.routeQueuedTriggersLocked(&plan)
 	names := make([]string, 0, len(sp.st.Workers)+len(plan.deliveries))
+	isRemote := make(map[string]bool, len(sp.st.Workers)+len(plan.deliveries))
 	for name, w := range sp.st.Workers {
 		if w == nil || w.Stopped || !answered[workerMachineID(w)] || sp.isQuarantinedWorkerLocked(w) {
 			continue
@@ -945,11 +993,15 @@ func (sp *Super) tickWorkers(parent context.Context, herdrRecovered bool) {
 		}
 		if !w.Ended || w.Hibernating || canRestore || len(plan.deliveries[name]) != 0 {
 			names = append(names, name)
+			isRemote[name] = isRemoteWorkerTarget(w, firstNonEmpty(w.PaneID, live[name].Pane))
 		}
 	}
 	for name := range plan.deliveries {
 		if name != routerName && sp.st.Workers[name] == nil && (!listTimedOut || live[name].Pane != "") {
 			names = append(names, name)
+			if pane := live[name].Pane; pane != "" {
+				isRemote[name] = !isHubLocalPane(pane)
+			}
 		}
 	}
 	sp.mu.Unlock()
@@ -969,8 +1021,12 @@ func (sp *Super) tickWorkers(parent context.Context, herdrRecovered bool) {
 		}
 		name := names[(start+i)%len(names)]
 		sp.workerTickCursor = name
+		probeParent, probeBudget := ctx, workerProbeBudget
+		if isRemote[name] {
+			probeParent, probeBudget = parent, remoteWorkerProbeBudget
+		}
 		probeAt := time.Now()
-		probeCtx, cancelProbe := context.WithTimeout(ctx, workerProbeBudget)
+		probeCtx, cancelProbe := context.WithTimeout(probeParent, probeBudget)
 		sp.tickWorker(parent, probeCtx, name, live, byPane, answered, plan.deliveries[name], herdrRecovered, snapAt, now)
 		cancelProbe()
 		sp.recordWorkerProbe(probeAt)
@@ -989,6 +1045,7 @@ func (sp *Super) tickWorkers(parent context.Context, herdrRecovered bool) {
 }
 
 func (sp *Super) tickWorker(parent, ctx context.Context, name string, live, byPane map[string]liveAgent, answered map[string]bool, list []*Trigger, herdrRecovered bool, snapAt, now time.Time) {
+	tickStart := time.Now()
 	sp.mu.Lock()
 	w := sp.st.Workers[name]
 	var ref workerRef
@@ -1006,6 +1063,9 @@ func (sp *Super) tickWorker(parent, ctx context.Context, name string, live, byPa
 		a.Status = sp.s.herdr.screenStatus(ctx, a.Pane, a.Status, a.Kind)
 		a = sp.resolveLiveSession(a, false)
 		if probeExpired(ctx) {
+			if parent.Err() == nil {
+				sp.logWorkerProbeExpired(name, a.Pane, "screen_status", time.Since(tickStart), sp.now())
+			}
 			return
 		}
 		live[name], byPane[a.Pane] = a, a
@@ -1014,7 +1074,12 @@ func (sp *Super) tickWorker(parent, ctx context.Context, name string, live, byPa
 	sp.mu.Lock()
 	w = sp.st.Workers[name]
 	if probeExpired(ctx) || (ref.generation == 0 && w != nil) || (ref.generation != 0 && sp.workerForRefLocked(ref) == nil) {
+		expired := probeExpired(ctx) && parent.Err() == nil
+		paneID := firstNonEmpty(a.Pane, ref.paneID)
 		sp.mu.Unlock()
+		if expired {
+			sp.logWorkerProbeExpired(name, paneID, "reconcile", time.Since(tickStart), sp.now())
+		}
 		return
 	}
 	plan := tickPlan{paused: sp.st.Settings.Paused, askPermissions: sp.st.Settings.AskPermissions, herdrRecovered: herdrRecovered}
@@ -1037,8 +1102,15 @@ func (sp *Super) tickWorker(parent, ctx context.Context, name string, live, byPa
 	}
 	sp.mu.Unlock()
 
-	sp.processBlockedWorkers(ctx, &plan, now)
+	sp.processBlockedWorkersAt(ctx, &plan, now, true)
 	sp.runWorkerTickIO(ctx, live, &plan, now)
+	if probeExpired(ctx) && parent.Err() == nil {
+		stage := "tick_io"
+		if len(plan.fin) > 0 {
+			stage = "settled"
+		}
+		sp.logWorkerProbeExpired(name, firstNonEmpty(a.Pane, ref.paneID), stage, time.Since(tickStart), sp.now())
+	}
 	if plan.paused || ctx.Err() != nil {
 		return
 	}
@@ -1058,7 +1130,7 @@ func (sp *Super) tickWorker(parent, ctx context.Context, name string, live, byPa
 	obs := sp.observeWorkerLocked(w)
 	stall := time.Duration(sp.st.Settings.StallMinutes) * time.Minute
 	sp.mu.Unlock()
-	sp.watchWorker(ctx, obs, a, stall, now)
+	sp.watchWorkerAt(ctx, obs, a, stall, now, true)
 }
 
 func workerTickAgent(name, paneID string, live, byPane map[string]liveAgent) (liveAgent, bool) {
@@ -1787,6 +1859,10 @@ func (sp *Super) processBlockedRouterPane(ctx context.Context, live map[string]l
 }
 
 func (sp *Super) processBlockedWorkers(ctx context.Context, plan *tickPlan, now time.Time) {
+	sp.processBlockedWorkersAt(ctx, plan, now, false)
+}
+
+func (sp *Super) processBlockedWorkersAt(ctx context.Context, plan *tickPlan, now time.Time, useLiveClock bool) {
 	for _, ref := range plan.rememberPanes {
 		sp.rememberActiveWorkerPane(ref)
 	}
@@ -1803,15 +1879,17 @@ func (sp *Super) processBlockedWorkers(ctx context.Context, plan *tickPlan, now 
 		if obs.paneID == "" {
 			continue
 		}
+		nowBefore := sp.now()
 		if rr, rerr := sp.s.herdr.Read(ctx, obs.paneID, "detection", "text", 0); rerr == nil {
-			if matched, _ := sp.handleWorkerScreenAuthWall(obs, obs.paneID, rr.Text, now); matched {
+			sampleAt := sp.readSampleTime(now, nowBefore, useLiveClock)
+			if matched, _ := sp.handleWorkerScreenAuthWall(obs, obs.paneID, rr.Text, sampleAt); matched {
 				authStoppedWorkers[obs.name] = true
 			} else if sp.handleWorkerQuotaDialog(ctx, obs, obs.paneID, rr.Text, "turn") {
 				authStoppedWorkers[obs.name] = true
 			} else {
 				sp.mu.Lock()
 				if w := sp.observedWorkerLocked(obs); w != nil {
-					sp.observeWorkerBlockedScreenLocked(w.Name, w.PaneID, rr, now)
+					sp.observeWorkerBlockedScreenLocked(w.Name, w.PaneID, rr, sampleAt)
 				}
 				sp.mu.Unlock()
 			}
@@ -1827,9 +1905,13 @@ func (sp *Super) processBlockedWorkers(ctx context.Context, plan *tickPlan, now 
 		if authStoppedWorkers[obs.name] {
 			continue
 		}
+		surfaceAt := now
+		if useLiveClock {
+			surfaceAt = sp.now()
+		}
 		sp.mu.Lock()
 		if w := sp.observedWorkerLocked(obs); w != nil {
-			if sp.markWorkerBlockedLocked(w.Name, now, sp.st.Settings.AskPermissions) {
+			if sp.markWorkerBlockedLocked(w.Name, surfaceAt, sp.st.Settings.AskPermissions) {
 				sp.addEntryLocked("event", w.Thread, w.Name+" 等你确认", w.Name, "blocked")
 				sp.changedLocked()
 			}
@@ -1863,7 +1945,7 @@ func (sp *Super) runWorkerTickIO(ctx context.Context, live map[string]liveAgent,
 		sp.handleNoAgentTimeout(ctx, nc.worker, nc.a, nc.since, now)
 	}
 	for _, sw := range plan.startingChecks {
-		sp.checkStartingWorker(ctx, sw, live, now)
+		sp.checkStartingWorkerAt(ctx, sw, live, now, true)
 	}
 }
 
