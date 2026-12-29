@@ -1089,9 +1089,9 @@ func (sp *Super) tickWorker(parent, ctx context.Context, name string, live, byPa
 	}
 	sp.mu.Unlock()
 
+	hasBlockedProbe := len(plan.blockedQuotaErrorWorkers) > 0 || len(plan.blockedAuthWorkers) > 0 || len(plan.trustWorkers) > 0
 	sp.processBlockedWorkersAt(ctx, &plan, now, true)
-	if probeExpired(ctx) {
-		sp.finishExpiredTickLocalWork(&plan, now)
+	if hasBlockedProbe && probeExpired(ctx) {
 		if !probeExpired(parent) {
 			sp.logWorkerProbeExpired(ref, firstNonEmpty(a.Pane, ref.paneID), "blocked", time.Since(tickStart), sp.now())
 		}
@@ -1922,33 +1922,15 @@ func (sp *Super) processBlockedWorkersAt(ctx context.Context, plan *tickPlan, no
 	}
 }
 
-func (sp *Super) archiveGoneWorkers(plan *tickPlan, now time.Time) {
+// runWorkerTickIO executes Phase 3 of tick() outside Super.mu so worker session
+// archiving, hibernation reconciliation, turn settlement, ack verification, and
+// no-agent/startup liveness checks never hold the state mutex across file/herdr I/O.
+func (sp *Super) runWorkerTickIO(ctx context.Context, live map[string]liveAgent, plan *tickPlan, now time.Time) {
 	for _, ga := range plan.goneArchives {
 		if sp.workerRefCurrent(ga.ref) {
 			sp.archiveWorkerSession(&ga.wk, ga.subs, "gone", now)
 		}
 	}
-}
-
-// finishExpiredTickLocalWork executes state-committed, non-RPC work from the
-// local tickPlan before an expired probe returns early.
-func (sp *Super) finishExpiredTickLocalWork(plan *tickPlan, now time.Time) {
-	sp.archiveGoneWorkers(plan, now)
-	for _, f := range plan.fin {
-		if !f.blocked {
-			continue
-		}
-		sp.mu.Lock()
-		sp.commitBlockedWorkerNotificationLocked(f.worker, ReadResult{}, false, "", "", "")
-		sp.mu.Unlock()
-	}
-}
-
-// runWorkerTickIO executes Phase 3 of tick() outside Super.mu so worker session
-// archiving, hibernation reconciliation, turn settlement, ack verification, and
-// no-agent/startup liveness checks never hold the state mutex across file/herdr I/O.
-func (sp *Super) runWorkerTickIO(ctx context.Context, live map[string]liveAgent, plan *tickPlan, now time.Time) {
-	sp.archiveGoneWorkers(plan, now)
 	for _, r := range plan.reconcile {
 		sp.reconcileHibernatingWorker(ctx, r, now)
 	}

@@ -1128,15 +1128,25 @@ func TestWorkerProbeExpiredControlFlowAndParentCancel(t *testing.T) {
 				if got := countWorkerTriggers(sp, w.Name, workerTriggerBlocked); got != 1 {
 					t.Fatalf("round 1 blocked triggers = %d, want 1", got)
 				}
-				if readCalls.Load() != 0 || lastCalls.Load() != 0 || processInfoCalls.Load() != 0 {
-					t.Fatalf("downstream RPC ran after expiry: read=%d last=%d processInfo=%d", readCalls.Load(), lastCalls.Load(), processInfoCalls.Load())
+				if lastCalls.Load() == 0 {
+					t.Fatalf("first-blocked transition did not enter runWorkerTickIO/workerSettled: read=%d last=%d", readCalls.Load(), lastCalls.Load())
 				}
-				wantLog := 0
+				if processInfoCalls.Load() != 0 {
+					t.Fatalf("tickWorker continued after runWorkerTickIO expiry: processInfo=%d", processInfoCalls.Load())
+				}
+				// Note: when probeCtx is already expired (or parent is canceled)
+				// before workerSettled runs, herdrConn.callOnce rejects pane.read
+				// locally via SetDeadline/cancellation (readCalls == 0), while
+				// pre-existing workerSettled still commits the blocked notification.
+				if gotLog := strings.Count(buf.String(), longName+": blocked probe expired"); gotLog != 0 {
+					t.Fatalf("blocked probe-expired logs = %d, want 0; output=%q", gotLog, buf.String())
+				}
+				wantSettledLog := 0
 				if mode == "budget-expired" {
-					wantLog = 1
+					wantSettledLog = 1
 				}
-				if gotLog := strings.Count(buf.String(), longName+": blocked probe expired"); gotLog != wantLog {
-					t.Fatalf("blocked probe-expired logs = %d, want %d; output=%q", gotLog, wantLog, buf.String())
+				if gotLog := strings.Count(buf.String(), longName+": settled probe expired"); gotLog != wantSettledLog {
+					t.Fatalf("settled probe-expired logs = %d, want %d; output=%q", gotLog, wantSettledLog, buf.String())
 				}
 
 				// Follow-up normal ticks must keep exactly 1 Router blocked trigger.
@@ -1147,6 +1157,153 @@ func TestWorkerProbeExpiredControlFlowAndParentCancel(t *testing.T) {
 					}
 				}
 			})
+		}
+	})
+
+	t.Run("first-blocked-quota-screen-expiry-preserves-screen-first", func(t *testing.T) {
+		longName := "remote-first-blocked-quota-screen-worker-name"
+		folded := herdrAgentName(longName)
+		if folded == longName {
+			t.Fatalf("expected folded name for %q", longName)
+		}
+		var readCalls atomic.Int32
+		var processInfoCalls atomic.Int32
+		probeCtx := &toggleDeadlineCtx{Context: t.Context()}
+
+		local := &raceTestMockNode{}
+		srv, sp := newRaceTestEnv(t, local)
+		sp.nowFn = func() time.Time { return t0 }
+		sp.st.Settings.AskPermissions = true
+
+		remote := &raceTestMockNode{
+			panes: []gcMockPane{{name: folded, paneID: "w1:p1", wsID: "w1", kind: "agy", status: "blocked", sess: "s1", screen: agyQuotaLimitMenuScreen}},
+			onCall: func(method string, params map[string]any) (any, error, bool) {
+				switch method {
+				case "pane.read":
+					// Expire after workerSettled receives the screen so the
+					// quota screen-first check runs and tickWorker stops right
+					// after runWorkerTickIO without emitting a "blocked" log.
+					if readCalls.Add(1) == 1 {
+						probeCtx.expired.Store(true)
+					}
+					return map[string]any{"read": map[string]any{"text": agyQuotaLimitMenuScreen}}, nil, true
+				case "pane.process_info":
+					processInfoCalls.Add(1)
+					return map[string]any{"pid": 123, "argv": []string{"agy"}}, nil, true
+				}
+				return nil, nil, false
+			},
+		}
+		w := newRemoteProbeWorker(longName, "node-r", "w1", "w1:p1", "s1", workerStatusWorking)
+		w.Kind = "agy"
+		w.CreatedAt = t0.Add(-time.Minute)
+		sp.mu.Lock()
+		sp.st.Workers[w.Name] = w
+		sp.mu.Unlock()
+		attachRemoteProbeMock(srv, "node-r", remote, okJSONTransport())
+
+		live := map[string]liveAgent{folded: {Name: folded, Pane: w.PaneID, Kind: "agy", Status: "blocked", Session: "s1"}}
+		byPane := map[string]liveAgent{w.PaneID: live[folded]}
+		answered := map[string]bool{"node-r": true}
+
+		sp.tickWorker(t.Context(), probeCtx, w.Name, live, byPane, answered, nil, false, t0, t0)
+		if readCalls.Load() == 0 {
+			t.Fatal("first-blocked quota transition skipped workerSettled screen inspection")
+		}
+		if processInfoCalls.Load() != 0 {
+			t.Fatalf("tickWorker continued after runWorkerTickIO expiry: processInfo=%d", processInfoCalls.Load())
+		}
+		sp.mu.Lock()
+		gotStatus := sp.st.Workers[w.Name].Status
+		sp.mu.Unlock()
+		if gotStatus != workerStatusError {
+			t.Fatalf("status = %q, want error", gotStatus)
+		}
+		if got := countWorkerTriggers(sp, w.Name, workerTriggerBlocked); got != 0 {
+			t.Fatalf("quota dialog leaked %d blocked triggers, want 0", got)
+		}
+		if gotLog := strings.Count(buf.String(), longName+": blocked probe expired"); gotLog != 0 {
+			t.Fatalf("blocked probe-expired logs = %d, want 0; output=%q", gotLog, buf.String())
+		}
+		if gotLog := strings.Count(buf.String(), longName+": settled probe expired"); gotLog != 1 {
+			t.Fatalf("settled probe-expired logs = %d, want 1; output=%q", gotLog, buf.String())
+		}
+	})
+
+	t.Run("working-to-done-saveNames-expiry-skips-blocked-log-and-enters-tick-io", func(t *testing.T) {
+		longName := "remote-working-to-done-save-names-worker-name"
+		folded := herdrAgentName(longName)
+		if folded == longName {
+			t.Fatalf("expected folded name for %q", longName)
+		}
+		var readCalls atomic.Int32
+		var lastCalls atomic.Int32
+		var processInfoCalls atomic.Int32
+		var saveFired atomic.Bool
+		probeCtx := &toggleDeadlineCtx{Context: t.Context()}
+
+		local := &raceTestMockNode{}
+		srv, sp := newRaceTestEnv(t, local)
+		sp.nowFn = func() time.Time { return t0 }
+		sp.st.Settings.AskPermissions = true
+		srv.herdr.LoadNames(map[string]string{}, func(map[string]string) {
+			if saveFired.CompareAndSwap(true, false) {
+				probeCtx.expired.Store(true)
+			}
+		})
+		saveFired.Store(true)
+
+		remote := &raceTestMockNode{
+			panes: []gcMockPane{{name: folded, paneID: "w1:p1", wsID: "w1", kind: "claude", status: "done", sess: "s1", screen: "> \n"}},
+			onCall: func(method string, params map[string]any) (any, error, bool) {
+				switch method {
+				case "pane.read":
+					readCalls.Add(1)
+					return map[string]any{"read": map[string]any{"text": "> \n"}}, nil, true
+				case "pane.process_info":
+					processInfoCalls.Add(1)
+					return map[string]any{"pid": 123, "argv": []string{"claude"}}, nil, true
+				}
+				return nil, nil, false
+			},
+		}
+		w := newRemoteProbeWorker(longName, "node-r", "w1", "w1:p1", "s1", workerStatusWorking)
+		w.CreatedAt = t0.Add(-time.Minute)
+		sp.mu.Lock()
+		sp.st.Workers[w.Name] = w
+		sp.mu.Unlock()
+		attachRemoteProbeMock(srv, "node-r", remote, roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			if strings.HasSuffix(req.URL.Path, "/last") {
+				lastCalls.Add(1)
+			}
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("{}"))}, nil
+		}))
+
+		live := map[string]liveAgent{folded: {Name: folded, Pane: w.PaneID, Kind: "claude", Status: "done", Session: "s1"}}
+		byPane := map[string]liveAgent{w.PaneID: live[folded]}
+		answered := map[string]bool{"node-r": true}
+
+		sp.tickWorker(t.Context(), probeCtx, w.Name, live, byPane, answered, nil, false, t0, t0)
+		if saveFired.Load() {
+			t.Fatal("expected Remember/saveNames callback to fire on folded working->done transition")
+		}
+		if readCalls.Load() == 0 && lastCalls.Load() == 0 {
+			t.Fatal("working->done transition did not enter runWorkerTickIO")
+		}
+		if processInfoCalls.Load() != 0 {
+			t.Fatalf("tickWorker continued after runWorkerTickIO expiry: processInfo=%d", processInfoCalls.Load())
+		}
+		sp.mu.Lock()
+		gotStatus := sp.st.Workers[w.Name].Status
+		sp.mu.Unlock()
+		if gotStatus != workerStatusWorking {
+			t.Fatalf("status = %q, want working (expired ctx must not settle)", gotStatus)
+		}
+		if gotLog := strings.Count(buf.String(), longName+": blocked probe expired"); gotLog != 0 {
+			t.Fatalf("blocked probe-expired logs = %d, want 0; output=%q", gotLog, buf.String())
+		}
+		if gotLog := strings.Count(buf.String(), longName+": settled probe expired"); gotLog != 1 {
+			t.Fatalf("settled probe-expired logs = %d, want 1; output=%q", gotLog, buf.String())
 		}
 	})
 
@@ -1191,6 +1348,9 @@ func TestWorkerProbeExpiredControlFlowAndParentCancel(t *testing.T) {
 				sp.mu.Unlock()
 				if throttled {
 					t.Fatal("ended gone worker should not backfill workerProbeExpiredAt")
+				}
+				if gotLog := strings.Count(buf.String(), name+": blocked probe expired"); gotLog != 0 {
+					t.Fatalf("gone transition logged blocked probe expired %d times, want 0; output=%q", gotLog, buf.String())
 				}
 
 				// Follow-up normal tick must not duplicate the archive.
