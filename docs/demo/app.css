@@ -31231,6 +31231,18 @@ img.av-bitmap { object-fit: cover; }
   #v-collie .d-head-acts .icon-btn.super-search-trig { display: none; }
   #v-collie .topic-crumb { --tc-r: 104px; }
 }
+
+/* Bitmap frames follow all navigation size variants. */
+.avatar:has(> img.av-bitmap), .id-av-preview:has(> img.av-bitmap), #nav-collie .nav-ico:has(> img.av-bitmap) {
+  position: relative; border: 0; padding: 0; background: transparent; box-shadow: none; overflow: hidden;
+}
+.avatar:has(> img.av-bitmap)::after, .id-av-preview:has(> img.av-bitmap)::after, #nav-collie .nav-ico:has(> img.av-bitmap)::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  box-sizing: border-box; border: 1px solid var(--line); pointer-events: none;
+}
+#v-collie .say > .avatar img.av-bitmap, .avatar img.av-bitmap, .side.is-plan-a #nav-collie .nav-ico img.av-bitmap {
+  width: 100%; height: 100%; border-radius: 0; object-fit: cover; display: block; border: 0; padding: 0; box-shadow: none;
+}
 /* ─── Worker Execution Timeline & CoT (3-layer conversation flow) ─── */
 .thread,
 .wd-thread {
