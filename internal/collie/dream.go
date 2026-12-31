@@ -59,6 +59,8 @@ var (
 	activeGlyphSpinnerRe = regexp.MustCompile(`^[✻✽✢✶✳✺✹✸✷◐◓◑◒◔◕]`)
 	completedSummaryRe   = regexp.MustCompile(`(?i)\bfor\s+\d+\s*[hms]\b`)
 	activeWorkingVerbRe  = regexp.MustCompile(`(?i)\b(working|thinking|pondering|running|interrupting|connecting|loading|compacting|searching|reading|writing|editing|executing|fetching)\b`)
+	agyQueuedFooterRe    = regexp.MustCompile(`(?i)^press up to edit queued messages(?:\s|$)`)
+	agyQueuedFollowUpRe  = regexp.MustCompile(`(?i)^▸\s+\S.*\(alt\+m to send immediately\)\s*$`)
 	idlePromptLineRe     = regexp.MustCompile(`(?i)^\s*[❯›>](?:\s*$|\s+(?:try\s+|ask\s+|type\s+|message\s+|what\s+|describe\s+|enter\s+|resend\s+|auto mode:))`)
 	idleFooterLineRe     = regexp.MustCompile(`(?i)\?\s*for shortcuts\b|\bshift\+tab to cycle\b|⏎\s*send\b|\bbypass permissions on\b|\baccept edits on\b|\bplan mode on\b|\bauto mode on\b|\b\d{1,3}%\s+context\s+left\b|[·•|]\s*\d{1,3}%\s+left\b`)
 	codexPromptLineRe    = regexp.MustCompile(`^\s*›(?:\s*$|\s+\S)`)
@@ -91,6 +93,64 @@ func hasWorkingSpinnerTitle(title string) bool {
 		return false
 	}
 	return false
+}
+
+// screenHasQueuedFollowUpWorking reports whether bottom-up lines (from
+// bottomNonEmptyLines) show an active queued message cue strictly anchored
+// to a real interactive prompt: either "Press up to edit queued messages" in
+// the footer below the prompt, or a contiguous "▸ ... (alt+m to send
+// immediately)" row directly above the prompt (when no explicit idle footer is
+// shown below it). This catches Antigravity's queued-message layout even when
+// a long step list pushes the braille spinner out of the bottom scan window.
+func screenHasQueuedFollowUpWorking(lines []string) bool {
+	promptIdx := -1
+	limit := len(lines)
+	if limit > 8 {
+		limit = 8
+	}
+	for i := 0; i < limit; i++ {
+		if idlePromptLineRe.MatchString(lines[i]) {
+			promptIdx = i
+			break
+		}
+	}
+	if promptIdx < 0 {
+		return false
+	}
+	hasIdleFooter := false
+	for i := 0; i < promptIdx; i++ {
+		if agyQueuedFooterRe.MatchString(lines[i]) {
+			return true
+		}
+		if idleFooterLineRe.MatchString(lines[i]) {
+			hasIdleFooter = true
+		}
+	}
+	if hasIdleFooter {
+		return false
+	}
+	for i := promptIdx + 1; i < len(lines); i++ {
+		if agyQueuedFollowUpRe.MatchString(lines[i]) {
+			return true
+		}
+		if !strings.HasPrefix(lines[i], "▸") {
+			break
+		}
+	}
+	return false
+}
+
+// screenHasQueuedFollowUp reports whether screen displays an active queued
+// message cue strictly anchored to a real interactive prompt (and no
+// interactive approval/question dialog). Unlike the broader
+// screenLooksActivelyWorking, it never matches finished prose above an idle
+// prompt + shortcut footer, making it safe for done/idle veto paths.
+func screenHasQueuedFollowUp(screen string) bool {
+	lines := bottomNonEmptyLines(screen, 12)
+	if len(lines) == 0 || !screenHasQueuedFollowUpWorking(lines) {
+		return false
+	}
+	return !screenAsks(screen)
 }
 
 // screenLooksActivelyWorking reports whether the bottom area of a detection
@@ -137,6 +197,9 @@ func screenLooksActivelyWorking(screen string) bool {
 				break
 			}
 		}
+	}
+	if !matched {
+		matched = screenHasQueuedFollowUpWorking(lines)
 	}
 	if !matched {
 		return false

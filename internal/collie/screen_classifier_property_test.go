@@ -315,6 +315,10 @@ func TestScreenClassifierPropertyMutualExclusion(t *testing.T) {
 			"· 1 subagent · /agents", "● Agent(worker: demo)  Editing · 10s",
 			"● Swarm(demo)  Done · alt+x dismiss", "● Swarm(demo)  post · 3 posts · alt+s board",
 			"● Swarm(Very long title…", "> Summary:", "| 1 subagent | ok |",
+			"Press up to edit queued messages",
+			"▸ Follow-up (ref #1): check (alt+m to send immediately)",
+			"▸ Follow-ups (2): check (alt+m to send immediately)",
+			"▸ please also run tests (alt+m to send immediately)",
 			"Press Enter to continue", "bypass permissions on", "85% context left",
 			"user@host:~$ ", "Booting", "中文", "🚀", "\n", " ", "  ", "\t", "",
 		}
@@ -496,6 +500,48 @@ func TestScreenClassifierPropertyRegressions(t *testing.T) {
 			scPropAssertHardInvariants(t, "agy-subagent-non-bg", screen, r)
 			if r.bg {
 				t.Fatalf("non-bg screen falsely triggered hasBackground: %+v\nscreen:\n%s", r, screen)
+			}
+		}
+	})
+
+	t.Run("regression_agy_queued_followup_is_working_not_idle", func(t *testing.T) {
+		t.Parallel()
+		screen := strings.Join([]string{
+			"⣟ 3/10 steps · Reconciling state... 1m 10s",
+			"  ⎿  ✓ Step 1",
+			"     ✓ Step 2",
+			"     ✓ Step 3",
+			"     ● Step 4",
+			"     ○ Step 5",
+			"     ○ Step 6",
+			"     ○ Step 7",
+			"     ○ Step 8",
+			"     ○ Step 9",
+			"     ○ Step 10",
+			"▸ Follow-up (ref #t1): check edge cases (alt+m to send immediately)",
+			"──────────────────────────────────────────────────────",
+			">",
+			"──────────────────────────────────────────────────────",
+			"  Press up to edit queued messages      Gemini Neon · high",
+		}, "\n")
+		r := scPropClassify(screen)
+		scPropAssertHardInvariants(t, "agy-queued-working", screen, r)
+		if !r.working || r.idle || r.bg || r.asks || !r.activeWork || !r.agentUI {
+			t.Fatalf("active agy queued follow-up screen misclassified: %+v", r)
+		}
+	})
+
+	t.Run("regression_agy_queued_prose_and_blockquote_not_working", func(t *testing.T) {
+		t.Parallel()
+		for _, screen := range []string{
+			"> Summary:\nPress up to edit queued messages\n",
+			"Notes:\nPress up to edit queued messages\n",
+			"▸ Follow-up (ref #1): quoted (alt+m to send immediately)\n──────────────────────────────────────────────────────\n>\n──────────────────────────────────────────────────────\n? for shortcuts      Gemini Neon · high\n",
+		} {
+			r := scPropClassify(screen)
+			scPropAssertHardInvariants(t, "agy-queued-non-working", screen, r)
+			if r.working {
+				t.Fatalf("non-working screen falsely triggered screenLooksActivelyWorking: %+v\nscreen:\n%s", r, screen)
 			}
 		}
 	})

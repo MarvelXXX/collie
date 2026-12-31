@@ -435,6 +435,7 @@ type askCheck struct {
 	asks           bool
 	bgShell        bool
 	queuedQuestion bool
+	agyQueued      bool
 }
 
 // The count can be inline or follow indented, wrapped messages in the queue.
@@ -483,6 +484,7 @@ func (h *Herdr) probeScreenStatus(ctx context.Context, pane string) askCheck {
 		next.asks = screenAsks(res.Text)
 		next.bgShell = hasClaudeBackgroundShell(res.Text)
 		next.queuedQuestion = !next.asks && hasActiveCodexQuestion(res.Text)
+		next.agyQueued = !next.asks && screenHasQueuedFollowUpWorking(bottomNonEmptyLines(res.Text, 12))
 	} else if machine != "" && fastRemote && readCtx.Err() != nil && ctx.Err() == nil {
 		if mc, merr := h.machine(machine); merr == nil {
 			h.markRemoteSlow(machine, mc, time.Now())
@@ -524,10 +526,11 @@ func (h *Herdr) invalidateScreenProbe(pane string) {
 
 // fixStatus rewrites agent_status "idle", "done", "unknown", or "starting" to
 // "blocked" where the screen asks (so startup polling and dispatch never miss
-// dialogs that herdr classifies as idle/done), and keeps Claude panes in
-// "working" while a background shell is still running in the bottom footer so
-// they are neither mislabeled "done" nor GC'd. An active Codex run with only a
-// queued question is also still working.
+// dialogs that herdr classifies as idle/done), keeps Claude panes in "working"
+// while a background shell is still running in the bottom footer so they are
+// neither mislabeled "done" nor GC'd, keeps Antigravity panes in "working"
+// when the screen shows a prompt-anchored queued-message cue, and keeps an
+// active Codex run with only a queued question in "working".
 func (h *Herdr) fixStatus(ctx context.Context, item map[string]any) bool {
 	pane, _ := item["pane_id"].(string)
 	st, _ := item["agent_status"].(string)
@@ -552,7 +555,8 @@ func (h *Herdr) resolveScreenStatus(ctx context.Context, pane, st, kind string, 
 	checkAsks := st == "idle" || st == "done" || st == "unknown" || st == "starting"
 	checkBg := isClaudeAgentKind(kind) && (st == "idle" || st == "done")
 	checkQueued := st == "blocked" && canonicalSessionKind(kind) == "codex"
-	if h == nil || pane == "" || kind == "" || (!checkAsks && !checkBg && !checkQueued) {
+	checkAgyQueued := canonicalSessionKind(kind) == "agy" && (st == "idle" || st == "done")
+	if h == nil || pane == "" || kind == "" || (!checkAsks && !checkBg && !checkQueued && !checkAgyQueued) {
 		return st
 	}
 	var probe askCheck
@@ -570,7 +574,7 @@ func (h *Herdr) resolveScreenStatus(ctx context.Context, pane, st, kind string, 
 	if checkAsks && probe.asks {
 		return "blocked"
 	}
-	if (checkBg && probe.bgShell) || (checkQueued && probe.queuedQuestion) {
+	if (checkBg && probe.bgShell) || (checkQueued && probe.queuedQuestion) || (checkAgyQueued && probe.agyQueued) {
 		return "working"
 	}
 	return st

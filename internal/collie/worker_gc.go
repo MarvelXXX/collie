@@ -155,7 +155,7 @@ func isHerdrNotFoundErr(err error) bool {
 }
 
 func screenHasActiveWork(screen string) bool {
-	if hasBackground(screen) || screenAsks(screen) {
+	if screenHasQueuedFollowUp(screen) || hasBackground(screen) || screenAsks(screen) {
 		return true
 	}
 	lines := strings.Split(strings.TrimRight(screen, "\n "), "\n")
