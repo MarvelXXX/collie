@@ -12,23 +12,23 @@ try {
 window.onerror = function () { document.documentElement.classList.remove("js"); };
 </script>
 <title>Collie · Your Personal Super Agent</title>
-<meta name="description" content="Collie · Your Personal Super Agent. Open-source, self-hosted workspace with one main chat, an async multi-engine agent team, a glanceable Notebook, Today digest, opt-in IM & security approval bus, Collie's Pals, Dream memory, and full-parity Web PWA.">
+<meta name="description" content="Collie · Your Personal Super Agent. Open-source, self-hosted Liquid Glass workspace with one main chat, an async multi-engine agent team, a glanceable Notebook, Today digest, opt-in IM & security approval bus, Collie's Pals, Dream memory, and full-parity Web PWA.">
 <link rel="canonical" href="https://lihuanyu0w0.github.io/collie/">
 <link rel="alternate" type="text/plain" href="llms.txt" title="LLMs Guide">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Collie">
 <meta property="og:url" content="https://lihuanyu0w0.github.io/collie/">
 <meta property="og:title" content="Collie · Your Personal Super Agent">
-<meta property="og:description" content="One main chat, an async agent team, and a glanceable Notebook. Self-hosted multi-engine Super Agent with hot/cold routing, opt-in IM & DLP approval bus, P2P Pals, Dream memory, and Web PWA.">
+<meta property="og:description" content="One main chat, an async agent team, and a glanceable Notebook. Self-hosted multi-engine Super Agent with Liquid Glass UI, hot/cold routing, opt-in IM & DLP approval bus, P2P Pals, Dream memory, and Web PWA.">
 <meta property="og:image" content="https://lihuanyu0w0.github.io/collie/img/hero-light.png">
-<meta property="og:image:width" content="1920">
-<meta property="og:image:height" content="1080">
-<meta property="og:image:alt" content="Collie workspace: single main chat with glanceable Notebook, inline citations, external quote strip, and one-tap decisions">
+<meta property="og:image:width" content="2832">
+<meta property="og:image:height" content="1593">
+<meta property="og:image:alt" content="Collie Liquid Glass workspace: single main chat with translucent topbar topic capsules, thick frosted Notebook, inline jump pill, and floating composer">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Collie · Your Personal Super Agent">
-<meta name="twitter:description" content="One main chat, an async agent team, and a glanceable Notebook. Open-source, self-hosted Super Agent on phone and desktop.">
+<meta name="twitter:description" content="One main chat, an async agent team, and a glanceable Notebook. Open-source, self-hosted Super Agent with Liquid Glass Web PWA on phone and desktop.">
 <meta name="twitter:image" content="https://lihuanyu0w0.github.io/collie/img/hero-light.png">
-<meta name="twitter:image:alt" content="Collie workspace showing single main chat, glanceable Notebook, and one-tap decision cards">
+<meta name="twitter:image:alt" content="Collie Liquid Glass workspace showing single main chat, frosted Notebook, and translucent topbar capsules">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
 @property --fade-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
@@ -47,16 +47,47 @@ window.onerror = function () { document.documentElement.classList.remove("js"); 
   --accent-light: #111111;
   --on-accent-light: #ffffff;
   --paw-light: #1f7a4d;
-  --paw-soft-light: #edf6f1;
   --ok-light: #15803d;
   --attn-light: #9e4908;
-  --frame-border-light: #dcdcd6;
+  --frame-border-light: rgba(17, 17, 17, .10);
   --phone-bezel-light: #18181b;
-  --phone-ring-light: 0 0 0 1px rgba(17, 17, 17, .12), 0 18px 42px -14px rgba(0, 0, 0, .20);
-  --glass-bg-light: rgba(255, 255, 255, .78);
-  --glass-pill-light: rgba(247, 247, 246, .82);
-  --glass-rim-light: rgba(17, 17, 17, .09);
-  --glass-shadow-light: inset 0 1px 0 rgba(255, 255, 255, .92), 0 1px 2px rgba(17, 17, 17, .05), 0 8px 24px -8px rgba(17, 17, 17, .08);
+  --phone-ring-light: 0 0 0 1px rgba(17, 17, 17, .14), 0 22px 52px -14px rgba(17, 17, 17, .24);
+
+  /* Liquid Glass optical surface layer — Light (luminous, crisp, never muddy gray) */
+  --ambient-glow-light:
+    radial-gradient(64% 46% at 50% -4%, rgba(31, 122, 77, .048) 0%, rgba(17, 17, 17, .016) 44%, transparent 74%),
+    radial-gradient(48% 36% at 84% 16%, rgba(17, 17, 17, .022) 0%, transparent 70%);
+  --glass-blur: blur(22px) saturate(190%) brightness(1.01);
+  --glass-blur-pill: blur(24px) saturate(196%) brightness(1.01);
+  --glass-bg-light: rgba(255, 255, 255, .74);
+  --glass-pill-light: rgba(255, 255, 255, .72);
+  --glass-pill-hover-light: rgba(255, 255, 255, .88);
+  --glass-bar-light: rgba(252, 252, 251, .78);
+  --glass-thumb-light: rgba(255, 255, 255, .96);
+  --glass-rim-light: rgba(17, 17, 17, .095);
+  --glass-rim-strong-light: rgba(17, 17, 17, .135);
+  --glass-sheen-light: linear-gradient(170deg, rgba(255, 255, 255, .64) 0%, rgba(255, 255, 255, .14) 30%, rgba(255, 255, 255, 0) 60%, rgba(255, 255, 255, .24) 100%);
+  --glass-shadow-bar-light:
+    inset 0 1px 0 rgba(255, 255, 255, .96),
+    inset 0 0 0 0.5px rgba(255, 255, 255, .58),
+    inset 0 -0.75px 0 rgba(17, 17, 17, .05),
+    0 1px 2px rgba(17, 17, 17, .05),
+    0 10px 28px -6px rgba(17, 17, 17, .09),
+    0 20px 44px -16px rgba(17, 17, 17, .06);
+  --glass-shadow-pill-light:
+    inset 0 1px 0 rgba(255, 255, 255, .94),
+    inset 0 0 0 0.5px rgba(255, 255, 255, .52),
+    inset 0 -0.75px 0 rgba(17, 17, 17, .045),
+    0 1px 2px rgba(17, 17, 17, .055),
+    0 6px 18px -4px rgba(17, 17, 17, .075);
+  --glass-thumb-shadow-light:
+    inset 0 1px 0 rgba(255, 255, 255, .98),
+    0 1px 2px rgba(17, 17, 17, .08),
+    0 3px 8px -2px rgba(17, 17, 17, .07);
+  --frame-shadow-light:
+    0 1px 2px rgba(17, 17, 17, .04),
+    0 18px 46px -14px rgba(17, 17, 17, .12),
+    0 36px 80px -28px rgba(17, 17, 17, .09);
 
   /* Diagram tokens — Light (4 restrained low-saturation semantics) */
   --svg-surface-light: #f8f8f7;
@@ -89,7 +120,7 @@ window.onerror = function () { document.documentElement.classList.remove("js"); 
   /* Dark (Linear Deep Graphite) */
   --bg-dark: #111113;
   --bg-2-dark: #16161a;
-  --bg-3-dark: #1e1e23;
+  --bg-3-dark: #1f1f25;
   --line-dark: #26262c;
   --line-2-dark: #36363f;
   --fg-dark: #ededeb;
@@ -98,16 +129,45 @@ window.onerror = function () { document.documentElement.classList.remove("js"); 
   --accent-dark: #ededeb;
   --on-accent-dark: #111113;
   --paw-dark: #5ec48c;
-  --paw-soft-dark: #14251c;
   --ok-dark: #58c285;
   --attn-dark: #e0a258;
-  --frame-border-dark: #2d2d35;
-  --phone-bezel-dark: #25252c;
-  --phone-ring-dark: 0 0 0 1px rgba(255, 255, 255, .14), 0 20px 48px -12px rgba(0, 0, 0, .72);
-  --glass-bg-dark: rgba(17, 17, 19, .78);
-  --glass-pill-dark: rgba(26, 26, 31, .82);
-  --glass-rim-dark: rgba(255, 255, 255, .12);
-  --glass-shadow-dark: inset 0 1px 0 rgba(255, 255, 255, .14), 0 2px 6px rgba(0, 0, 0, .35), 0 12px 28px -8px rgba(0, 0, 0, .48);
+  --frame-border-dark: rgba(255, 255, 255, .13);
+  --phone-bezel-dark: #26262e;
+  --phone-ring-dark: 0 0 0 1px rgba(255, 255, 255, .16), 0 24px 56px -12px rgba(0, 0, 0, .78);
+
+  /* Liquid Glass optical surface layer — Dark (clean deep obsidian glass, crisp white specular rim) */
+  --ambient-glow-dark:
+    radial-gradient(64% 46% at 50% -4%, rgba(94, 196, 140, .062) 0%, rgba(255, 255, 255, .022) 44%, transparent 74%),
+    radial-gradient(46% 34% at 82% 16%, rgba(255, 255, 255, .026) 0%, transparent 70%);
+  --glass-bg-dark: rgba(24, 24, 29, .72);
+  --glass-pill-dark: rgba(30, 30, 36, .74);
+  --glass-pill-hover-dark: rgba(40, 40, 48, .86);
+  --glass-bar-dark: rgba(24, 24, 29, .78);
+  --glass-thumb-dark: rgba(52, 52, 62, .90);
+  --glass-rim-dark: rgba(255, 255, 255, .14);
+  --glass-rim-strong-dark: rgba(255, 255, 255, .22);
+  --glass-sheen-dark: linear-gradient(170deg, rgba(255, 255, 255, .15) 0%, rgba(255, 255, 255, .04) 26%, rgba(255, 255, 255, 0) 58%, rgba(255, 255, 255, .045) 100%);
+  --glass-shadow-bar-dark:
+    inset 0 1px 0 rgba(255, 255, 255, .24),
+    inset 0 0 0 0.5px rgba(255, 255, 255, .08),
+    inset 0 -0.5px 0 rgba(255, 255, 255, .05),
+    0 2px 6px rgba(0, 0, 0, .38),
+    0 12px 32px rgba(0, 0, 0, .52),
+    0 24px 52px -12px rgba(0, 0, 0, .42);
+  --glass-shadow-pill-dark:
+    inset 0 1px 0 rgba(255, 255, 255, .26),
+    inset 0 0 0 0.5px rgba(255, 255, 255, .09),
+    inset 0 -0.5px 0 rgba(255, 255, 255, .055),
+    0 2px 6px rgba(0, 0, 0, .34),
+    0 8px 24px rgba(0, 0, 0, .44);
+  --glass-thumb-shadow-dark:
+    inset 0 1px 0 rgba(255, 255, 255, .28),
+    inset 0 -0.5px 0 rgba(0, 0, 0, .32),
+    0 1px 3px rgba(0, 0, 0, .42);
+  --frame-shadow-dark:
+    inset 0 1px 0 rgba(255, 255, 255, .16),
+    0 2px 8px rgba(0, 0, 0, .42),
+    0 24px 60px -12px rgba(0, 0, 0, .68);
 
   /* Diagram tokens — Dark */
   --svg-surface-dark: #151519;
@@ -149,16 +209,25 @@ window.onerror = function () { document.documentElement.classList.remove("js"); 
   --accent: var(--accent-light);
   --on-accent: var(--on-accent-light);
   --paw: var(--paw-light);
-  --paw-soft: var(--paw-soft-light);
   --ok: var(--ok-light);
   --attn: var(--attn-light);
   --frame-border: var(--frame-border-light);
   --phone-bezel: var(--phone-bezel-light);
   --phone-ring: var(--phone-ring-light);
+
+  --ambient-glow: var(--ambient-glow-light);
   --glass-bg: var(--glass-bg-light);
   --glass-pill: var(--glass-pill-light);
+  --glass-pill-hover: var(--glass-pill-hover-light);
+  --glass-bar: var(--glass-bar-light);
+  --glass-thumb: var(--glass-thumb-light);
   --glass-rim: var(--glass-rim-light);
-  --glass-shadow: var(--glass-shadow-light);
+  --glass-rim-strong: var(--glass-rim-strong-light);
+  --glass-sheen: var(--glass-sheen-light);
+  --glass-shadow-bar: var(--glass-shadow-bar-light);
+  --glass-shadow-pill: var(--glass-shadow-pill-light);
+  --glass-thumb-shadow: var(--glass-thumb-shadow-light);
+  --frame-shadow: var(--frame-shadow-light);
 
   --svg-surface: var(--svg-surface-light);
   --svg-card: var(--svg-card-light);
@@ -204,13 +273,19 @@ window.onerror = function () { document.documentElement.classList.remove("js"); 
     --line: var(--line-dark); --line-2: var(--line-2-dark);
     --fg: var(--fg-dark); --fg-2: var(--fg-2-dark); --fg-3: var(--fg-3-dark);
     --accent: var(--accent-dark); --on-accent: var(--on-accent-dark);
-    --paw: var(--paw-dark); --paw-soft: var(--paw-soft-dark);
-    --ok: var(--ok-dark); --attn: var(--attn-dark);
-    --frame-border: var(--frame-border-dark);
-    --phone-bezel: var(--phone-bezel-dark);
-    --phone-ring: var(--phone-ring-dark);
-    --glass-bg: var(--glass-bg-dark); --glass-pill: var(--glass-pill-dark);
-    --glass-rim: var(--glass-rim-dark); --glass-shadow: var(--glass-shadow-dark);
+    --paw: var(--paw-dark); --ok: var(--ok-dark); --attn: var(--attn-dark);
+    --frame-border: var(--frame-border-dark); --phone-bezel: var(--phone-bezel-dark); --phone-ring: var(--phone-ring-dark);
+    --ambient-glow: var(--ambient-glow-dark);
+    --glass-blur: blur(24px) saturate(185%) brightness(1.08);
+    --glass-blur-pill: blur(24px) saturate(190%) brightness(1.10);
+    --glass-bg: var(--glass-bg-dark); --glass-pill: var(--glass-pill-dark); --glass-pill-hover: var(--glass-pill-hover-dark);
+    --glass-bar: var(--glass-bar-dark); --glass-thumb: var(--glass-thumb-dark);
+    --glass-rim: var(--glass-rim-dark); --glass-rim-strong: var(--glass-rim-strong-dark);
+    --glass-sheen: var(--glass-sheen-dark);
+    --glass-shadow-bar: var(--glass-shadow-bar-dark);
+    --glass-shadow-pill: var(--glass-shadow-pill-dark);
+    --glass-thumb-shadow: var(--glass-thumb-shadow-dark);
+    --frame-shadow: var(--frame-shadow-dark);
     --svg-surface: var(--svg-surface-dark); --svg-card: var(--svg-card-dark); --svg-card-muted: var(--svg-card-muted-dark);
     --svg-line: var(--svg-line-dark); --svg-line-2: var(--svg-line-2-dark);
     --svg-fg: var(--svg-fg-dark); --svg-fg-2: var(--svg-fg-2-dark); --svg-fg-3: var(--svg-fg-3-dark);
@@ -235,14 +310,17 @@ window.onerror = function () { document.documentElement.classList.remove("js"); 
     --accent: light-dark(var(--accent-light), var(--accent-dark));
     --on-accent: light-dark(var(--on-accent-light), var(--on-accent-dark));
     --paw: light-dark(var(--paw-light), var(--paw-dark));
-    --paw-soft: light-dark(var(--paw-soft-light), var(--paw-soft-dark));
     --ok: light-dark(var(--ok-light), var(--ok-dark));
     --attn: light-dark(var(--attn-light), var(--attn-dark));
     --frame-border: light-dark(var(--frame-border-light), var(--frame-border-dark));
     --phone-bezel: light-dark(var(--phone-bezel-light), var(--phone-bezel-dark));
     --glass-bg: light-dark(var(--glass-bg-light), var(--glass-bg-dark));
     --glass-pill: light-dark(var(--glass-pill-light), var(--glass-pill-dark));
+    --glass-pill-hover: light-dark(var(--glass-pill-hover-light), var(--glass-pill-hover-dark));
+    --glass-bar: light-dark(var(--glass-bar-light), var(--glass-bar-dark));
+    --glass-thumb: light-dark(var(--glass-thumb-light), var(--glass-thumb-dark));
     --glass-rim: light-dark(var(--glass-rim-light), var(--glass-rim-dark));
+    --glass-rim-strong: light-dark(var(--glass-rim-strong-light), var(--glass-rim-strong-dark));
 
     --svg-surface: light-dark(var(--svg-surface-light), var(--svg-surface-dark));
     --svg-card: light-dark(var(--svg-card-light), var(--svg-card-dark));
@@ -273,16 +351,30 @@ window.onerror = function () { document.documentElement.classList.remove("js"); 
   }
 }
 
-/* Reflect <meta name="color-scheme"> override onto CSS color-scheme and non-color shadow tokens */
+/* Reflect <meta name="color-scheme"> override onto CSS color-scheme and non-color optical tokens */
 :root:has(> head > meta[name="color-scheme"][content="dark"]) {
   color-scheme: dark;
   --phone-ring: var(--phone-ring-dark);
-  --glass-shadow: var(--glass-shadow-dark);
+  --ambient-glow: var(--ambient-glow-dark);
+  --glass-blur: blur(24px) saturate(185%) brightness(1.08);
+  --glass-blur-pill: blur(24px) saturate(190%) brightness(1.10);
+  --glass-sheen: var(--glass-sheen-dark);
+  --glass-shadow-bar: var(--glass-shadow-bar-dark);
+  --glass-shadow-pill: var(--glass-shadow-pill-dark);
+  --glass-thumb-shadow: var(--glass-thumb-shadow-dark);
+  --frame-shadow: var(--frame-shadow-dark);
 }
 :root:has(> head > meta[name="color-scheme"][content="light"]) {
   color-scheme: light;
   --phone-ring: var(--phone-ring-light);
-  --glass-shadow: var(--glass-shadow-light);
+  --ambient-glow: var(--ambient-glow-light);
+  --glass-blur: blur(22px) saturate(190%) brightness(1.01);
+  --glass-blur-pill: blur(24px) saturate(196%) brightness(1.01);
+  --glass-sheen: var(--glass-sheen-light);
+  --glass-shadow-bar: var(--glass-shadow-bar-light);
+  --glass-shadow-pill: var(--glass-shadow-pill-light);
+  --glass-thumb-shadow: var(--glass-thumb-shadow-light);
+  --frame-shadow: var(--frame-shadow-light);
 }
 
 @supports not (color: light-dark(white, black)) {
@@ -291,10 +383,11 @@ window.onerror = function () { document.documentElement.classList.remove("js"); 
     --line: var(--line-dark); --line-2: var(--line-2-dark);
     --fg: var(--fg-dark); --fg-2: var(--fg-2-dark); --fg-3: var(--fg-3-dark);
     --accent: var(--accent-dark); --on-accent: var(--on-accent-dark);
-    --paw: var(--paw-dark); --paw-soft: var(--paw-soft-dark);
-    --ok: var(--ok-dark); --attn: var(--attn-dark);
+    --paw: var(--paw-dark); --ok: var(--ok-dark); --attn: var(--attn-dark);
     --frame-border: var(--frame-border-dark); --phone-bezel: var(--phone-bezel-dark);
-    --glass-bg: var(--glass-bg-dark); --glass-pill: var(--glass-pill-dark); --glass-rim: var(--glass-rim-dark);
+    --glass-bg: var(--glass-bg-dark); --glass-pill: var(--glass-pill-dark); --glass-pill-hover: var(--glass-pill-hover-dark);
+    --glass-bar: var(--glass-bar-dark); --glass-thumb: var(--glass-thumb-dark);
+    --glass-rim: var(--glass-rim-dark); --glass-rim-strong: var(--glass-rim-strong-dark);
     --svg-surface: var(--svg-surface-dark); --svg-card: var(--svg-card-dark); --svg-card-muted: var(--svg-card-muted-dark);
     --svg-line: var(--svg-line-dark); --svg-line-2: var(--svg-line-2-dark);
     --svg-fg: var(--svg-fg-dark); --svg-fg-2: var(--svg-fg-2-dark); --svg-fg-3: var(--svg-fg-3-dark);
@@ -309,10 +402,11 @@ window.onerror = function () { document.documentElement.classList.remove("js"); 
     --line: var(--line-light); --line-2: var(--line-2-light);
     --fg: var(--fg-light); --fg-2: var(--fg-2-light); --fg-3: var(--fg-3-light);
     --accent: var(--accent-light); --on-accent: var(--on-accent-light);
-    --paw: var(--paw-light); --paw-soft: var(--paw-soft-light);
-    --ok: var(--ok-light); --attn: var(--attn-light);
+    --paw: var(--paw-light); --ok: var(--ok-light); --attn: var(--attn-light);
     --frame-border: var(--frame-border-light); --phone-bezel: var(--phone-bezel-light);
-    --glass-bg: var(--glass-bg-light); --glass-pill: var(--glass-pill-light); --glass-rim: var(--glass-rim-light);
+    --glass-bg: var(--glass-bg-light); --glass-pill: var(--glass-pill-light); --glass-pill-hover: var(--glass-pill-hover-light);
+    --glass-bar: var(--glass-bar-light); --glass-thumb: var(--glass-thumb-light);
+    --glass-rim: var(--glass-rim-light); --glass-rim-strong: var(--glass-rim-strong-light);
     --svg-surface: var(--svg-surface-light); --svg-card: var(--svg-card-light); --svg-card-muted: var(--svg-card-muted-light);
     --svg-line: var(--svg-line-light); --svg-line-2: var(--svg-line-2-light);
     --svg-fg: var(--svg-fg-light); --svg-fg-2: var(--svg-fg-2-light); --svg-fg-3: var(--svg-fg-3-light);
@@ -324,7 +418,7 @@ window.onerror = function () { document.documentElement.classList.remove("js"); 
   }
 }
 
-/* Non-color media & toggle icon branching (no JS required for system default) */
+/* Non-color media & toggle icon branching (works with zero JS for system default) */
 .only-dark, .ic-to-light { display: none; }
 .only-light, .ic-to-dark { display: block; }
 @media (prefers-color-scheme: dark) {
@@ -352,11 +446,14 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   scroll-behavior: smooth;
-  scroll-padding-top: calc(78px + env(safe-area-inset-top, 0px));
+  scroll-padding-top: calc(86px + env(safe-area-inset-top, 0px));
 }
 body {
   margin: 0;
-  background: var(--bg);
+  background-color: var(--bg);
+  background-image: var(--ambient-glow);
+  background-repeat: no-repeat;
+  background-size: 100% 960px;
   color: var(--fg);
   font: 0.9375rem/1.68 var(--sans);
   font-variant-numeric: tabular-nums;
@@ -420,31 +517,49 @@ p, li { text-wrap: pretty; }
   vertical-align: -2px;
 }
 
-/* Sticky Liquid-Glass Header */
+/* Floating Liquid Glass Header Capsule */
 header.top {
-  position: sticky; top: 0; z-index: 30;
-  padding-top: env(safe-area-inset-top, 0px);
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: saturate(180%) blur(18px);
-  backdrop-filter: saturate(180%) blur(18px);
-  border-bottom: 1px solid transparent;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  padding-bottom: 4px;
+  pointer-events: none;
+}
+header.top .wrap {
+  pointer-events: none;
+}
+.nav-island {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-block-size: 52px;
+  padding: 6px 8px 6px 16px;
+  border-radius: 999px;
+  background-color: var(--glass-bg);
+  background-image: var(--glass-sheen);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-rim);
+  box-shadow: var(--glass-shadow-bar);
   transition: border-color .18s ease, background-color .18s ease;
 }
-header.top.scrolled { border-bottom-color: var(--line); }
-header.top .wrap {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 14px; min-block-size: 60px; padding-block: 8px;
+header.top.scrolled .nav-island {
+  border-color: var(--glass-rim-strong);
 }
+
 .brand {
   display: inline-flex; align-items: center; gap: 9px;
   font-weight: 650; font-size: 0.96875rem; letter-spacing: -.018em;
   text-decoration: none; flex: none; min-block-size: var(--target-size);
 }
 .brand-mark { width: 24px; height: 24px; border-radius: 6px; }
-.brand-paw { width: 12px; height: 12px; margin-inline-start: -3px; opacity: .9; }
+.brand-paw { width: 12px; height: 12px; margin-inline-start: -3px; opacity: .92; }
 
 nav.primary {
-  display: flex; align-items: center; gap: 22px; min-inline-size: 0;
+  display: flex; align-items: center; gap: 20px; min-inline-size: 0;
 }
 nav.primary a {
   display: inline-flex; align-items: center;
@@ -464,14 +579,17 @@ nav.primary a:hover { color: var(--fg); }
   min-inline-size: max(32px, var(--target-size));
   padding: 4px 11px; border-radius: 999px;
   border: 1px solid var(--glass-rim);
-  background: var(--glass-pill);
-  box-shadow: var(--glass-shadow);
+  background-color: var(--glass-pill);
+  background-image: var(--glass-sheen);
+  -webkit-backdrop-filter: var(--glass-blur-pill);
+  backdrop-filter: var(--glass-blur-pill);
+  box-shadow: var(--glass-shadow-pill);
   color: var(--fg-2);
   font: 500 0.78rem/1 var(--sans);
   cursor: pointer;
   transition: background-color .15s ease, color .15s ease, border-color .15s ease;
 }
-.ctrl:hover { background: var(--bg-3); color: var(--fg); border-color: var(--line-2); }
+.ctrl:hover { background-color: var(--glass-pill-hover); color: var(--fg); border-color: var(--glass-rim-strong); }
 .lang-btn .sep { opacity: .38; margin-inline: 1px; }
 .lang-btn[data-lang="en"] .lang-en,
 .lang-btn[data-lang="zh"] .lang-zh { color: var(--fg); font-weight: 620; }
@@ -484,25 +602,30 @@ nav.primary a:hover { color: var(--fg); }
   stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
 }
 
-/* Buttons */
+/* Buttons (Liquid Glass secondary pill + crisp primary solid) */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   text-decoration: none; font-size: 0.90625rem; font-weight: 560;
   padding: 10px 21px; min-block-size: 44px; border-radius: 999px;
-  border: 1px solid var(--line-2); color: var(--fg);
-  background: var(--glass-pill);
-  box-shadow: var(--glass-shadow);
+  border: 1px solid var(--glass-rim-strong); color: var(--fg);
+  background-color: var(--glass-pill);
+  background-image: var(--glass-sheen);
+  -webkit-backdrop-filter: var(--glass-blur-pill);
+  backdrop-filter: var(--glass-blur-pill);
+  box-shadow: var(--glass-shadow-pill);
   transition: background-color .15s ease, border-color .15s ease, opacity .15s ease;
 }
-.btn:hover { background: var(--bg-3); border-color: var(--fg-3); }
+.btn:hover { background-color: var(--glass-pill-hover); border-color: var(--fg-3); }
 .btn.primary {
   background: var(--accent); color: var(--on-accent);
   border-color: var(--accent); box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 .btn.primary:hover { background: var(--accent); opacity: .88; }
 .btn.ghost {
-  background: transparent; box-shadow: none; border-color: var(--line);
-  color: var(--fg-2);
+  background: transparent; background-image: none; box-shadow: none;
+  border-color: var(--line); color: var(--fg-2);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 .btn.ghost:hover { background: var(--bg-2); color: var(--fg); border-color: var(--line-2); }
 .btn svg { width: 15px; height: 15px; flex: none; }
@@ -510,15 +633,18 @@ nav.primary a:hover { color: var(--fg); }
 
 /* Hero */
 .hero {
-  padding: 58px 0 24px;
+  padding: 46px 0 24px;
   text-align: center;
 }
 .eyebrow {
   display: inline-flex; align-items: center; gap: 8px;
-  padding: 5px 14px 5px 11px; border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--glass-pill);
-  box-shadow: var(--glass-shadow);
+  padding: 6px 15px 6px 12px; border-radius: 999px;
+  border: 1px solid var(--glass-rim);
+  background-color: var(--glass-pill);
+  background-image: var(--glass-sheen);
+  -webkit-backdrop-filter: var(--glass-blur-pill);
+  backdrop-filter: var(--glass-blur-pill);
+  box-shadow: var(--glass-shadow-pill);
   font-size: 0.8125rem; font-weight: 500; color: var(--fg-2);
 }
 h1 {
@@ -540,13 +666,13 @@ h1:focus { outline: none; }
 }
 .cta {
   display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;
-  margin-top: 28px;
+  margin-top: 26px;
 }
 
 /* Monochrome OS & Engine Proof Strip */
 .meta-strip {
   display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
-  gap: 10px 22px; margin-top: 24px;
+  gap: 10px 22px; margin-top: 22px;
   font-size: 0.8125rem; color: var(--fg-3);
 }
 .os-list {
@@ -568,69 +694,106 @@ h1:focus { outline: none; }
   color: var(--fg-3); letter-spacing: .005em;
 }
 
-/* Hero Showcase Frame */
+/* Hero Liquid Glass Showcase Stage — real v0.5.5 Liquid Glass screenshots + interactive glass switcher */
 .stage {
   position: relative;
-  margin: 46px auto 0;
-  max-width: 1060px;
-  padding-inline-end: 48px;
-  padding-bottom: 36px;
+  margin: 44px auto 0;
+  max-width: 1072px;
+  padding-inline-end: 46px;
+  padding-bottom: 34px;
 }
 .frame {
-  border-radius: 16px; overflow: hidden;
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
   border: 1px solid var(--frame-border);
-  background: var(--bg);
-}
-.frame .bar {
-  display: flex; align-items: center; gap: 7px;
-  min-block-size: 38px; padding: 6px 12px 6px 15px;
-  border-bottom: 1px solid var(--line);
   background: var(--bg-2);
+  box-shadow: var(--frame-shadow);
 }
-.frame .bar i {
+.frame-bar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-block-size: 46px;
+  padding: 6px 12px 6px 16px;
+  border-bottom: 1px solid var(--glass-rim);
+  background-color: var(--glass-bar);
+  background-image: var(--glass-sheen);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22);
+}
+.bar-left {
+  display: inline-flex; align-items: center; gap: 7px; min-inline-size: 0;
+}
+.bar-dots {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+}
+.bar-dots i {
   width: 9px; height: 9px; border-radius: 50%;
   border: 1px solid var(--line-2); flex: none;
 }
-.frame .bar .bar-title {
+.bar-title {
   margin-inline-start: 6px;
   font-size: 0.75rem; color: var(--fg-3); font-family: var(--mono);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.media-toggle {
-  margin-inline-start: auto;
+
+/* Liquid Glass Segmented Switcher inside Hero Bar */
+.stage-seg {
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 3px; border-radius: 999px;
+  border: 1px solid var(--glass-rim);
+  background-color: var(--glass-pill);
+  -webkit-backdrop-filter: var(--glass-blur-pill);
+  backdrop-filter: var(--glass-blur-pill);
+  box-shadow: var(--glass-shadow-pill);
+  flex: none;
+}
+.stage-seg button {
+  appearance: none; border: 1px solid transparent; background: transparent;
+  padding: 5px 12px; border-radius: 999px; cursor: pointer;
+  font: 500 0.75rem/1.1 var(--sans); color: var(--fg-2);
+  white-space: nowrap;
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease;
+}
+.stage-seg button:hover { color: var(--fg); }
+.stage-seg button[aria-selected="true"] {
+  color: var(--fg);
+  background-color: var(--glass-thumb);
+  border-color: var(--glass-rim);
+  box-shadow: var(--glass-thumb-shadow);
+}
+.stage-live-link {
   display: inline-flex; align-items: center; gap: 5px;
-  min-block-size: 26px; padding: 3px 11px;
-  border-radius: 999px; border: 1px solid var(--line-2);
-  background: var(--bg); color: var(--fg-2);
-  font: 500 0.72rem/1 var(--sans); cursor: pointer;
-  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+  padding: 5px 12px; border-radius: 999px;
+  border: 1px solid var(--glass-rim);
+  background-color: var(--glass-pill);
+  background-image: var(--glass-sheen);
+  box-shadow: var(--glass-shadow-pill);
+  font: 500 0.74rem/1.1 var(--sans); color: var(--fg-2);
+  text-decoration: none; white-space: nowrap; flex: none;
+  transition: color .15s ease, background-color .15s ease, border-color .15s ease;
 }
-.media-toggle:hover { background: var(--bg-3); border-color: var(--fg-3); color: var(--fg); }
-.media-toggle svg { width: 11px; height: 11px; flex: none; }
-.media-toggle [hidden] { display: none; }
-@media (pointer: coarse) {
-  .media-toggle { min-block-size: 34px; padding: 5px 12px; }
-}
+.stage-live-link:hover { color: var(--fg); background-color: var(--glass-pill-hover); border-color: var(--glass-rim-strong); text-decoration: none; }
+
 .stage-media { position: relative; background: var(--bg-2); }
-.stage-media video,
-.stage-media img {
+.stage-slide { display: none; }
+.stage-slide.active { display: block; }
+.stage-slide img {
   width: 100%; aspect-ratio: 16 / 9;
   object-fit: cover; object-position: top;
 }
-.stage-dark-still { display: none; }
-@media (prefers-color-scheme: dark) {
-  :root:has(> head > meta[name="color-scheme"][content="light dark"]) .stage:not(.playing-video) #hero-video { display: none; }
-  :root:has(> head > meta[name="color-scheme"][content="light dark"]) .stage:not(.playing-video) .stage-dark-still { display: block; }
-}
-:root:has(> head > meta[name="color-scheme"][content="dark"]) .stage:not(.playing-video) #hero-video { display: none; }
-:root:has(> head > meta[name="color-scheme"][content="dark"]) .stage:not(.playing-video) .stage-dark-still { display: block; }
+
 .stage-phone {
-  color-scheme: only dark;
-  position: absolute; inset-inline-end: 0; inset-block-end: 0; z-index: 2;
-  width: 192px; border-radius: 30px;
+  position: absolute; inset-inline-end: 0; inset-block-end: 0; z-index: 3;
+  width: 196px; border-radius: 32px;
   border: 5px solid var(--phone-bezel);
   box-shadow: var(--phone-ring);
-  overflow: hidden; background: var(--bg-dark);
+  overflow: hidden; background: var(--bg);
 }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   .stage-phone { transition: transform .28s cubic-bezier(.22, 1, .36, 1); }
@@ -685,7 +848,7 @@ h2 {
 }
 .diagram-svg .d-mono { font-family: var(--mono); }
 
-/* 8-Pillar Hairline Capabilities Grid (zero rainbow borders, zero nested boxes) */
+/* 8-Pillar Hairline Capabilities Grid */
 .cap-grid {
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px;
   background: var(--line); border: 1px solid var(--line);
@@ -743,18 +906,45 @@ h2 {
   width: 5px; height: 5px; border-radius: 50%; background: var(--fg-3);
 }
 .shot {
-  border-radius: 14px; overflow: hidden;
+  border-radius: 16px; overflow: hidden;
   border: 1px solid var(--frame-border);
   background: var(--bg-2);
+  box-shadow: var(--frame-shadow);
 }
 .shot img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; }
-.duo { display: flex; gap: 20px; justify-content: center; align-items: flex-start; }
+
+/* Mobile 3-Island Liquid Glass Showcase Duo */
+.duo-stage {
+  position: relative;
+  padding: 28px 22px 24px;
+  border-radius: 18px;
+  border: 1px solid var(--glass-rim);
+  background-color: var(--bg-2);
+  background-image: var(--ambient-glow);
+  overflow: hidden;
+}
+.duo { display: flex; gap: 20px; justify-content: center; align-items: flex-start; position: relative; z-index: 1; }
 .duo .phone-card {
-  width: 47%; max-width: 244px;
-  border-radius: 30px; border: 5px solid var(--phone-bezel);
+  width: 47%; max-width: 248px;
+  border-radius: 32px; border: 5px solid var(--phone-bezel);
   box-shadow: var(--phone-ring); overflow: hidden; background: var(--bg);
 }
 .duo .phone-card img { width: 100%; aspect-ratio: 390 / 844; object-fit: cover; object-position: top; }
+.duo-caption {
+  display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;
+  margin-top: 18px;
+}
+.glass-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 12px; border-radius: 999px;
+  border: 1px solid var(--glass-rim);
+  background-color: var(--glass-pill);
+  background-image: var(--glass-sheen);
+  -webkit-backdrop-filter: var(--glass-blur-pill);
+  backdrop-filter: var(--glass-blur-pill);
+  box-shadow: var(--glass-shadow-pill);
+  font-size: 0.75rem; font-weight: 500; color: var(--fg-2);
+}
 
 /* Architecture Facts Strip */
 .facts {
@@ -769,13 +959,18 @@ h2 {
 /* Quick Start Tabs (Modern Web Guidance: hidden="until-found" safe — no padding/border on [role="tabpanel"]) */
 .install {
   margin: 32px 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 14px; overflow: hidden;
+  border: 1px solid var(--glass-rim);
+  border-radius: 16px; overflow: hidden;
   background: var(--bg-2); text-align: left;
+  box-shadow: var(--glass-shadow-pill);
 }
 .tabs {
   display: flex; gap: 4px; padding: 6px 10px 0;
   border-bottom: 1px solid var(--line);
+  background-color: var(--glass-bar);
+  background-image: var(--glass-sheen);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
   overflow-x: auto;
   scroll-snap-type: inline proximity;
   scroll-padding-inline: 2rem;
@@ -826,16 +1021,17 @@ h2 {
 .cmd pre::before { content: "$ "; color: var(--fg-3); }
 .cmd pre.multi::before { content: none; }
 .copy {
-  appearance: none; background: transparent; cursor: pointer; flex: none;
+  appearance: none; background-color: var(--glass-pill); cursor: pointer; flex: none;
   min-block-size: max(30px, var(--target-size));
   font: 500 0.78rem/1 var(--sans); color: var(--fg-2);
-  border: 1px solid var(--line-2); border-radius: 8px; padding: 4px 12px;
+  border: 1px solid var(--glass-rim); border-radius: 999px; padding: 4px 12px;
+  box-shadow: var(--glass-shadow-pill);
   transition: background-color .15s ease, color .15s ease, border-color .15s ease;
 }
-.copy:hover { color: var(--fg); background: var(--bg-3); }
+.copy:hover { color: var(--fg); background-color: var(--glass-pill-hover); border-color: var(--glass-rim-strong); }
 .copy.done { color: var(--ok); border-color: currentColor; }
 
-.note { font-size: 0.8125rem; color: var(--fg-3); margin: 14px 2px 0; }
+.note { font-size: 0.8125rem; color: var(--fg-3); margin: 14px 2px 0; text-align: center; }
 .steps {
   list-style: none; padding: 0; margin: 26px 0 0; counter-reset: s;
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px;
@@ -858,7 +1054,11 @@ h2 {
 /* Final CTA & Footer */
 .final {
   margin: 100px 0 0; padding: 56px 28px;
-  border-radius: 18px; background: var(--bg-2); border: 1px solid var(--line);
+  border-radius: 20px;
+  background-color: var(--glass-bar);
+  background-image: var(--glass-sheen);
+  border: 1px solid var(--glass-rim);
+  box-shadow: var(--glass-shadow-bar);
   text-align: center;
 }
 .final h2 { margin-bottom: 12px; }
@@ -891,11 +1091,15 @@ footer a:hover { color: var(--fg); text-decoration: underline; }
   html { scroll-behavior: auto; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  header.top { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .ctrl, .eyebrow, .btn { background: var(--bg-2); }
+  .nav-island, .frame-bar, .stage-seg, .stage-live-link, .eyebrow, .ctrl, .btn:not(.primary):not(.ghost), .glass-chip, .tabs, .final {
+    background-color: var(--bg-2);
+    background-image: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 @media (forced-colors: active) {
-  .btn, .ctrl, .frame, .shot, .cap-grid, .loop, .facts, .install, .steps, .final {
+  .nav-island, .btn, .ctrl, .frame, .shot, .stage-seg, .stage-seg button[aria-selected="true"], .cap-grid, .loop, .facts, .install, .steps, .final, .glass-chip {
     border: 1px solid CanvasText;
     box-shadow: none;
   }
@@ -913,22 +1117,32 @@ footer a:hover { color: var(--fg); text-decoration: underline; }
   .spotlight.flip .text { order: 0; }
   .steps { grid-template-columns: 1fr; }
   .stage { padding-inline-end: 24px; padding-bottom: 24px; }
-  .stage-phone { width: 146px; border-width: 4px; border-radius: 24px; }
+  .stage-phone { width: 148px; border-width: 4px; border-radius: 26px; }
+  .bar-title { display: none; }
 }
 @media (max-width: 640px) {
-  .wrap { padding-inline: max(16px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); }
+  .wrap { padding-inline: max(14px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); }
+  header.top { padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
+  .nav-island { padding: 5px 6px 5px 12px; min-block-size: 46px; gap: 8px; }
   nav.primary a.hide-s { display: none; }
-  nav.primary { gap: 12px; }
-  .ctrl { padding: 4px 9px; font-size: 0.75rem; }
-  .hero { padding: 36px 0 14px; }
+  nav.primary { gap: 10px; }
+  .ctrl { padding: 4px 8px; font-size: 0.74rem; }
+  .hero { padding: 28px 0 14px; }
   h1 { font-size: clamp(1.52rem, 5.7vw, 2.15rem); }
   .strip-sep { display: none; }
-  .stage { margin-top: 30px; padding-inline-end: 0; padding-bottom: 0; }
+  .stage { margin-top: 28px; padding-inline-end: 0; padding-bottom: 0; }
+  .frame { border-radius: 14px; }
+  .frame-bar { padding: 6px 8px; gap: 6px; flex-wrap: nowrap; }
+  .bar-left { display: none; }
+  .stage-seg { flex: 1; justify-content: space-between; min-inline-size: 0; }
+  .stage-seg button { flex: 1; padding: 5px 6px; font-size: 0.72rem; }
+  .stage-live-link { display: none; }
   .stage-phone { display: none; }
   section { padding-top: 72px; }
   .cap-grid { grid-template-columns: 1fr; }
   .facts { grid-template-columns: 1fr; }
-  .duo { gap: 12px; }
+  .duo-stage { padding: 18px 12px 16px; }
+  .duo { gap: 10px; }
   .duo .phone-card { width: 48%; border-width: 4px; border-radius: 22px; }
   .final { padding: 40px 18px; margin-top: 72px; }
   footer .wrap { flex-direction: column; align-items: flex-start; gap: 12px; }
@@ -940,31 +1154,34 @@ footer a:hover { color: var(--fg); text-decoration: underline; }
 
 <header class="top" id="top">
   <div class="wrap">
-    <a class="brand" href="./">
-      <img class="brand-mark" src="icon.svg" width="24" height="24" alt="">
-      <span>Collie</span>
-      <svg class="paw brand-paw" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-16 12 12)"><ellipse cx="4.1" cy="11.5" rx="2.1" ry="2.55" transform="rotate(-16 4.1 11.5)"/><ellipse cx="8.7" cy="6.2" rx="2.1" ry="2.65" transform="rotate(-6 8.7 6.2)"/><ellipse cx="15.3" cy="6.2" rx="2.1" ry="2.65" transform="rotate(6 15.3 6.2)"/><ellipse cx="19.9" cy="11.5" rx="2.1" ry="2.55" transform="rotate(16 19.9 11.5)"/><path d="M12 11.5c2.6 0 5.3 2.4 5.6 5.1.25 2.1-1.25 3.6-3.4 3.6h-4.4c-2.15 0-3.65-1.5-3.4-3.6.3-2.7 3-5.1 5.6-5.1Z"/></g></svg>
-    </a>
-    <nav class="primary" aria-label="Primary" data-i18n-aria="nav_label">
-      <a class="hide-s" href="#model" data-i18n="nav_model">How it works</a>
-      <a class="hide-s" href="#capabilities" data-i18n="nav_capabilities">Capabilities</a>
-      <a class="hide-s" href="#arch" data-i18n="nav_arch">Architecture</a>
-      <a href="#install" data-i18n="nav_install">Install</a>
-      <a href="https://github.com/lihuanyu0w0/collie">GitHub</a>
-      <div class="controls">
-        <button type="button" class="ctrl lang-btn" id="lang-toggle" data-lang="en" aria-label="EN / 中文 — Switch to Chinese"><span class="lang-en" lang="en">EN</span><span class="sep" aria-hidden="true">/</span><span class="lang-zh" lang="zh-CN">中文</span></button>
-        <button type="button" class="ctrl theme-btn" id="theme-toggle">
-          <span class="ic-to-dark">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.7 6.7 0 0 0 9.8 9.8z"/></svg>
-            <span class="visually-hidden" data-i18n="theme_to_dark">Switch to dark theme</span>
-          </span>
-          <span class="ic-to-light">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-            <span class="visually-hidden" data-i18n="theme_to_light">Switch to light theme</span>
-          </span>
-        </button>
-      </div>
-    </nav>
+    <div class="nav-island">
+      <a class="brand" href="./">
+        <img class="brand-mark" src="icon.svg" width="24" height="24" alt="">
+        <span>Collie</span>
+        <svg class="paw brand-paw" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-16 12 12)"><ellipse cx="4.1" cy="11.5" rx="2.1" ry="2.55" transform="rotate(-16 4.1 11.5)"/><ellipse cx="8.7" cy="6.2" rx="2.1" ry="2.65" transform="rotate(-6 8.7 6.2)"/><ellipse cx="15.3" cy="6.2" rx="2.1" ry="2.65" transform="rotate(6 15.3 6.2)"/><ellipse cx="19.9" cy="11.5" rx="2.1" ry="2.55" transform="rotate(16 19.9 11.5)"/><path d="M12 11.5c2.6 0 5.3 2.4 5.6 5.1.25 2.1-1.25 3.6-3.4 3.6h-4.4c-2.15 0-3.65-1.5-3.4-3.6.3-2.7 3-5.1 5.6-5.1Z"/></g></svg>
+      </a>
+      <nav class="primary" aria-label="Primary" data-i18n-aria="nav_label">
+        <a class="hide-s" href="#model" data-i18n="nav_model">How it works</a>
+        <a class="hide-s" href="#capabilities" data-i18n="nav_capabilities">Capabilities</a>
+        <a class="hide-s" href="#workflow" data-i18n="nav_glass">Liquid Glass</a>
+        <a class="hide-s" href="#arch" data-i18n="nav_arch">Architecture</a>
+        <a href="#install" data-i18n="nav_install">Install</a>
+        <a href="https://github.com/lihuanyu0w0/collie">GitHub</a>
+        <div class="controls">
+          <button type="button" class="ctrl lang-btn" id="lang-toggle" data-lang="en" aria-label="EN / 中文 — Switch to Chinese"><span class="lang-en" lang="en">EN</span><span class="sep" aria-hidden="true">/</span><span class="lang-zh" lang="zh-CN">中文</span></button>
+          <button type="button" class="ctrl theme-btn" id="theme-toggle">
+            <span class="ic-to-dark">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.7 6.7 0 0 0 9.8 9.8z"/></svg>
+              <span class="visually-hidden" data-i18n="theme_to_dark">Switch to dark theme</span>
+            </span>
+            <span class="ic-to-light">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+              <span class="visually-hidden" data-i18n="theme_to_light">Switch to light theme</span>
+            </span>
+          </button>
+        </div>
+      </nav>
+    </div>
   </div>
 </header>
 
@@ -973,11 +1190,11 @@ footer a:hover { color: var(--fg); text-decoration: underline; }
   <div class="wrap hero">
     <div class="eyebrow">
       <svg class="paw" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-16 12 12)"><ellipse cx="4.1" cy="11.5" rx="2.1" ry="2.55" transform="rotate(-16 4.1 11.5)"/><ellipse cx="8.7" cy="6.2" rx="2.1" ry="2.65" transform="rotate(-6 8.7 6.2)"/><ellipse cx="15.3" cy="6.2" rx="2.1" ry="2.65" transform="rotate(6 15.3 6.2)"/><ellipse cx="19.9" cy="11.5" rx="2.1" ry="2.55" transform="rotate(16 19.9 11.5)"/><path d="M12 11.5c2.6 0 5.3 2.4 5.6 5.1.25 2.1-1.25 3.6-3.4 3.6h-4.4c-2.15 0-3.65-1.5-3.4-3.6.3-2.7 3-5.1 5.6-5.1Z"/></g></svg>
-      <span data-i18n="hero_eyebrow">Open-Source · Self-Hosted · v0.5.4</span>
+      <span data-i18n="hero_eyebrow">Open-Source · Self-Hosted · v0.5.4 · Liquid Glass</span>
     </div>
     <h1 id="content" tabindex="-1" data-i18n-html="hero_h1">Collie · <span class="nw">Your Personal</span> <span class="nw">Super Agent</span></h1>
     <p class="hero-subline" data-i18n-html="hero_subline">One main chat. An async agent team. A glanceable Notebook.</p>
-    <p class="lede" data-i18n="hero_lede">Coordinate Claude Code, Codex, Antigravity, Cursor, Doubao, Pi, Oh My Pi, and custom ACP/TUI engines across Macs, Linux devboxes, and WSL2 from a single calm Web/PWA workspace—quiet by default, surfaced only when your decision matters.</p>
+    <p class="lede" data-i18n="hero_lede">Coordinate Claude Code, Codex, Antigravity, Cursor, Doubao, Pi, Oh My Pi, and local ACP/TUI engines across Macs, Linux, and WSL2 in one calm Liquid Glass workspace—quiet by default, lit only when your decision matters.</p>
 
     <div class="cta">
       <a class="btn primary" href="demo/">
@@ -995,47 +1212,55 @@ footer a:hover { color: var(--fg); text-decoration: underline; }
     <div class="meta-strip">
       <div class="os-list" aria-label="Supported operating systems" data-i18n-aria="os_aria">
         <span class="os-item">
-          <!-- Monochrome SVG line-art Apple / macOS icon -->
           <svg class="os-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 3.2c-.8 1-1.9 1.6-3 1.5-.1-1.1.5-2.2 1.2-3 .8-.9 2-1.4 3-1.4.1 1.1-.3 2.1-1.2 2.9z" transform="translate(0 2)"/><path d="M18.6 15.8c-.6 1.4-1.4 2.7-2.4 3.8-.9 1-1.8 1.4-2.8 1.4-1 0-1.5-.6-2.7-.6-1.2 0-1.8.6-2.7.6-1 0-1.9-.5-2.8-1.5-1.9-2.1-3.1-5.6-2.2-8.7.6-2.1 2.2-3.4 4-3.4 1.1 0 2.1.7 2.8.7.6 0 1.8-.8 3.2-.7 1.1.1 2.2.6 2.9 1.5-2.2 1.3-1.8 4.4.7 5.4z"/></svg>
           <span>macOS</span>
         </span>
         <span class="os-item">
-          <!-- Monochrome SVG line-art Linux terminal/shell icon -->
           <svg class="os-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7.5 9.5l3 2.5-3 2.5M12.5 14.5h4"/></svg>
           <span>Linux</span>
         </span>
         <span class="os-item">
-          <!-- Monochrome SVG line-art Windows / WSL2 grid icon -->
           <svg class="os-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.8l7-1v6.7H4zM12.5 4.6l7.5-1.1v8h-7.5zM4 13h7v6.3l-7-1zM12.5 13h7.5v7.5l-7.5-1z"/></svg>
           <span>Windows (WSL2)</span>
         </span>
       </div>
       <span class="strip-sep" aria-hidden="true"></span>
-      <span class="engine-line" data-i18n="meta_engines">Single Go binary · SQLite WAL · Pure Web PWA · Zero open ports</span>
+      <span class="engine-line" data-i18n="meta_engines">Single Go binary · Liquid Glass Web PWA · Zero open ports</span>
     </div>
 
-    <!-- Hero Showcase -->
+    <!-- Hero Real v0.5.5 Liquid Glass Interactive Showcase -->
     <div class="stage reveal" id="hero-stage">
       <div class="frame">
-        <div class="bar">
-          <i></i><i></i><i></i>
-          <span class="bar-title" data-i18n="stage_bar">collie · main chat &amp; glanceable notebook</span>
-          <button type="button" class="media-toggle" id="hero-video-toggle" aria-controls="hero-video" aria-label="Pause looping demo video">
-            <svg class="ic-pause" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3" y="2.5" width="3.5" height="11" rx="1"/><rect x="9.5" y="2.5" width="3.5" height="11" rx="1"/></svg>
-            <svg class="ic-play" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" hidden><path d="M4 2.8v10.4L13 8z"/></svg>
-            <span class="media-toggle-label" data-i18n="video_pause">Pause</span>
-          </button>
+        <div class="frame-bar">
+          <div class="bar-left">
+            <span class="bar-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="bar-title" data-i18n="stage_bar">collie · liquid glass workspace</span>
+          </div>
+          <div class="stage-seg" role="tablist" aria-label="Workspace preview views" data-i18n-aria="stage_tabs_aria">
+            <button type="button" role="tab" id="stage-tab-main" aria-selected="true" data-stage-view="main" data-i18n="stage_tab_main">Main &amp; Notebook</button>
+            <button type="button" role="tab" id="stage-tab-today" aria-selected="false" tabindex="-1" data-stage-view="today" data-i18n="stage_tab_today">Today</button>
+            <button type="button" role="tab" id="stage-tab-worker" aria-selected="false" tabindex="-1" data-stage-view="worker" data-i18n="stage_tab_worker">Worker Drawer</button>
+          </div>
+          <a class="stage-live-link" href="demo/" data-i18n="stage_live">Interactive Demo →</a>
         </div>
-        <div class="stage-media" id="hero-media">
-          <img class="stage-dark-still" src="img/hero-dark.png" width="1920" height="1080" fetchpriority="high" alt="Collie workspace in dark mode showing single main chat, glanceable Notebook, external quote strip, and one-tap decision buttons" data-i18n-alt="hero_img_alt">
-          <video id="hero-video" autoplay muted loop playsinline preload="metadata" poster="img/hero-light.png" width="1440" height="810" aria-label="Collie workspace walkthrough showing single main chat, decision receipts, inline citations, Notebook, personal timeline search, and multi-hub switching" data-i18n-aria="hero_img_alt">
-            <source src="img/hero-demo.mp4" type="video/mp4">
-            <img src="img/hero-light.png" width="1920" height="1080" fetchpriority="high" alt="Collie workspace showing single main chat, glanceable Notebook, and one-tap decision cards" data-i18n-alt="hero_img_alt">
-          </video>
+        <div class="stage-media">
+          <div class="stage-slide active" role="tabpanel" aria-labelledby="stage-tab-main" data-stage-panel="main">
+            <img class="only-light" src="img/hero-light.png" width="2832" height="1593" fetchpriority="high" alt="Collie v0.5.5 Liquid Glass desktop workspace in light mode: translucent topbar topic capsules, minimal inline jump pill, thick frosted floating Notebook, and refractive composer" data-i18n-alt="hero_img_alt">
+            <img class="only-dark" src="img/hero-dark.png" width="2832" height="1593" fetchpriority="high" alt="Collie v0.5.5 Liquid Glass desktop workspace in dark mode: translucent topbar topic capsules, minimal inline jump pill, thick frosted floating Notebook, and refractive composer" data-i18n-alt="hero_img_alt">
+          </div>
+          <div class="stage-slide" role="tabpanel" aria-labelledby="stage-tab-today" data-stage-panel="today" hidden>
+            <img class="only-light" src="img/today-light.png" width="2160" height="1350" loading="lazy" alt="Collie v0.5.5 Today daily digest in light mode with Liquid Glass topbar capsules and floating composer" data-i18n-alt="today_img_alt">
+            <img class="only-dark" src="img/today-dark.png" width="2160" height="1350" loading="lazy" alt="Collie v0.5.5 Today daily digest in dark mode with Liquid Glass topbar capsules and floating composer" data-i18n-alt="today_img_alt">
+          </div>
+          <div class="stage-slide" role="tabpanel" aria-labelledby="stage-tab-worker" data-stage-panel="worker" hidden>
+            <img class="only-light" src="img/agent-light.png" width="2160" height="1350" loading="lazy" alt="Collie v0.5.5 side-by-side Worker Drawer in light mode with parallel worker switcher beside Liquid Glass main chat" data-i18n-alt="f3_alt">
+            <img class="only-dark" src="img/agent-dark.png" width="2160" height="1350" loading="lazy" alt="Collie v0.5.5 side-by-side Worker Drawer in dark mode with parallel worker switcher beside Liquid Glass main chat" data-i18n-alt="f3_alt">
+          </div>
         </div>
       </div>
       <div class="stage-phone">
-        <img src="img/phone-decision-dark.png" width="780" height="1688" fetchpriority="high" decoding="async" alt="Mobile Collie PWA in dark mode showing external quote strip, inline citation pill, and one-tap decision buttons" data-i18n-alt="phone_decision_alt">
+        <img class="only-light" src="img/phone-decision-light.png" width="780" height="1688" fetchpriority="high" decoding="async" alt="Mobile Collie v0.5.5 PWA in light mode showing 3-island Liquid Glass topbar, inline citation, decision card, and translucent floating composer" data-i18n-alt="phone_decision_alt">
+        <img class="only-dark" src="img/phone-decision-dark.png" width="780" height="1688" fetchpriority="high" decoding="async" alt="Mobile Collie v0.5.5 PWA in dark mode showing 3-island Liquid Glass topbar, inline citation, decision card, and translucent floating composer" data-i18n-alt="phone_decision_alt">
       </div>
     </div>
   </div>
@@ -1080,12 +1305,10 @@ footer a:hover { color: var(--fg); text-decoration: underline; }
             </marker>
           </defs>
           <rect x="1" y="1" width="1038" height="498" rx="16" fill="var(--svg-surface)" stroke="var(--svg-line)" stroke-width="1"/>
-          <!-- Header -->
           <text x="28" y="34" font-size="15" font-weight="650" fill="var(--svg-fg)">Router × Async Crew × Notebook</text>
           <text x="1012" y="34" font-size="12" fill="var(--svg-fg-3)" text-anchor="end">Single-chat coordination · Quiet until your decision matters</text>
           <line x1="28" y1="54" x2="1012" y2="54" stroke="var(--svg-line)" stroke-width="1"/>
 
-          <!-- Upper Zone: Concept Comparison -->
           <rect x="28" y="72" width="466" height="132" rx="12" fill="var(--svg-card-muted)" stroke="var(--svg-line)" stroke-width="1"/>
           <rect x="46" y="88" width="114" height="22" rx="11" fill="var(--svg-card)" stroke="var(--svg-line-2)" stroke-width="0.9"/>
           <text x="103" y="103" font-size="11" font-weight="600" fill="var(--svg-fg-2)" text-anchor="middle">Multi-Terminal</text>
@@ -1105,12 +1328,10 @@ footer a:hover { color: var(--fg); text-decoration: underline; }
           <text x="564" y="159" font-size="12.5" fill="var(--svg-fg-2)">• Parallel workers across machines with stall self-heal</text>
           <text x="564" y="183" font-size="12.5" fill="var(--svg-fg-2)">• Notebook &amp; Today overview—3-line briefs &amp; tap picks</text>
 
-          <!-- Divider -->
           <line x1="28" y1="224" x2="1012" y2="224" stroke="var(--svg-line)" stroke-width="1"/>
           <rect x="434" y="213" width="172" height="22" rx="11" fill="var(--svg-surface)"/>
           <text x="520" y="228" font-size="11.5" font-weight="600" fill="var(--svg-fg-3)" text-anchor="middle">3-Stage Async Loop</text>
 
-          <!-- Lower Zone: 3-Stage Closed Loop -->
           <rect x="28" y="248" width="296" height="150" rx="12" fill="var(--sem-blue-bg)" stroke="var(--sem-blue-stroke)" stroke-width="1"/>
           <rect x="46" y="264" width="84" height="21" rx="10.5" fill="var(--sem-blue-pill)"/>
           <text x="88" y="278.5" font-size="11" font-weight="620" fill="var(--sem-blue-fg)" text-anchor="middle">01 Intake</text>
@@ -1135,19 +1356,16 @@ footer a:hover { color: var(--fg); text-decoration: underline; }
           <text x="734" y="353" font-size="12" fill="var(--svg-fg-2)">Progress rings, --check todos &amp; file tabs</text>
           <text x="734" y="374" font-size="12" fill="var(--svg-fg-2)">One-tap decisions or Tab --suggest next</text>
 
-          <!-- Smooth Cubic Bezier Connections -->
           <path d="M 324 323 C 338 314, 356 314, 369 323" fill="none" stroke="var(--svg-fg-3)" stroke-width="1.4" marker-end="url(#d1-arr-en)"/>
           <text x="347" y="307" class="d-mono" font-size="10.5" fill="var(--svg-fg-3)" text-anchor="middle">spawn</text>
 
           <path d="M 668 323 C 682 314, 700 314, 713 323" fill="none" stroke="var(--svg-fg-3)" stroke-width="1.4" marker-end="url(#d1-arr-en)"/>
           <text x="691" y="307" class="d-mono" font-size="10.5" fill="var(--svg-fg-3)" text-anchor="middle">report</text>
 
-          <!-- Return feedback Bezier loop -->
           <path d="M 864 398 C 864 438, 790 438, 520 438 C 250 438, 176 438, 176 401" fill="none" stroke="var(--sem-rose-line)" stroke-width="1.45" stroke-dasharray="5 4" marker-end="url(#d1-arr-rose-en)"/>
           <rect x="332" y="425" width="376" height="24" rx="12" fill="var(--sem-rose-bg)" stroke="var(--sem-rose-stroke)" stroke-width="1"/>
           <text x="520" y="441" font-size="11.2" font-weight="550" fill="var(--sem-rose-fg)" text-anchor="middle">Stall self-heal · Decision handoff · Nightly Dream loop</text>
 
-          <!-- Bottom Bracketed Dimension Annotation -->
           <text x="520" y="481" class="d-mono" font-size="11.2" fill="var(--svg-fg-3)" text-anchor="middle">[ Control: Single-Chat Router  ·  Execution: Cross-Machine Workers  ·  Awareness: Notebook &amp; Today ]</text>
         </svg>
 
@@ -1162,12 +1380,10 @@ footer a:hover { color: var(--fg); text-decoration: underline; }
             </marker>
           </defs>
           <rect x="1" y="1" width="1038" height="498" rx="16" fill="var(--svg-surface)" stroke="var(--svg-line)" stroke-width="1"/>
-          <!-- Header -->
           <text x="28" y="34" font-size="15" font-weight="650" fill="var(--svg-fg)">主路由 × 异步团队 × 小本本</text>
           <text x="1012" y="34" font-size="12" fill="var(--svg-fg-3)" text-anchor="end">单主对话协作机制 · 常态隐身，仅在需要拍板时轻亮</text>
           <line x1="28" y1="54" x2="1012" y2="54" stroke="var(--svg-line)" stroke-width="1"/>
 
-          <!-- Upper Zone: Concept Comparison -->
           <rect x="28" y="72" width="466" height="132" rx="12" fill="var(--svg-card-muted)" stroke="var(--svg-line)" stroke-width="1"/>
           <rect x="46" y="88" width="112" height="22" rx="11" fill="var(--svg-card)" stroke="var(--svg-line-2)" stroke-width="0.9"/>
           <text x="102" y="103" font-size="11" font-weight="600" fill="var(--svg-fg-2)" text-anchor="middle">传统多终端盯盘</text>
@@ -1187,12 +1403,10 @@ footer a:hover { color: var(--fg); text-decoration: underline; }
           <text x="564" y="159" font-size="12.5" fill="var(--svg-fg-2)">• 多 Worker 跨机并行推进，遇卡点先自动诊断换路</text>
           <text x="564" y="183" font-size="12.5" fill="var(--svg-fg-2)">• 小本本与 Today 零点击总览，只端 3 行结论与拍板键</text>
 
-          <!-- Divider -->
           <line x1="28" y1="224" x2="1012" y2="224" stroke="var(--svg-line)" stroke-width="1"/>
           <rect x="434" y="213" width="172" height="22" rx="11" fill="var(--svg-surface)"/>
           <text x="520" y="228" font-size="11.5" font-weight="600" fill="var(--svg-fg-3)" text-anchor="middle">三段式异步协作闭环</text>
 
-          <!-- Lower Zone: 3-Stage Closed Loop -->
           <rect x="28" y="248" width="296" height="150" rx="12" fill="var(--sem-blue-bg)" stroke="var(--sem-blue-stroke)" stroke-width="1"/>
           <rect x="46" y="264" width="84" height="21" rx="10.5" fill="var(--sem-blue-pill)"/>
           <text x="88" y="278.5" font-size="11" font-weight="620" fill="var(--sem-blue-fg)" text-anchor="middle">01 统一收口</text>
@@ -1217,19 +1431,16 @@ footer a:hover { color: var(--fg); text-decoration: underline; }
           <text x="734" y="353" font-size="12" fill="var(--svg-fg-2)">进度环、持久 --check 待办与文件页签</text>
           <text x="734" y="374" font-size="12" fill="var(--svg-fg-2)">一键拍板或 Tab 采纳 --suggest 续写</text>
 
-          <!-- Smooth Cubic Bezier Connections -->
           <path d="M 324 323 C 338 314, 356 314, 369 323" fill="none" stroke="var(--svg-fg-3)" stroke-width="1.4" marker-end="url(#d1-arr-zh)"/>
           <text x="347" y="307" class="d-mono" font-size="10.5" fill="var(--svg-fg-3)" text-anchor="middle">spawn</text>
 
           <path d="M 668 323 C 682 314, 700 314, 713 323" fill="none" stroke="var(--svg-fg-3)" stroke-width="1.4" marker-end="url(#d1-arr-zh)"/>
           <text x="691" y="307" class="d-mono" font-size="10.5" fill="var(--svg-fg-3)" text-anchor="middle">report</text>
 
-          <!-- Return feedback Bezier loop -->
           <path d="M 864 398 C 864 438, 790 438, 520 438 C 250 438, 176 438, 176 401" fill="none" stroke="var(--sem-rose-line)" stroke-width="1.45" stroke-dasharray="5 4" marker-end="url(#d1-arr-rose-zh)"/>
           <rect x="336" y="425" width="368" height="24" rx="12" fill="var(--sem-rose-bg)" stroke="var(--sem-rose-stroke)" stroke-width="1"/>
           <text x="520" y="441" font-size="11.2" font-weight="550" fill="var(--sem-rose-fg)" text-anchor="middle">卡点先自愈 · 拍板回流 · 长会话交接与夜间 Dream 闭环</text>
 
-          <!-- Bottom Bracketed Dimension Annotation -->
           <text x="520" y="481" class="d-mono" font-size="11.2" fill="var(--svg-fg-3)" text-anchor="middle">[ 控制面: 单主对话路由  ·  执行面: 跨机异步 Worker  ·  态势面: 小本本 &amp; Today ]</text>
         </svg>
       </div>
@@ -1242,7 +1453,7 @@ footer a:hover { color: var(--fg); text-decoration: underline; }
       <div class="sec-head center reveal">
         <p class="kicker" data-i18n="cap_kicker">Capabilities</p>
         <h2 data-i18n="cap_h2">Built for real multi-track engineering</h2>
-        <p class="sub" data-i18n="cap_sub">Every part of Collie stays modular, local-first, and inspectable—from multi-engine routing and outbound DLP guardrails to Dream memory and full-parity mobile PWA.</p>
+        <p class="sub" data-i18n="cap_sub">Every part of Collie stays modular, local-first, and inspectable—from multi-engine routing and outbound DLP guardrails to Dream memory and full-parity Liquid Glass PWA.</p>
       </div>
 
       <div class="cap-grid reveal">
@@ -1297,116 +1508,123 @@ footer a:hover { color: var(--fg); text-decoration: underline; }
 
         <article class="cap">
           <div class="cap-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="11.5" height="9.5" rx="1.8"/><path d="M6.5 18.5h4.5M8.75 14.5v4"/><rect x="17" y="8" width="4.2" height="11" rx="1.2"/></svg></div>
-          <b data-i18n="c8_t">Single Binary &amp; Full-Parity PWA</b>
+          <b data-i18n="c8_t">Single Binary &amp; Liquid Glass PWA</b>
           <p data-i18n="c8_d">One Go binary embeds SQLite WAL, xterm.js, offline KaTeX, and Liquid Glass Web UI. Mobile 3-island topbar, 100dvh secondary pages, iOS resume hardening, Multi-Hub Quick Switcher, and rolling fleet updates.</p>
-          <span class="cap-tag">30s Install · PWA · Hub</span>
+          <span class="cap-tag">30s Install · Glass · PWA</span>
         </article>
       </div>
     </div>
   </section>
 
-  <!-- Section 3: Real Interface Spotlights -->
+  <!-- Section 3: Real v0.5.5 Liquid Glass Interface Spotlights -->
   <section id="workflow">
     <div class="wrap">
       <div class="sec-head reveal">
-        <p class="kicker" data-i18n="wf_kicker">In Practice</p>
-        <h2 data-i18n="wf_h2">Designed for quiet, high-density work</h2>
-        <p class="sub" data-i18n="wf_sub">Monochrome ink-and-graphite surfaces, Liquid Glass chrome, and semantic micro-color accents keep parallel tracks legible across desktop and mobile.</p>
+        <p class="kicker" data-i18n="wf_kicker">Liquid Glass Interface</p>
+        <h2 data-i18n="wf_h2">Two-tier Liquid Glass across desktop and phone</h2>
+        <p class="sub" data-i18n="wf_sub">Translucent refractive capsules float cleanly over scrolling content while thick frosted surfaces keep Notebook, search, and sheets sharp in both ink-white and deep-graphite themes.</p>
       </div>
 
-      <!-- Spotlight 1: Single Main Chat + Topbar Topics + Notebook + Today -->
+      <!-- Spotlight 1 (Dedicated): Liquid Glass Workspace & Mobile 3-Island Chrome -->
       <div class="spotlight reveal">
         <div class="text">
-          <p class="kicker" data-i18n="f1_kicker">Main Chat · Today · Notebook</p>
-          <h3 data-i18n="f1_h3">In-place topics, Today digest, and rich inline views</h3>
-          <p data-i18n="f1_p">Everything flows through one timeline. Switch active tracks right from the centered topbar pill (4 pinned + 1 recent) or skim the Today view for anything waiting on you.</p>
+          <p class="kicker" data-i18n="f1_kicker">Liquid Glass · Mobile 3-Island PWA</p>
+          <h3 data-i18n="f1_h3">Refractive chrome in motion, thick frosted clarity on focus</h3>
+          <p data-i18n="f1_p">Desktop and phone share one optical hierarchy: light-transmissive topbar capsules, floating composer, and inline jump pill over zero fade scrims, paired with high-readability frosted Notebook cards.</p>
           <ul>
-            <li data-i18n="f1_li1">Glanceable two-zone Notebook tracks active topics, progress rings, persistent --check todos, and per-topic File Drawer tabs without leaving chat</li>
-            <li data-i18n="f1_li2">Renders 5% semantic micro-color metrics, step timelines, script-free inline SVG diagrams, sandboxed HTML cards, and 3x HD share cards</li>
-            <li data-i18n="f1_li3">Slanted # inline citations jump to history with one-tap return; unreplied turns surface viewport-gated Tab --suggest continuations and quiet in-place comments</li>
+            <li data-i18n="f1_li1">Mobile 3-island Liquid Glass topbar pairs a live worker counter, Today | Main segmented capsule, and Notes + Search island—shrinking cleanly with zero dead zone</li>
+            <li data-i18n="f1_li2">Content glides behind translucent topbar pills, pending decision bar, and unified minimal jump-to-bottom pill, with full prefers-reduced-transparency fallbacks</li>
+            <li data-i18n="f1_li3">Thick frosted Notebook dropdown, solid 100dvh secondary pages, hardened iOS Standalone resume, and Multi-Hub Quick Switcher with per-hub PWA manifests</li>
           </ul>
         </div>
-        <div class="shot">
-          <img class="only-light" src="img/search-light.png" width="2880" height="1800" alt="Collie single main chat with Cmd+K personal timeline directory showing recent messages, topic badges, and All, Mine, Topics tabs" data-i18n-alt="f1_alt" loading="lazy">
-          <img class="only-dark" src="img/search-dark.png" width="2880" height="1800" alt="Collie single main chat in dark mode with Cmd+K personal timeline directory" data-i18n-alt="f1_alt" loading="lazy">
+        <div class="duo-stage">
+          <div class="duo">
+            <div class="phone-card">
+              <img class="only-light" src="img/phone-decision-light.png" width="780" height="1688" alt="Mobile Collie v0.5.5 PWA in light mode showing 3-island Liquid Glass topbar, decision card, inline citation, and translucent floating composer" data-i18n-alt="phone_decision_alt" loading="lazy">
+              <img class="only-dark" src="img/phone-decision-dark.png" width="780" height="1688" alt="Mobile Collie v0.5.5 PWA in dark mode showing 3-island Liquid Glass topbar, decision card, inline citation, and translucent floating composer" data-i18n-alt="phone_decision_alt" loading="lazy">
+            </div>
+            <div class="phone-card">
+              <img class="only-light" src="img/phone-thread-light.png" width="780" height="1688" alt="Mobile Collie v0.5.5 PWA in light mode with thick frosted Notebook dropdown floating beneath the 3-island Liquid Glass topbar" data-i18n-alt="phone_thread_alt" loading="lazy">
+              <img class="only-dark" src="img/phone-thread-dark.png" width="780" height="1688" alt="Mobile Collie v0.5.5 PWA in dark mode with thick frosted Notebook dropdown floating beneath the 3-island Liquid Glass topbar" data-i18n-alt="phone_thread_alt" loading="lazy">
+            </div>
+          </div>
+          <div class="duo-caption" aria-hidden="true">
+            <span class="glass-chip" data-i18n="chip_islands">3-Island Topbar</span>
+            <span class="glass-chip" data-i18n="chip_frosted">Thick Frosted Notes</span>
+            <span class="glass-chip" data-i18n="chip_composer">Refractive Composer</span>
+          </div>
         </div>
       </div>
 
-      <!-- Spotlight 2: Side-by-Side Worker Drawer & Multi-Engine Routing -->
+      <!-- Spotlight 2: Today Digest, Topbar Pinned Topics & Rich Inline Views -->
       <div class="spotlight flip reveal">
         <div class="text">
-          <p class="kicker" data-i18n="f2_kicker">Multi-Engine · Parallel Workers</p>
-          <h3 data-i18n="f2_h3">Hot-switch engines and inspect any worker side by side</h3>
-          <p data-i18n="f2_p">Keep your strongest coding engines running in parallel across machines while inspecting structured transcripts, file diffs, and live terminals beside main chat.</p>
+          <p class="kicker" data-i18n="f2_kicker">Today Digest · Topbar Topics · Cmd+K</p>
+          <h3 data-i18n="f2_h3">In-place topic pills, Today overview, and rich inline cards</h3>
+          <p data-i18n="f2_p">Switch tracks directly from the centered Liquid Glass topbar capsule (4 pinned + 1 recent), skim Today for items needing your call, or press Cmd+K for your personal timeline.</p>
           <ul>
-            <li data-i18n="f2_li1">Switch Router or Worker models cleanly across 7 built-in CLIs and local ACP/TUI plugins, backed by 5-class failure observability and auditable cold-switch fallback</li>
-            <li data-i18n="f2_li2">Jump across active jobs from the parallel worker switcher or source-report shortcuts; toggle into a live xterm.js terminal with one click</li>
-            <li data-i18n="f2_li3">Auto-discovers existing iTerm, VS Code, tmux, SSH, and desktop agent sessions for live viewing and one-click herdr takeover</li>
+            <li data-i18n="f2_li1">Borderless Today digest groups Needs you, Just happened, Wrapped up, and Remaining today with Unread-only filtering and 1-click day summary</li>
+            <li data-i18n="f2_li2">Renders 5% semantic micro-color metrics, step timelines, script-free inline SVG diagrams, sandboxed HTML cards, per-topic file tabs, and 3x HD share cards</li>
+            <li data-i18n="f2_li3">Slanted # inline citations jump with one-tap return; unreplied turns surface viewport-gated Tab --suggest continuations and quiet in-place comments</li>
           </ul>
         </div>
         <div class="shot">
-          <img class="only-light" src="img/agent-light.png" width="2880" height="1800" alt="Side-by-side Worker Drawer open beside main chat showing structured reasoning, diffs, and live test output" data-i18n-alt="f2_alt" loading="lazy">
-          <img class="only-dark" src="img/agent-dark.png" width="2880" height="1800" alt="Side-by-side Worker Drawer in dark mode showing structured reasoning, diffs, and live test output" data-i18n-alt="f2_alt" loading="lazy">
+          <img class="only-light" src="img/today-light.png" width="2160" height="1350" alt="Collie v0.5.5 Today daily digest in light mode showing centered Liquid Glass pinned-topic topbar, Unread filter, and floating composer" data-i18n-alt="today_img_alt" loading="lazy">
+          <img class="only-dark" src="img/today-dark.png" width="2160" height="1350" alt="Collie v0.5.5 Today daily digest in dark mode showing centered Liquid Glass pinned-topic topbar, Unread filter, and floating composer" data-i18n-alt="today_img_alt" loading="lazy">
         </div>
       </div>
 
-      <!-- Spotlight 3: IM Channels, Pals & Declarative Plugins -->
+      <!-- Spotlight 3: Side-by-Side Worker Drawer & Multi-Engine Routing -->
       <div class="spotlight reveal">
         <div class="text">
-          <p class="kicker" data-i18n="f3_kicker">IM Channels · Pals · Local Plugins</p>
-          <h3 data-i18n="f3_h3">Events reach Collie first—under explicit security boundaries</h3>
-          <p data-i18n="f3_p">Enable only the channels you want, or lock the deployment to strictly local mode with COLLIE_LOCAL_ONLY=1. Every external send passes through the unified DLP and approval bus.</p>
+          <p class="kicker" data-i18n="f3_kicker">Multi-Engine · Parallel Workers</p>
+          <h3 data-i18n="f3_h3">Hot-switch engines and inspect any worker side by side</h3>
+          <p data-i18n="f3_p">Keep your strongest coding engines running in parallel across machines while inspecting structured transcripts, file diffs, and live terminals beside main chat.</p>
           <ul>
-            <li data-i18n="f3_li1">Built-in Feishu / Lark WebSocket (default pairing code), Telegram Bot, personal WeChat ClawBot QR onboarding, and GitHub PR/CI tracking with channel-affinity replies</li>
-            <li data-i18n="f3_li2">Collie's Pals and Pal Circles connect trusted private Hubs directly over LAN or Tailscale—pure 1-on-1 views, batch approval, and zero third-party cloud relay</li>
-            <li data-i18n="f3_li3">Local plugins (~/.collie/plugins/) mount read-only message_actions badges and anchored detail panels over loopback proxy with zero script injection</li>
+            <li data-i18n="f3_li1">Switch Router or Worker models cleanly across 7 built-in CLIs and local ACP/TUI plugins, backed by 5-class failure observability and auditable cold-switch fallback</li>
+            <li data-i18n="f3_li2">Jump across active jobs from the parallel worker switcher (2/4) or source-report shortcuts; toggle into a live xterm.js terminal with one click</li>
+            <li data-i18n="f3_li3">Auto-discovers existing iTerm, VS Code, tmux, SSH, and desktop agent sessions for live viewing and one-click herdr takeover</li>
           </ul>
         </div>
         <div class="shot">
-          <img class="only-light" src="img/integrations-light.png" width="2880" height="1800" alt="Collie Integrations view showing Collie's Pals, IM channels, GitHub PR/CI tracking, and Local Plugins" data-i18n-alt="f3_alt" loading="lazy">
-          <img class="only-dark" src="img/integrations-dark.png" width="2880" height="1800" alt="Collie Integrations view in dark mode showing Collie's Pals, IM channels, GitHub, and Local Plugins" data-i18n-alt="f3_alt" loading="lazy">
+          <img class="only-light" src="img/agent-light.png" width="2160" height="1350" alt="Collie v0.5.5 side-by-side Worker Drawer in light mode showing parallel worker switcher, structured reasoning, file diffs, and live race test output" data-i18n-alt="f3_alt" loading="lazy">
+          <img class="only-dark" src="img/agent-dark.png" width="2160" height="1350" alt="Collie v0.5.5 side-by-side Worker Drawer in dark mode showing parallel worker switcher, structured reasoning, file diffs, and live race test output" data-i18n-alt="f3_alt" loading="lazy">
         </div>
       </div>
 
-      <!-- Spotlight 4: Dream Memory, Handover & Cmd+K Timeline -->
+      <!-- Spotlight 4: IM Channels, Pals & Declarative Plugins -->
       <div class="spotlight flip reveal">
         <div class="text">
-          <p class="kicker" data-i18n="f4_kicker">Dream Memory · Handover · Cmd+K</p>
-          <h3 data-i18n="f4_h3">Long sessions rotate cleanly and memories stay tidy</h3>
-          <p data-i18n="f4_p">When a session nears context limits or sits idle, Collie hands over structured decisions automatically and consolidates standing rules overnight.</p>
+          <p class="kicker" data-i18n="f4_kicker">IM Channels · Pals · Local Plugins</p>
+          <h3 data-i18n="f4_h3">Events reach Collie first—under explicit security boundaries</h3>
+          <p data-i18n="f4_p">Enable only the channels you want, or lock the deployment to strictly local mode with COLLIE_LOCAL_ONLY=1. Every external send passes through the unified DLP and approval bus.</p>
           <ul>
-            <li data-i18n="f4_li1">Session Handover v2 captures Decided &gt; Open &gt; Active deltas directly, keeping prompt caches warm and long-running work uninterrupted</li>
-            <li data-i18n="f4_li2">Nightly silent Dream maintains ~/.collie/router/memory/ with skill-evolution proposals, protected by hidden local Git snapshots and instructions tamper guards</li>
-            <li data-i18n="f4_li3">Press Cmd+K on an empty query for your personal timeline directory (All / Mine / Topics), or snapshot the entire Hub with collie backup / restore</li>
+            <li data-i18n="f4_li1">Built-in Feishu / Lark WebSocket (default pairing code), Telegram Bot, personal WeChat ClawBot QR onboarding, and GitHub PR/CI tracking with channel-affinity replies</li>
+            <li data-i18n="f4_li2">Collie's Pals and Pal Circles connect trusted private Hubs directly over LAN or Tailscale—pure 1-on-1 views, batch approval, and zero third-party cloud relay</li>
+            <li data-i18n="f4_li3">Local plugins (~/.collie/plugins/) mount read-only message_actions badges and anchored detail panels over loopback proxy with zero script injection</li>
           </ul>
         </div>
         <div class="shot">
-          <img class="only-light" src="img/memory-light.png" width="2880" height="1800" alt="Collie Memory and Nightly Dream panel showing loaded memory budget, goals, active tasks, and standing instructions" data-i18n-alt="f4_alt" loading="lazy">
-          <img class="only-dark" src="img/memory-dark.png" width="2880" height="1800" alt="Collie Memory and Nightly Dream panel in dark mode" data-i18n-alt="f4_alt" loading="lazy">
+          <img class="only-light" src="img/integrations-light.png" width="2160" height="1350" alt="Collie v0.5.5 Integrations view in light mode showing Collie's Pals, IM channels, GitHub PR/CI tracking, and Local Plugins" data-i18n-alt="f4_alt" loading="lazy">
+          <img class="only-dark" src="img/integrations-dark.png" width="2160" height="1350" alt="Collie v0.5.5 Integrations view in dark mode showing Collie's Pals, IM channels, GitHub PR/CI tracking, and Local Plugins" data-i18n-alt="f4_alt" loading="lazy">
         </div>
       </div>
 
-      <!-- Spotlight 5: Mobile PWA & Multi-Hub -->
+      <!-- Spotlight 5: Dream Memory, Handover & Cmd+K Timeline -->
       <div class="spotlight reveal">
         <div class="text">
-          <p class="kicker" data-i18n="f5_kicker">Pure Web PWA · Multi-Hub</p>
-          <h3 data-i18n="f5_h3">Full parity on phone—switch isolated Hubs one-handed</h3>
-          <p data-i18n="f5_p">Add Collie to your home screen for a native-feeling Liquid Glass PWA. Review Today items, pick options, or jump into a worker drawer away from your desk.</p>
+          <p class="kicker" data-i18n="f5_kicker">Dream Memory · Handover · Cmd+K</p>
+          <h3 data-i18n="f5_h3">Long sessions rotate cleanly and memories stay tidy</h3>
+          <p data-i18n="f5_p">When a session nears context limits or sits idle, Collie hands over structured decisions automatically and consolidates standing rules overnight.</p>
           <ul>
-            <li data-i18n="f5_li1">3-island mobile topbar with live worker counter pill, Today | Main segmented switcher, and solid 100dvh secondary pages with edge-swipe back</li>
-            <li data-i18n="f5_li2">Hardened iOS Standalone resume suspends shared SSE and Web Locks cleanly in background to prevent blank-screen deadlocks</li>
-            <li data-i18n="f5_li3">Multi-Hub Quick Switcher links hubs across separate networks with bidirectional registration and distinct per-hub PWA manifests</li>
+            <li data-i18n="f5_li1">Session Handover v2 captures Decided &gt; Open &gt; Active deltas directly, keeping prompt caches warm and long-running work uninterrupted</li>
+            <li data-i18n="f5_li2">Nightly silent Dream maintains ~/.collie/router/memory/ with skill-evolution proposals, protected by hidden local Git snapshots and instructions tamper guards</li>
+            <li data-i18n="f5_li3">Press Cmd+K on an empty query for a thick frosted personal timeline directory (All / Mine / Topics), or snapshot the entire Hub with collie backup / restore</li>
           </ul>
         </div>
-        <div class="duo">
-          <div class="phone-card">
-            <img class="only-light" src="img/phone-decision-light.png" width="780" height="1688" alt="Mobile Collie PWA showing external quote strip, inline citation pill, and one-tap decision buttons" data-i18n-alt="phone_decision_alt" loading="lazy">
-            <img class="only-dark" src="img/phone-decision-dark.png" width="780" height="1688" alt="Mobile Collie PWA in dark mode showing external quote strip, inline citation pill, and one-tap decision buttons" data-i18n-alt="phone_decision_alt" loading="lazy">
-          </div>
-          <div class="phone-card">
-            <img class="only-light" src="img/phone-thread-light.png" width="780" height="1688" alt="Mobile Collie topic view with branch replies and linked worker pill" data-i18n-alt="phone_thread_alt" loading="lazy">
-            <img class="only-dark" src="img/phone-thread-dark.png" width="780" height="1688" alt="Mobile Collie topic view in dark mode" data-i18n-alt="phone_thread_alt" loading="lazy">
-          </div>
+        <div class="shot">
+          <img class="only-light" src="img/memory-light.png" width="2160" height="1350" alt="Collie v0.5.5 Memory and Nightly Dream panel in light mode showing loaded memory budget, goals, active tasks, and standing instructions" data-i18n-alt="f5_alt" loading="lazy">
+          <img class="only-dark" src="img/memory-dark.png" width="2160" height="1350" alt="Collie v0.5.5 Memory and Nightly Dream panel in dark mode" data-i18n-alt="f5_alt" loading="lazy">
         </div>
       </div>
     </div>
@@ -1434,12 +1652,10 @@ footer a:hover { color: var(--fg); text-decoration: underline; }
             </marker>
           </defs>
           <rect x="1" y="1" width="1038" height="498" rx="16" fill="var(--svg-surface)" stroke="var(--svg-line)" stroke-width="1"/>
-          <!-- Header -->
           <text x="28" y="34" font-size="15" font-weight="650" fill="var(--svg-fg)">Multi-Engine Routing &amp; Security Approval Bus</text>
           <text x="1012" y="34" font-size="12" fill="var(--svg-fg-3)" text-anchor="end">Local-first core · Unified DLP · Session-bound anti-replay</text>
           <line x1="28" y1="54" x2="1012" y2="54" stroke="var(--svg-line)" stroke-width="1"/>
 
-          <!-- Upper Zone: Trust Boundary Comparison -->
           <rect x="28" y="72" width="466" height="132" rx="12" fill="var(--sem-blue-bg)" stroke="var(--sem-blue-stroke)" stroke-width="1"/>
           <rect x="46" y="88" width="122" height="22" rx="11" fill="var(--sem-blue-pill)"/>
           <text x="107" y="103" font-size="11" font-weight="600" fill="var(--sem-blue-fg)" text-anchor="middle">Local-First Core</text>
@@ -1459,12 +1675,10 @@ footer a:hover { color: var(--fg); text-decoration: underline; }
           <text x="564" y="159" font-size="12.5" fill="var(--svg-fg-2)">• GitHub &amp; pluggable Git forges with affinity routing</text>
           <text x="564" y="183" font-size="12.5" fill="var(--svg-fg-2)">• Loopback local plugins: ID-only actions, zero scripts</text>
 
-          <!-- Divider -->
           <line x1="28" y1="224" x2="1012" y2="224" stroke="var(--svg-line)" stroke-width="1"/>
           <rect x="404" y="213" width="232" height="22" rx="11" fill="var(--svg-surface)"/>
           <text x="520" y="228" font-size="11.5" font-weight="600" fill="var(--svg-fg-3)" text-anchor="middle">Routing · DLP · Approval Closed Loop</text>
 
-          <!-- Lower Zone: 3-Stage Security & Routing Loop -->
           <rect x="28" y="248" width="296" height="150" rx="12" fill="var(--sem-blue-bg)" stroke="var(--sem-blue-stroke)" stroke-width="1"/>
           <rect x="46" y="264" width="94" height="21" rx="10.5" fill="var(--sem-blue-pill)"/>
           <text x="93" y="278.5" font-size="11" font-weight="620" fill="var(--sem-blue-fg)" text-anchor="middle">01 Hot Route</text>
@@ -1489,19 +1703,16 @@ footer a:hover { color: var(--fg); text-decoration: underline; }
           <text x="734" y="353" font-size="12" fill="var(--svg-fg-2)">Same-channel card callback (no blind picks)</text>
           <text x="734" y="374" font-size="12" fill="var(--svg-fg-2)">Git memory snapshots &amp; SHA-256 backup</text>
 
-          <!-- Smooth Cubic Bezier Connections -->
           <path d="M 324 323 C 338 314, 356 314, 369 323" fill="none" stroke="var(--svg-fg-3)" stroke-width="1.4" marker-end="url(#d2-arr-en)"/>
           <text x="347" y="307" class="d-mono" font-size="10.5" fill="var(--svg-fg-3)" text-anchor="middle">check</text>
 
           <path d="M 668 323 C 682 314, 700 314, 713 323" fill="none" stroke="var(--svg-fg-3)" stroke-width="1.4" marker-end="url(#d2-arr-en)"/>
           <text x="691" y="307" class="d-mono" font-size="10.5" fill="var(--svg-fg-3)" text-anchor="middle">lease</text>
 
-          <!-- Return feedback Bezier loop -->
           <path d="M 864 398 C 864 438, 790 438, 520 438 C 250 438, 176 438, 176 401" fill="none" stroke="var(--sem-green-line)" stroke-width="1.45" stroke-dasharray="5 4" marker-end="url(#d2-arr-green-en)"/>
           <rect x="304" y="425" width="432" height="24" rx="12" fill="var(--sem-green-bg)" stroke="var(--sem-green-stroke)" stroke-width="1"/>
           <text x="520" y="441" font-size="11.2" font-weight="550" fill="var(--sem-green-fg)" text-anchor="middle">Consume token only on explicit human confirmation · Handover next turn</text>
 
-          <!-- Bottom Bracketed Dimension Annotation -->
           <text x="520" y="481" class="d-mono" font-size="11.2" fill="var(--svg-fg-3)" text-anchor="middle">[ Engines: Hot/Cold Routing  ·  Outbound: Unified DLP Bus  ·  Trust: Session Approvals &amp; Verified Backup ]</text>
         </svg>
 
@@ -1516,12 +1727,10 @@ footer a:hover { color: var(--fg); text-decoration: underline; }
             </marker>
           </defs>
           <rect x="1" y="1" width="1038" height="498" rx="16" fill="var(--svg-surface)" stroke="var(--svg-line)" stroke-width="1"/>
-          <!-- Header -->
           <text x="28" y="34" font-size="15" font-weight="650" fill="var(--svg-fg)">多引擎热路由与安全审批总线</text>
           <text x="1012" y="34" font-size="12" fill="var(--svg-fg-3)" text-anchor="end">本地优先边界 · 统一出站 DLP · 会话绑定防重放</text>
           <line x1="28" y1="54" x2="1012" y2="54" stroke="var(--svg-line)" stroke-width="1"/>
 
-          <!-- Upper Zone: Trust Boundary Comparison -->
           <rect x="28" y="72" width="466" height="132" rx="12" fill="var(--sem-blue-bg)" stroke="var(--sem-blue-stroke)" stroke-width="1"/>
           <rect x="46" y="88" width="116" height="22" rx="11" fill="var(--sem-blue-pill)"/>
           <text x="104" y="103" font-size="11" font-weight="600" fill="var(--sem-blue-fg)" text-anchor="middle">本地优先核心层</text>
@@ -1541,12 +1750,10 @@ footer a:hover { color: var(--fg); text-decoration: underline; }
           <text x="564" y="159" font-size="12.5" fill="var(--svg-fg-2)">• GitHub 与自定义 CLI 托管源，按来路渠道亲和回传</text>
           <text x="564" y="183" font-size="12.5" fill="var(--svg-fg-2)">• ~/.collie/plugins/ 回环代理，消息动作仅传 ID 零脚本</text>
 
-          <!-- Divider -->
           <line x1="28" y1="224" x2="1012" y2="224" stroke="var(--svg-line)" stroke-width="1"/>
           <rect x="404" y="213" width="232" height="22" rx="11" fill="var(--svg-surface)"/>
           <text x="520" y="228" font-size="11.5" font-weight="600" fill="var(--svg-fg-3)" text-anchor="middle">热路由 · 出站 DLP · 审批闭环</text>
 
-          <!-- Lower Zone: 3-Stage Security & Routing Loop -->
           <rect x="28" y="248" width="296" height="150" rx="12" fill="var(--sem-blue-bg)" stroke="var(--sem-blue-stroke)" stroke-width="1"/>
           <rect x="46" y="264" width="94" height="21" rx="10.5" fill="var(--sem-blue-pill)"/>
           <text x="93" y="278.5" font-size="11" font-weight="620" fill="var(--sem-blue-fg)" text-anchor="middle">01 引擎热路由</text>
@@ -1571,25 +1778,22 @@ footer a:hover { color: var(--fg); text-decoration: underline; }
           <text x="734" y="353" font-size="12" fill="var(--svg-fg-2)">同渠道卡片回调确认，关闭跨渠道盲审</text>
           <text x="734" y="374" font-size="12" fill="var(--svg-fg-2)">隐藏 Git 记忆快照 + SHA-256 校验备份</text>
 
-          <!-- Smooth Cubic Bezier Connections -->
           <path d="M 324 323 C 338 314, 356 314, 369 323" fill="none" stroke="var(--svg-fg-3)" stroke-width="1.4" marker-end="url(#d2-arr-zh)"/>
           <text x="347" y="307" class="d-mono" font-size="10.5" fill="var(--svg-fg-3)" text-anchor="middle">check</text>
 
           <path d="M 668 323 C 682 314, 700 314, 713 323" fill="none" stroke="var(--svg-fg-3)" stroke-width="1.4" marker-end="url(#d2-arr-zh)"/>
           <text x="691" y="307" class="d-mono" font-size="10.5" fill="var(--svg-fg-3)" text-anchor="middle">lease</text>
 
-          <!-- Return feedback Bezier loop -->
           <path d="M 864 398 C 864 438, 790 438, 520 438 C 250 438, 176 438, 176 401" fill="none" stroke="var(--sem-green-line)" stroke-width="1.45" stroke-dasharray="5 4" marker-end="url(#d2-arr-green-zh)"/>
           <rect x="318" y="425" width="404" height="24" rx="12" fill="var(--sem-green-bg)" stroke="var(--sem-green-stroke)" stroke-width="1"/>
           <text x="520" y="441" font-size="11.2" font-weight="550" fill="var(--sem-green-fg)" text-anchor="middle">仅在人工显式确认后消费令牌并写回状态，安全交接至下一轮</text>
 
-          <!-- Bottom Bracketed Dimension Annotation -->
           <text x="520" y="481" class="d-mono" font-size="11.2" fill="var(--svg-fg-3)" text-anchor="middle">[ 引擎层: 热切与可审计冷切  ·  出站层: 统一 DLP 策略总线  ·  信任层: 会话绑定审批与校验恢复 ]</text>
         </svg>
       </div>
 
       <div class="facts reveal">
-        <div><b data-i18n="fact1_t">Single Go binary</b><span data-i18n="fact1_d">SQLite WAL, xterm.js, offline KaTeX, and embedded Web UI—zero external CDN</span></div>
+        <div><b data-i18n="fact1_t">Single Go binary</b><span data-i18n="fact1_d">SQLite WAL, xterm.js, offline KaTeX, and embedded Liquid Glass Web UI—zero external CDN</span></div>
         <div><b data-i18n="fact2_t">Zero-port outbound mesh</b><span data-i18n="fact2_d">Multiplexed yamux over IPv4 &amp; pure IPv6 with automatic reconnect</span></div>
         <div><b data-i18n="fact3_t">Strict local boundary</b><span data-i18n="fact3_d">Zero telemetry, zero cloud relay, and COLLIE_LOCAL_ONLY=1 enforcement</span></div>
         <div><b data-i18n="fact4_t">Rolling updates &amp; backup</b><span data-i18n="fact4_d">collie update --all plus SHA-256 verified collie backup / restore</span></div>
@@ -1668,7 +1872,7 @@ sh docs/install.sh hub</code></pre><button type="button" class="copy" data-i18n=
         </div>
       </div>
 
-      <p class="note center reveal"><a href="install.sh" data-i18n="note_script">Inspect install.sh</a> · <a href="llms.txt">llms.txt</a> · <a href="https://github.com/lihuanyu0w0/collie#readme" data-i18n="note_docs" data-readme-link>Full documentation</a> · <a href="https://github.com/lihuanyu0w0/collie/blob/main/SECURITY.md" data-i18n="note_sec">Official sources &amp; security</a></p>
+      <p class="note reveal"><a href="install.sh" data-i18n="note_script">Inspect install.sh</a> · <a href="llms.txt">llms.txt</a> · <a href="https://github.com/lihuanyu0w0/collie#readme" data-i18n="note_docs" data-readme-link>Full documentation</a> · <a href="https://github.com/lihuanyu0w0/collie/blob/main/SECURITY.md" data-i18n="note_sec">Official sources &amp; security</a></p>
 
       <ol class="steps reveal">
         <li><b data-i18n="s1_t">Start a hub</b><span data-i18n-html="s1_d">Run <code>hub</code> above. Missing herdr hooks are wired safely without overwriting existing agent configs; Codex works natively out of the box.</span></li>
@@ -1681,8 +1885,8 @@ sh docs/install.sh hub</code></pre><button type="button" class="copy" data-i18n=
   <!-- Final CTA -->
   <div class="wrap">
     <div class="final reveal">
-      <h2 data-i18n="final_h2">Try the real Collie workspace in 10 seconds</h2>
-      <p class="sub" data-i18n="final_sub">Zero install, zero data leaves your browser. Explore Today digest, topbar pinned topics, Liquid Glass Notebook, side-by-side worker drawers, Cmd+K personal timeline, and Collie's Pals.</p>
+      <h2 data-i18n="final_h2">Try the real Liquid Glass workspace in 10 seconds</h2>
+      <p class="sub" data-i18n="final_sub">Zero install, zero data leaves your browser. Explore floating topbar topic pills, Today digest, thick frosted Notebook, side-by-side worker drawers, Cmd+K personal timeline, and mobile 3-island PWA.</p>
       <div class="cta">
         <a class="btn primary" href="demo/">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
@@ -1726,27 +1930,30 @@ const COPY = {
     nav_label: "Primary",
     nav_model: "How it works",
     nav_capabilities: "Capabilities",
+    nav_glass: "Liquid Glass",
     nav_arch: "Architecture",
     nav_install: "Install",
     theme_to_dark: "Switch to dark theme",
     theme_to_light: "Switch to light theme",
-    hero_eyebrow: "Open-Source · Self-Hosted · v0.5.4",
+    hero_eyebrow: "Open-Source · Self-Hosted · v0.5.4 · Liquid Glass",
     hero_h1: "Collie · <span class=\"nw\">Your Personal</span> <span class=\"nw\">Super Agent</span>",
     hero_subline: "One main chat. An async agent team. A glanceable Notebook.",
-    hero_lede: "Coordinate Claude Code, Codex, Antigravity, Cursor, Doubao, Pi, Oh My Pi, and local ACP/TUI engines across Macs, Linux, and WSL2 in one calm workspace—quiet by default, lit only when your decision matters.",
+    hero_lede: "Coordinate Claude Code, Codex, Antigravity, Cursor, Doubao, Pi, Oh My Pi, and local ACP/TUI engines across Macs, Linux, and WSL2 in one calm Liquid Glass workspace—quiet by default, lit only when your decision matters.",
     cta_demo: "Try Live Demo (10s)",
     cta_install: "Install in 30s",
     cta_video: "3-min Walkthrough",
     os_aria: "Supported operating systems",
-    meta_engines: "Single Go binary · SQLite WAL · Pure Web PWA · Zero open ports",
-    stage_bar: "collie · main chat & glanceable notebook",
-    video_pause: "Pause",
-    video_play: "Play",
-    video_pause_aria: "Pause looping demo video",
-    video_play_aria: "Play looping demo video",
-    hero_img_alt: "Collie workspace walkthrough showing single main chat, decision receipts, inline citations, Notebook, personal timeline search, and multi-hub switching",
-    phone_decision_alt: "Mobile Collie PWA showing external quote strip, inline citation pill, and one-tap decision buttons",
-    phone_thread_alt: "Mobile Collie topic view with branch replies and linked worker pill",
+    meta_engines: "Single Go binary · Liquid Glass Web PWA · Zero open ports",
+    stage_bar: "collie · liquid glass workspace",
+    stage_tabs_aria: "Workspace preview views",
+    stage_tab_main: "Main & Notebook",
+    stage_tab_today: "Today",
+    stage_tab_worker: "Worker Drawer",
+    stage_live: "Interactive Demo →",
+    hero_img_alt: "Collie v0.5.5 Liquid Glass desktop workspace: translucent topbar topic capsules, minimal inline jump pill, thick frosted floating Notebook, and refractive composer",
+    today_img_alt: "Collie v0.5.5 Today daily digest showing centered Liquid Glass pinned-topic topbar, Unread filter, and floating composer",
+    phone_decision_alt: "Mobile Collie v0.5.5 PWA showing 3-island Liquid Glass topbar, inline citation, decision card, and translucent floating composer",
+    phone_thread_alt: "Mobile Collie v0.5.5 PWA with thick frosted Notebook dropdown floating beneath the 3-island Liquid Glass topbar",
     model_kicker: "Core Mental Model",
     model_h2: "One calm timeline in front. A parallel agent fleet behind.",
     model_sub: "Instead of babysitting terminals across laptops and servers, you talk to one Router. Workers execute in isolated workspaces, while the Notebook and Today digest keep every track readable at a glance.",
@@ -1758,7 +1965,7 @@ const COPY = {
     loop3_d: "Zero-click visibility into active topics, progress rings, persistent --check todos, files, and daily digests. Workers report back with 3-line briefs, # cites, and one-tap decisions.",
     cap_kicker: "Capabilities",
     cap_h2: "Built for real multi-track engineering",
-    cap_sub: "Every part of Collie stays modular, local-first, and inspectable—from multi-engine routing and outbound DLP guardrails to Dream memory and full-parity mobile PWA.",
+    cap_sub: "Every part of Collie stays modular, local-first, and inspectable—from multi-engine routing and outbound DLP guardrails to Dream memory and full-parity Liquid Glass PWA.",
     c1_t: "Multi-Engine Hot & Cold Routing",
     c1_d: "Native support for 7 coding CLIs (claude, codex, agy, cursor, doubao, pi, omp) plus local ACP/TUI plugins. Per-engine concurrency caps, 5 failure classes, auditable cold-switch fallback, and slow-init TUI guards.",
     c2_t: "Async Multi-Worker Fleet",
@@ -1773,50 +1980,52 @@ const COPY = {
     c6_d: "Dynamic long-context handover carries Decided > Open > Active state seamlessly. Nightly silent Dream consolidates memory with hidden Git snapshots, plus SHA-256 verified collie backup / restore.",
     c7_t: "Rich Cards, Inline SVG & Notebook",
     c7_d: "Restrained 5% micro-color metrics, step timelines, inline SVG views, and sandboxed HTML previews. Per-topic file drawer tabs, 3x HD selection share cards, inline Tab --suggest, and Cmd+K personal timeline.",
-    c8_t: "Single Binary & Full-Parity PWA",
+    c8_t: "Single Binary & Liquid Glass PWA",
     c8_d: "One Go binary embeds SQLite WAL, xterm.js, offline KaTeX, and Liquid Glass Web UI. Mobile 3-island topbar, 100dvh secondary pages, iOS resume hardening, Multi-Hub Quick Switcher, and rolling fleet updates.",
-    wf_kicker: "In Practice",
-    wf_h2: "Designed for quiet, high-density work",
-    wf_sub: "Monochrome ink-and-graphite surfaces, Liquid Glass chrome, and semantic micro-color accents keep parallel tracks legible across desktop and mobile.",
-    f1_kicker: "Main Chat · Today · Notebook",
-    f1_h3: "In-place topics, Today digest, and rich inline views",
-    f1_p: "Everything flows through one timeline. Switch active tracks right from the centered topbar pill (4 pinned + 1 recent) or skim the Today view for anything waiting on you.",
-    f1_li1: "Glanceable two-zone Notebook tracks active topics, progress rings, persistent --check todos, and per-topic File Drawer tabs without leaving chat",
-    f1_li2: "Renders 5% semantic micro-color metrics, step timelines, script-free inline SVG diagrams, sandboxed HTML cards, and 3x HD share cards",
-    f1_li3: "Slanted # inline citations jump to history with one-tap return; unreplied turns surface viewport-gated Tab --suggest continuations and quiet in-place comments",
-    f1_alt: "Collie single main chat with glanceable Notebook, external quote strip, inline citation, and one-tap decision card",
-    f2_kicker: "Multi-Engine · Parallel Workers",
-    f2_h3: "Hot-switch engines and inspect any worker side by side",
-    f2_p: "Keep your strongest coding engines running in parallel across machines while inspecting structured transcripts, file diffs, and live terminals beside main chat.",
-    f2_li1: "Switch Router or Worker models cleanly across 7 built-in CLIs and local ACP/TUI plugins, backed by 5-class failure observability and auditable cold-switch fallback",
-    f2_li2: "Jump across active jobs from the parallel worker switcher or source-report shortcuts; toggle into a live xterm.js terminal with one click",
-    f2_li3: "Auto-discovers existing iTerm, VS Code, tmux, SSH, and desktop agent sessions for live viewing and one-click herdr takeover",
-    f2_alt: "Side-by-side Worker Drawer open beside main chat showing structured reasoning, diffs, and live test output",
-    f3_kicker: "IM Channels · Pals · Local Plugins",
-    f3_h3: "Events reach Collie first—under explicit security boundaries",
-    f3_p: "Enable only the channels you want, or lock the deployment to strictly local mode with COLLIE_LOCAL_ONLY=1. Every external send passes through the unified DLP and approval bus.",
-    f3_li1: "Built-in Feishu / Lark WebSocket (default pairing code), Telegram Bot, personal WeChat ClawBot QR onboarding, and GitHub PR/CI tracking with channel-affinity replies",
-    f3_li2: "Collie's Pals and Pal Circles connect trusted private Hubs directly over LAN or Tailscale—pure 1-on-1 views, batch approval, and zero third-party cloud relay",
-    f3_li3: "Local plugins (~/.collie/plugins/) mount read-only message_actions badges and anchored detail panels over loopback proxy with zero script injection",
-    f3_alt: "Collie Integrations view showing Collie's Pals, IM channels, GitHub PR/CI tracking, and Local Plugins",
-    f4_kicker: "Dream Memory · Handover · Cmd+K",
-    f4_h3: "Long sessions rotate cleanly and memories stay tidy",
-    f4_p: "When a session nears context limits or sits idle, Collie hands over structured decisions automatically and consolidates standing rules overnight.",
-    f4_li1: "Session Handover v2 captures Decided > Open > Active deltas directly, keeping prompt caches warm and long-running work uninterrupted",
-    f4_li2: "Nightly silent Dream maintains ~/.collie/router/memory/ with skill-evolution proposals, protected by hidden local Git snapshots and instructions tamper guards",
-    f4_li3: "Press Cmd+K on an empty query for your personal timeline directory (All / Mine / Topics), or snapshot the entire Hub with collie backup / restore",
-    f4_alt: "Collie Memory and Nightly Dream panel showing loaded memory budget, goals, active tasks, and standing instructions",
-    f5_kicker: "Pure Web PWA · Multi-Hub",
-    f5_h3: "Full parity on phone—switch isolated Hubs one-handed",
-    f5_p: "Add Collie to your home screen for a native-feeling Liquid Glass PWA. Review Today items, pick options, or jump into a worker drawer away from your desk.",
-    f5_li1: "3-island mobile topbar with live worker counter pill, Today | Main segmented switcher, and solid 100dvh secondary pages with edge-swipe back",
-    f5_li2: "Hardened iOS Standalone resume suspends shared SSE and Web Locks cleanly in background to prevent blank-screen deadlocks",
-    f5_li3: "Multi-Hub Quick Switcher links hubs across separate networks with bidirectional registration and distinct per-hub PWA manifests",
+    wf_kicker: "Liquid Glass Interface",
+    wf_h2: "Two-tier Liquid Glass across desktop and phone",
+    wf_sub: "Translucent refractive capsules float cleanly over scrolling content while thick frosted surfaces keep Notebook, search, and sheets sharp in both ink-white and deep-graphite themes.",
+    f1_kicker: "Liquid Glass · Mobile 3-Island PWA",
+    f1_h3: "Refractive chrome in motion, thick frosted clarity on focus",
+    f1_p: "Desktop and phone share one optical hierarchy: light-transmissive topbar capsules, floating composer, and inline jump pill over zero fade scrims, paired with high-readability frosted Notebook cards.",
+    f1_li1: "Mobile 3-island Liquid Glass topbar pairs a live worker counter, Today | Main segmented capsule, and Notes + Search island—shrinking cleanly with zero dead zone",
+    f1_li2: "Content glides behind translucent topbar pills, pending decision bar, and unified minimal jump-to-bottom pill, with full prefers-reduced-transparency fallbacks",
+    f1_li3: "Thick frosted Notebook dropdown, solid 100dvh secondary pages, hardened iOS Standalone resume, and Multi-Hub Quick Switcher with per-hub PWA manifests",
+    chip_islands: "3-Island Topbar",
+    chip_frosted: "Thick Frosted Notes",
+    chip_composer: "Refractive Composer",
+    f2_kicker: "Today Digest · Topbar Topics · Cmd+K",
+    f2_h3: "In-place topic pills, Today overview, and rich inline cards",
+    f2_p: "Switch tracks directly from the centered Liquid Glass topbar capsule (4 pinned + 1 recent), skim Today for items needing your call, or press Cmd+K for your personal timeline.",
+    f2_li1: "Borderless Today digest groups Needs you, Just happened, Wrapped up, and Remaining today with Unread-only filtering and 1-click day summary",
+    f2_li2: "Renders 5% semantic micro-color metrics, step timelines, script-free inline SVG diagrams, sandboxed HTML cards, per-topic file tabs, and 3x HD share cards",
+    f2_li3: "Slanted # inline citations jump with one-tap return; unreplied turns surface viewport-gated Tab --suggest continuations and quiet in-place comments",
+    f3_kicker: "Multi-Engine · Parallel Workers",
+    f3_h3: "Hot-switch engines and inspect any worker side by side",
+    f3_p: "Keep your strongest coding engines running in parallel across machines while inspecting structured transcripts, file diffs, and live terminals beside main chat.",
+    f3_li1: "Switch Router or Worker models cleanly across 7 built-in CLIs and local ACP/TUI plugins, backed by 5-class failure observability and auditable cold-switch fallback",
+    f3_li2: "Jump across active jobs from the parallel worker switcher (2/4) or source-report shortcuts; toggle into a live xterm.js terminal with one click",
+    f3_li3: "Auto-discovers existing iTerm, VS Code, tmux, SSH, and desktop agent sessions for live viewing and one-click herdr takeover",
+    f3_alt: "Collie v0.5.5 side-by-side Worker Drawer showing parallel worker switcher, structured reasoning, file diffs, and live race test output",
+    f4_kicker: "IM Channels · Pals · Local Plugins",
+    f4_h3: "Events reach Collie first—under explicit security boundaries",
+    f4_p: "Enable only the channels you want, or lock the deployment to strictly local mode with COLLIE_LOCAL_ONLY=1. Every external send passes through the unified DLP and approval bus.",
+    f4_li1: "Built-in Feishu / Lark WebSocket (default pairing code), Telegram Bot, personal WeChat ClawBot QR onboarding, and GitHub PR/CI tracking with channel-affinity replies",
+    f4_li2: "Collie's Pals and Pal Circles connect trusted private Hubs directly over LAN or Tailscale—pure 1-on-1 views, batch approval, and zero third-party cloud relay",
+    f4_li3: "Local plugins (~/.collie/plugins/) mount read-only message_actions badges and anchored detail panels over loopback proxy with zero script injection",
+    f4_alt: "Collie v0.5.5 Integrations view showing Collie's Pals, IM channels, GitHub PR/CI tracking, and Local Plugins",
+    f5_kicker: "Dream Memory · Handover · Cmd+K",
+    f5_h3: "Long sessions rotate cleanly and memories stay tidy",
+    f5_p: "When a session nears context limits or sits idle, Collie hands over structured decisions automatically and consolidates standing rules overnight.",
+    f5_li1: "Session Handover v2 captures Decided > Open > Active deltas directly, keeping prompt caches warm and long-running work uninterrupted",
+    f5_li2: "Nightly silent Dream maintains ~/.collie/router/memory/ with skill-evolution proposals, protected by hidden local Git snapshots and instructions tamper guards",
+    f5_li3: "Press Cmd+K on an empty query for a thick frosted personal timeline directory (All / Mine / Topics), or snapshot the entire Hub with collie backup / restore",
+    f5_alt: "Collie v0.5.5 Memory and Nightly Dream panel showing loaded memory budget, goals, active tasks, and standing instructions",
     arch_kicker: "Architecture & Security",
     arch_h2: "Local-first core, auditable routing, fail-closed approvals",
     arch_sub: "Run one <code>collie hub</code> on an always-on machine while other computers dial out via <code>yamux</code>. Agents live inside <a href=\"https://herdr.dev\">herdr</a>, third-party cloud channels stay opt-in, and every outbound action passes unified DLP and session-bound confirmation.",
     fact1_t: "Single Go binary",
-    fact1_d: "SQLite WAL, xterm.js, offline KaTeX, and embedded Web UI—zero external CDN",
+    fact1_d: "SQLite WAL, xterm.js, offline KaTeX, and embedded Liquid Glass Web UI—zero external CDN",
     fact2_t: "Zero-port outbound mesh",
     fact2_d: "Multiplexed yamux over IPv4 & pure IPv6 with automatic reconnect",
     fact3_t: "Strict local boundary",
@@ -1851,8 +2060,8 @@ const COPY = {
     s2_d: "Scan the terminal QR code for a revocable per-device token, then Add to Home Screen for a full-parity Liquid Glass PWA.",
     s3_t: "Join your other computers",
     s3_d: "Copy the one-liner from Devices → Connect a computer—your entire fleet merges into one sidebar with zero open ports.",
-    final_h2: "Try the real Collie workspace in 10 seconds",
-    final_sub: "Zero install, zero data leaves your browser. Explore Today digest, topbar pinned topics, Liquid Glass Notebook, side-by-side worker drawers, Cmd+K personal timeline, and Collie's Pals.",
+    final_h2: "Try the real Liquid Glass workspace in 10 seconds",
+    final_sub: "Zero install, zero data leaves your browser. Explore floating topbar topic pills, Today digest, thick frosted Notebook, side-by-side worker drawers, Cmd+K personal timeline, and mobile 3-island PWA.",
     final_demo: "Open Live Demo",
     final_gh: "View Source on GitHub",
     footer_tag: "Collie · Your Personal Super Agent",
@@ -1873,27 +2082,30 @@ const COPY = {
     nav_label: "主导航",
     nav_model: "协作机制",
     nav_capabilities: "核心能力",
+    nav_glass: "液态玻璃",
     nav_arch: "架构与安全",
     nav_install: "快速安装",
     theme_to_dark: "切换到深色主题",
     theme_to_light: "切换到浅色主题",
-    hero_eyebrow: "开源自托管 · v0.5.4",
+    hero_eyebrow: "开源自托管 · v0.5.4 · 液态玻璃工作台",
     hero_h1: "Collie · <span class=\"nw\">你的个人</span> <span class=\"nw\">Super Agent</span>",
     hero_subline: "<span class=\"nw\">一条主对话，</span><span class=\"nw\">一支异步助手团队，</span><span class=\"nw\">一块一瞥即知的小本本。</span>",
-    hero_lede: "把 Mac、Linux 与 WSL2 上的 Claude Code、Codex、Antigravity、Cursor、豆包、Pi、Oh My Pi 与本地 ACP/TUI 引擎收进同一个静谧工作台——常态隐身，仅在需要拍板时轻亮。",
+    hero_lede: "把 Mac、Linux 与 WSL2 上的 Claude Code、Codex、Antigravity、Cursor、豆包、Pi、Oh My Pi 与本地 ACP/TUI 引擎收进同一个液态玻璃静谧工作台——常态隐身，仅在需要拍板时轻亮。",
     cta_demo: "10 秒在线体验",
     cta_install: "30 秒一行装好",
     cta_video: "3 分钟介绍视频",
     os_aria: "支持的操作系统",
-    meta_engines: "单 Go 二进制 · SQLite WAL · 全端纯 Web PWA · 跨机零端口",
-    stage_bar: "collie · 单主对话与小本本工作台",
-    video_pause: "暂停",
-    video_play: "播放",
-    video_pause_aria: "暂停循环演示视频",
-    video_play_aria: "播放循环演示视频",
-    hero_img_alt: "Collie 工作台演示：单主对话、拍板回执、行内引用、小本本、个人时间线搜索与多 Hub 快切",
-    phone_decision_alt: "手机端 Collie PWA：外部引用条、行内引用徽标与一键拍板按钮",
-    phone_thread_alt: "手机端 Collie 话题视图：分支回复与关联 Worker 状态胶囊",
+    meta_engines: "单 Go 二进制 · 液态玻璃纯 Web PWA · 跨机零端口",
+    stage_bar: "collie · 液态玻璃工作台实景",
+    stage_tabs_aria: "切换工作台实景视图",
+    stage_tab_main: "主对话与小本本",
+    stage_tab_today: "Today 日结",
+    stage_tab_worker: "Worker 抽屉",
+    stage_live: "进入交互 Demo →",
+    hero_img_alt: "Collie v0.5.5 液态玻璃桌面工作台实景：轻透折射顶栏话题胶囊、极简内联回底胶囊、厚磨砂浮卡小本本与半透明输入框",
+    today_img_alt: "Collie v0.5.5 Today 今日总览实景：居中液态玻璃置顶话题胶囊、仅看未读筛选与悬浮输入框",
+    phone_decision_alt: "手机端 Collie v0.5.5 PWA 实景：三岛液态玻璃顶栏、行内引用、一键拍板卡片与轻透折射底栏输入框",
+    phone_thread_alt: "手机端 Collie v0.5.5 PWA 实景：三岛液态玻璃顶栏下方展开的高可读厚磨砂小本本面板",
     model_kicker: "核心哲学",
     model_h2: "前台一条静谧主对话，后台一支跨机异步小队",
     model_sub: "不再在多个终端和服务器间来回切窗盯日志。你只需面向一个主路由对话，多个 Worker 在隔离工作区并行推进，小本本与 Today 视图让你一瞥即知全局。",
@@ -1920,50 +2132,52 @@ const COPY = {
     c6_d: "按模型上下文窗口动态触发交接，提取 Decided > Open > Active 增量状态。每晚静默 Dream 整理长期记忆与技能建议，配隐藏本地 Git 快照及 SHA-256 校验备份恢复。",
     c7_t: "富视图卡片、内联 SVG 与小本本",
     c7_d: "5% 语义微色指标卡、步骤条与状态徽标，支持无脚本内联 SVG、只读沙盒 HTML 卡片、按话题记忆的文件抽屉页签、选区 3x 高清分享卡、Tab --suggest 与 Cmd+K 时间线。",
-    c8_t: "单二进制极速安装与全端 PWA",
+    c8_t: "单二进制与液态玻璃 PWA",
     c8_d: "单个 Go 二进制内置 SQLite WAL、xterm.js、离线 KaTeX 与液态玻璃 Web UI。手机三岛顶栏、100dvh 独立二级页、iOS 唤醒防死锁、多 Hub 快切与全舰队滚动升级。",
-    wf_kicker: "工作台实景",
-    wf_h2: "白底墨黑与无彩石墨，高密度依然安静",
-    wf_sub: "以液态玻璃层次与极克制 5% 语义微色承载多线并行状态，手机与桌面保持 1:1 完整能力。",
-    f1_kicker: "单主对话 · Today · 小本本",
-    f1_h3: "原地切话题、今日总览与高可读富视图",
-    f1_p: "全部沟通收拢在同一条时间线里。通过顶栏居中的「4 置顶 + 1 最近」胶囊原地切换焦点，或进入 Today 视图一眼看清当天待你拍板的事项。",
-    f1_li1: "两区小本本同步呈现活跃话题、进度环、持久 --check 待办以及按话题记忆的文件抽屉页签，无需跳出对话",
-    f1_li2: "原生渲染 5% 语义微色指标卡、步骤条、无脚本内联 SVG 架构图、只读沙盒 HTML 卡片与选区 3x 高清分享卡",
-    f1_li3: "轻斜 # 行内引用直跳原楼并可一键返回；未回复消息下方浮出视口可见的 Tab --suggest 续写与安静的就地轻评论",
-    f1_alt: "Collie 单主对话工作台，展示一瞥即知的小本本、外部引用条、行内引用与一键拍板卡片",
-    f2_kicker: "多引擎热路由 · 并行 Worker",
-    f2_h3: "随时切引擎，不离开主对话钻进任意子任务",
-    f2_p: "让不同强项的编码模型在多台机器上并行推进，点击任意任务即可在右侧展开结构化思考、代码 diff 与实时终端。",
-    f2_li1: "主路由与 Worker 均支持 7 种内置 CLI 与本地 ACP/TUI 插件灵活切换，配套 5 类故障分级与防抖可审计冷切换",
-    f2_li2: "通过抽屉顶栏并行任务切换器或主对话原版汇报直达入口快速巡检，一键切入实时 xterm.js 终端",
-    f2_li3: "自动发现本机 iTerm、VS Code、tmux、SSH 与桌面端已有会话，实时查看或通过 herdr 一键接管",
-    f2_alt: "Collie 主对话右侧并排打开的 Worker 抽屉，展示结构化思考、改动统计与实时测试输出",
-    f3_kicker: "IM 渠道 · 好狗友 · 本地插件",
-    f3_h3: "外部事件主动上门，安全边界清晰可控",
-    f3_p: "所有第三方云接入默认关闭，按需开启；也可用 COLLIE_LOCAL_ONLY=1 锁死为纯本地模式。每次对外发出都经过统一 DLP 与审批校验。",
-    f3_li1: "内置飞书 / Lark 零公网长连接（默认配对码）、Telegram Bot、个人微信 ClawBot 二维码接入与 GitHub PR/CI 追踪，按来路渠道亲和回传",
-    f3_li2: "好狗友（Pals）与狗友圈（Pal Circles）在局域网或 Tailscale 零中转直连私有 Hub，提供纯双人视角与批量确认",
-    f3_li3: "本地插件（~/.collie/plugins/）经鉴权回环代理在消息栏挂载只读徽标与悬浮详情面板，仅传 ID 绝不注入脚本",
-    f3_alt: "Collie 自动化接入页，展示好狗友、IM 渠道、GitHub PR/CI 追踪与声明式本地插件",
-    f4_kicker: "Dream 记忆 · 无损交接 · Cmd+K",
-    f4_h3: "长会话平稳轮转，记忆每晚静默归档",
-    f4_p: "接近上下文上限或长时静默时自动提炼交接，每晚静默梳理长期规则，全过程留存本地快照可回溯。",
-    f4_li1: "交接 v2 直接提炼 Decided > Open > Active 三段增量并保持提示词缓存命中，长周期推进不断档",
-    f4_li2: "夜间静默 Dream 维护 ~/.collie/router/memory/ 并提出技能演进建议，由隐藏本地 Git 快照与指令防篡改护航",
-    f4_li3: "按 Cmd+K 空态直出「我最近发过的」个人时间线目录（全部 / 我发的 / 话题），支持 collie backup / restore 整库校验迁移",
-    f4_alt: "Collie 长期记忆与夜间 Dream 面板，展示记忆占用、目标、活跃任务与常驻偏好规则",
-    f5_kicker: "全端纯 Web PWA · 多 Hub 快切",
-    f5_h3: "手机与桌面 1:1 一致，单手切换多套孤立网络",
-    f5_p: "添加到主屏幕即获得原生液态玻璃质感 PWA。通勤或会间随时看 Today、一键拍板、拉起子任务抽屉或切换 Hub。",
-    f5_li1: "手机端三岛顶栏（动态在跑任务计数、Today | 主对话分段胶囊与小本本/搜索）配 100dvh 独立二级页与右滑返回",
-    f5_li2: "iOS 独立 PWA 后台自动挂起共享 SSE 与 Web Locks，杜绝切回前台白屏死锁，已读进度跨端实时同步",
-    f5_li3: "多 Hub 快切支持办公开发机、云主机与家里 Mac mini 双向注册，并生成带别名的独立 PWA 清单",
+    wf_kicker: "液态玻璃工作台",
+    wf_h2: "两层克制液态玻璃，桌面与手机同频通透",
+    wf_sub: "第一层轻透折射胶囊悬浮在滚动内容之上，第二层高可读厚磨砂稳稳承托小本本、搜索与浮层，浅白墨黑与深无彩石墨双主题下均清晰不发灰。",
+    f1_kicker: "液态玻璃 · 手机三岛交互",
+    f1_h3: "顶栏底栏轻透折射，小本本厚磨砂一瞥即清",
+    f1_p: "桌面与手机共用一套光学层次：无遮罩渐隐幕布，对话内容直接从液态玻璃顶栏胶囊、待处理条与悬浮输入框背后柔和滑过，同时保留系统「减少透明度」无障碍降级。",
+    f1_li1: "手机端三岛液态玻璃顶栏：左侧狗头与实时在跑任务数、居中「今日 | 主对话」胶囊、右侧「小本本 + 搜索」胶囊，展开小本本时顺滑收拢零死区",
+    f1_li2: "主对话回底统一收束为极简液态玻璃内联胶囊，与轻透折射待处理条、悬浮输入框共用 1px 顶部高光描边与分层纵深",
+    f1_li3: "顶栏下方展开高可读厚磨砂小本本、100dvh 独立二级页与右滑返回、iOS 独立 PWA 唤醒防死锁，以及孤立网络多 Hub 快切",
+    chip_islands: "手机三岛顶栏",
+    chip_frosted: "厚磨砂小本本",
+    chip_composer: "轻透折射输入框",
+    f2_kicker: "Today 日结 · 顶栏置顶话题 · Cmd+K",
+    f2_h3: "原地切话题、今日总览与高可读富视图",
+    f2_p: "在顶栏居中液态玻璃胶囊（4 置顶 + 1 最近）里原地切换当前话题，打开 Today 一眼处理待办，或按 Cmd+K 呼出厚磨砂个人时间线目录。",
+    f2_li1: "无边框 Today 总览按「待你拍板 / 刚刚发生 / 已收尾 / 今日剩余」归类，支持仅看未读筛选与一键总结这一天",
+    f2_li2: "原生渲染 5% 语义微色指标卡、步骤条、无脚本内联 SVG、只读沙盒 HTML 卡片、按话题记忆的文件页签与 3x 高清分享卡",
+    f2_li3: "轻斜 # 行内引用直跳原楼并可一键返回；未回复消息下方浮出视口可见的 Tab --suggest 续写与安静的就地轻评论",
+    f3_kicker: "多引擎热路由 · 并行 Worker",
+    f3_h3: "随时切引擎，不离开主对话钻进任意子任务",
+    f3_p: "让不同强项的编码模型在多台机器上并行推进，点击任意任务即可在右侧展开结构化思考、代码 diff 与实时终端。",
+    f3_li1: "主路由与 Worker 均支持 7 种内置 CLI 与本地 ACP/TUI 插件灵活切换，配套 5 类故障分级与防抖可审计冷切换",
+    f3_li2: "通过抽屉顶栏并行任务切换器（2/4）或主对话原版汇报直达入口快速巡检，一键切入实时 xterm.js 终端",
+    f3_li3: "自动发现本机 iTerm、VS Code、tmux、SSH 与桌面端已有会话，实时查看或通过 herdr 一键接管",
+    f3_alt: "Collie v0.5.5 主对话右侧并排打开的 Worker 抽屉，展示并行切换器、结构化思考、改动统计与实时并发单测",
+    f4_kicker: "IM 渠道 · 好狗友 · 本地插件",
+    f4_h3: "外部事件主动上门，安全边界清晰可控",
+    f4_p: "所有第三方云接入默认关闭，按需开启；也可用 COLLIE_LOCAL_ONLY=1 锁死为纯本地模式。每次对外发出都经过统一 DLP 与审批校验。",
+    f4_li1: "内置飞书 / Lark 零公网长连接（默认配对码）、Telegram Bot、个人微信 ClawBot 二维码接入与 GitHub PR/CI 追踪，按来路渠道亲和回传",
+    f4_li2: "好狗友（Pals）与狗友圈（Pal Circles）在局域网或 Tailscale 零中转直连私有 Hub，提供纯双人视角与批量确认",
+    f4_li3: "本地插件（~/.collie/plugins/）经鉴权回环代理在消息栏挂载只读徽标与悬浮详情面板，仅传 ID 绝不注入脚本",
+    f4_alt: "Collie v0.5.5 自动化接入页，展示好狗友、IM 渠道、GitHub PR/CI 追踪与声明式本地插件",
+    f5_kicker: "Dream 记忆 · 无损交接 · Cmd+K",
+    f5_h3: "长会话平稳轮转，记忆每晚静默归档",
+    f5_p: "接近上下文上限或长时静默时自动提炼交接，每晚静默梳理长期规则，全过程留存本地快照可回溯。",
+    f5_li1: "交接 v2 直接提炼 Decided > Open > Active 三段增量并保持提示词缓存命中，长周期推进不断档",
+    f5_li2: "夜间静默 Dream 维护 ~/.collie/router/memory/ 并提出技能演进建议，由隐藏本地 Git 快照与指令防篡改护航",
+    f5_li3: "按 Cmd+K 呼出厚磨砂个人时间线目录（全部 / 我发的 / 话题），支持 collie backup / restore 整库校验迁移",
+    f5_alt: "Collie v0.5.5 长期记忆与夜间 Dream 面板，展示记忆占用、目标、活跃任务与常驻偏好规则",
     arch_kicker: "架构与安全边界",
     arch_h2: "本地优先核心，可审计路由，失败关闭审批",
     arch_sub: "在常开主力机运行一个 <code>collie hub</code>，其余电脑通过 <code>yamux</code> 主动出站连入。Agent 运行在 <a href=\"https://herdr.dev\">herdr</a> 中，第三方云渠道默认关闭，每次对外发信均经统一 DLP 与会话绑定确认。",
     fact1_t: "单个 Go 二进制",
-    fact1_d: "内嵌 SQLite WAL、xterm.js、离线 KaTeX 与完整 Web UI，零外部 CDN",
+    fact1_d: "内嵌 SQLite WAL、xterm.js、离线 KaTeX 与液态玻璃 Web UI，零外部 CDN",
     fact2_t: "零端口出站互联",
     fact2_d: "yamux 多路复用原生支持 IPv4 与纯 IPv6，断线自动重连无需 SSH",
     fact3_t: "严格本地边界",
@@ -1998,8 +2212,8 @@ const COPY = {
     s2_d: "扫终端二维码拿到独立可撤销令牌，添加到主屏幕即可获得与桌面 1:1 一致的液态玻璃 PWA。",
     s3_t: "零端口接入其他电脑",
     s3_d: "在「设备 → 连接一台电脑」复制一行命令跑一下，全部机器立刻合进同一个侧栏，无需开端口或配 SSH。",
-    final_h2: "10 秒体验真实 Collie 工作台",
-    final_sub: "免安装，纯浏览器本地运行模拟数据：浏览 Today 总览、顶栏置顶话题、液态玻璃小本本、并排 Worker 抽屉、Cmd+K 个人时间线与好狗友。",
+    final_h2: "10 秒体验真实液态玻璃工作台",
+    final_sub: "免安装，纯浏览器本地运行模拟数据：滑动体验轻透折射顶栏话题胶囊、Today 总览、厚磨砂小本本、并排 Worker 抽屉与手机三岛交互。",
     final_demo: "打开在线体验",
     final_gh: "GitHub 查看源码",
     footer_tag: "Collie · 你的个人 Super Agent",
@@ -2059,14 +2273,16 @@ function applyLang(lang) {
     const k = el.dataset.i18nAria;
     if (k in dict) el.setAttribute("aria-label", dict[k]);
   });
-  syncVideoToggleUI();
 }
 
-/* Looping hero video Pause/Play control (WCAG 2.2.2) + dark-mode still + prefers-reduced-motion */
-const heroStage = document.getElementById("hero-stage");
-const heroVideo = document.getElementById("hero-video");
-const heroVideoToggle = document.getElementById("hero-video-toggle");
-const reducedMotionMQ = window.matchMedia("(prefers-reduced-motion: reduce)");
+applyLang(detectInitialLang());
+langBtn.addEventListener("click", () => {
+  const next = currentLang === "zh" ? "en" : "zh";
+  writeStored("collie-lang", next);
+  applyLang(next);
+});
+
+/* Two-state color-scheme toggle backed by <meta name="color-scheme"> */
 const schemeMeta = document.querySelector('meta[name="color-scheme"]');
 const darkMQ = window.matchMedia("(prefers-color-scheme: dark)");
 const themeBtn = document.getElementById("theme-toggle");
@@ -2082,66 +2298,9 @@ function renderedScheme() {
   if (saved === "light" || saved === "dark") return saved;
   return darkMQ.matches ? "dark" : "light";
 }
-
-function syncVideoToggleUI() {
-  if (!heroVideo || !heroVideoToggle) return;
-  const dict = COPY[currentLang];
-  const showingDarkStill = renderedScheme() === "dark" && !heroStage?.classList.contains("playing-video");
-  const paused = showingDarkStill || heroVideo.paused;
-  const label = heroVideoToggle.querySelector(".media-toggle-label");
-  const icPause = heroVideoToggle.querySelector(".ic-pause");
-  const icPlay = heroVideoToggle.querySelector(".ic-play");
-  if (label) label.textContent = paused ? dict.video_play : dict.video_pause;
-  if (icPause) icPause.toggleAttribute("hidden", paused);
-  if (icPlay) icPlay.toggleAttribute("hidden", !paused);
-  heroVideoToggle.setAttribute("aria-label", paused ? dict.video_play_aria : dict.video_pause_aria);
-}
-
-if (heroVideo && heroVideoToggle) {
-  if (reducedMotionMQ.matches || renderedScheme() === "dark") {
-    heroVideo.removeAttribute("autoplay");
-    heroVideo.pause();
-  }
-  reducedMotionMQ.addEventListener?.("change", (e) => {
-    if (e.matches) {
-      heroStage?.classList.remove("playing-video");
-      heroVideo.pause();
-    }
-    syncVideoToggleUI();
-  });
-  heroVideoToggle.addEventListener("click", () => {
-    const isDark = renderedScheme() === "dark";
-    if (isDark && !heroStage?.classList.contains("playing-video")) {
-      heroStage?.classList.add("playing-video");
-      heroVideo.play().catch(() => {});
-    } else if (heroVideo.paused) {
-      heroVideo.play().catch(() => {});
-    } else {
-      heroVideo.pause();
-      if (isDark) heroStage?.classList.remove("playing-video");
-    }
-    syncVideoToggleUI();
-  });
-  heroVideo.addEventListener("play", syncVideoToggleUI);
-  heroVideo.addEventListener("pause", syncVideoToggleUI);
-}
-
-applyLang(detectInitialLang());
-langBtn.addEventListener("click", () => {
-  const next = currentLang === "zh" ? "en" : "zh";
-  writeStored("collie-lang", next);
-  applyLang(next);
-});
-
-/* Two-state color-scheme toggle backed by <meta name="color-scheme"> */
 function syncSchemeMeta() {
   const saved = readStored("collie-theme");
   schemeMeta.content = (saved === "light" || saved === "dark") ? saved : "light dark";
-  if (renderedScheme() === "dark") {
-    heroStage?.classList.remove("playing-video");
-    heroVideo?.pause();
-  }
-  syncVideoToggleUI();
 }
 themeBtn.addEventListener("click", () => {
   const target = renderedScheme() === "dark" ? "light" : "dark";
@@ -2153,16 +2312,42 @@ themeBtn.addEventListener("click", () => {
     writeStored("collie-theme", target);
     schemeMeta.content = target;
   }
-  if (target === "dark") {
-    heroStage?.classList.remove("playing-video");
-    heroVideo?.pause();
-  }
-  syncVideoToggleUI();
 });
 
 window.addEventListener("storage", (e) => {
   if (e.key === "collie-theme") syncSchemeMeta();
   if (e.key === "collie-lang") applyLang(detectInitialLang());
+});
+
+/* Hero Liquid Glass Segmented Showcase Switcher */
+const stageTabs = Array.from(document.querySelectorAll('.stage-seg [role="tab"]'));
+const stagePanels = Array.from(document.querySelectorAll('[data-stage-panel]'));
+function activateStageTab(btn, moveFocus) {
+  stageTabs.forEach((x) => {
+    const active = x === btn;
+    x.setAttribute("aria-selected", String(active));
+    x.tabIndex = active ? 0 : -1;
+  });
+  stagePanels.forEach((p) => {
+    const active = p.dataset.stagePanel === btn.dataset.stageView;
+    p.classList.toggle("active", active);
+    p.toggleAttribute("hidden", !active);
+  });
+  if (moveFocus) btn.focus();
+}
+stageTabs.forEach((b, idx) => {
+  b.addEventListener("click", () => activateStageTab(b, false));
+  b.addEventListener("keydown", (e) => {
+    let next = -1;
+    if (e.key === "ArrowRight") next = (idx + 1) % stageTabs.length;
+    else if (e.key === "ArrowLeft") next = (idx - 1 + stageTabs.length) % stageTabs.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = stageTabs.length - 1;
+    if (next >= 0) {
+      e.preventDefault();
+      activateStageTab(stageTabs[next], true);
+    }
+  });
 });
 
 /* Accessible install tabs with keyboard nav, focusgroupstart sync, and find-in-page beforematch */
@@ -2232,7 +2417,7 @@ document.querySelectorAll(".copy").forEach((b) => b.addEventListener("click", as
   }, 1500);
 }));
 
-/* Header hairline + scroll reveal */
+/* Header depth state + scroll reveal */
 const bar = document.getElementById("top");
 const reveals = Array.from(document.querySelectorAll(".reveal"));
 function revealVisible() {

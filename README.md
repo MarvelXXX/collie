@@ -18,7 +18,11 @@ One main chat, an async agent team, and a glanceable Notebook — coordinate mul
 
 <p align="center">
 <a href="https://lihuanyu0w0.github.io/collie/demo/">
-  <img src="docs/img/demo.gif" alt="Collie workspace walkthrough: single main chat, one-tap decision receipts, inline # citations, glanceable Notebook, personal timeline search, and multi-hub switching" width="900">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/hero-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/img/hero-light.png">
+    <img src="docs/img/hero-light.png" alt="Collie Liquid Glass workspace: translucent topbar pinned-topic capsules, minimal inline jump pill, thick frosted floating Notebook, and refractive composer" width="900">
+  </picture>
 </a>
 </p>
 
@@ -43,25 +47,41 @@ One main chat, an async agent team, and a glanceable Notebook — coordinate mul
 
 <table>
 <tr>
-<td width="50%">
+<td width="64%">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/hero-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="docs/img/hero-light.png">
-  <img src="docs/img/hero-light.png" alt="Single main chat with glanceable Notebook, inline citations, external quote strip, and one-tap decisions">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/today-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/img/today-light.png">
+  <img src="docs/img/today-light.png" alt="Borderless Today daily digest with centered Liquid Glass pinned-topic topbar and floating composer">
 </picture>
-<br><sub><b>Main Chat &amp; Notebook</b>: calm timeline, inline # cites, quote strips &amp; one-tap decisions</sub>
+<br><sub><b>Today Digest &amp; Liquid Glass Topbar</b>: 4 pinned + 1 recent topic pills, Unread filter &amp; floating composer</sub>
 </td>
-<td width="50%">
+<td width="18%">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/agent-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="docs/img/agent-light.png">
-  <img src="docs/img/agent-light.png" alt="Side-by-side Worker Drawer open beside main chat showing reasoning, file diffs, and live test output">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/phone-decision-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/img/phone-decision-light.png">
+  <img src="docs/img/phone-decision-light.png" alt="Mobile Collie PWA with 3-island Liquid Glass topbar, inline citation, and refractive composer">
 </picture>
-<br><sub><b>Side-by-Side Worker Drawer</b>: structured transcripts, diffs &amp; live xterm.js beside chat</sub>
+<br><sub><b>Mobile 3-Island</b>: refractive topbar &amp; tap picks</sub>
+</td>
+<td width="18%">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/phone-thread-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/img/phone-thread-light.png">
+  <img src="docs/img/phone-thread-light.png" alt="Mobile Collie PWA with thick frosted Notebook dropdown beneath the 3-island Liquid Glass topbar">
+</picture>
+<br><sub><b>Frosted Notes</b>: glanceable topics on mobile</sub>
 </td>
 </tr>
 <tr>
-<td width="50%">
+<td width="50%" colspan="1">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/agent-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/img/agent-light.png">
+  <img src="docs/img/agent-light.png" alt="Side-by-side Worker Drawer open beside Liquid Glass main chat showing parallel worker switcher, reasoning, diffs, and live test output">
+</picture>
+<br><sub><b>Side-by-Side Worker Drawer</b>: parallel worker switcher, structured diffs &amp; live xterm.js</sub>
+</td>
+<td width="50%" colspan="2">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/integrations-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="docs/img/integrations-light.png">
@@ -69,18 +89,10 @@ One main chat, an async agent team, and a glanceable Notebook — coordinate mul
 </picture>
 <br><sub><b>Integrations, Pals &amp; Plugins</b>: opt-in IM channels, zero-relay Pals &amp; declarative local plugins</sub>
 </td>
-<td width="50%">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/memory-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="docs/img/memory-light.png">
-  <img src="docs/img/memory-light.png" alt="Memory and Nightly Dream panel showing memory budget, goals, active tasks, and standing instructions">
-</picture>
-<br><sub><b>Dream Memory &amp; Handover</b>: nightly consolidation, hidden Git snapshots &amp; standing rules</sub>
-</td>
 </tr>
 </table>
 
-More previews: `⌘K` Personal Timeline ([Light](docs/img/search-light.png) / [Dark](docs/img/search-dark.png)) · Collie's Pals 1-on-1 ([Light](docs/img/pals-light.png) / [Dark](docs/img/pals-dark.png)) · Mobile PWA ([Light](docs/img/phone-decision-light.png) / [Dark](docs/img/phone-decision-dark.png)) · [Devices &amp; Multi-Hub](docs/img/devices.png) · [Open 10s Live Demo](https://lihuanyu0w0.github.io/collie/demo/)
+More previews: Dream Memory ([Light](docs/img/memory-light.png) / [Dark](docs/img/memory-dark.png)) · `⌘K` Personal Timeline ([Light](docs/img/search-light.png) / [Dark](docs/img/search-dark.png)) · Mobile Today ([Light](docs/img/phone-today-light.png) / [Dark](docs/img/phone-today-dark.png)) · [Devices &amp; Multi-Hub](docs/img/devices.png) · [Open 10s Live Demo](https://lihuanyu0w0.github.io/collie/demo/)
 
 ---
 

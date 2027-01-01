@@ -18,7 +18,11 @@
 
 <p align="center">
 <a href="https://lihuanyu0w0.github.io/collie/demo/">
-  <img src="docs/img/demo.gif" alt="Collie 工作台演示：单主对话、一键拍板回执、行内 # 引用、一瞥即知的小本本、个人时间线搜索与多 Hub 快切" width="900">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/hero-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/img/hero-light.png">
+    <img src="docs/img/hero-light.png" alt="Collie 液态玻璃工作台：轻透折射顶栏置顶话题胶囊、极简回底内联胶囊、厚磨砂浮卡小本本与半透明输入框" width="900">
+  </picture>
 </a>
 </p>
 
@@ -43,25 +47,41 @@
 
 <table>
 <tr>
-<td width="50%">
+<td width="64%">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/hero-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="docs/img/hero-light.png">
-  <img src="docs/img/hero-light.png" alt="单主对话协作工作台：一瞥即知的小本本、行内引用、外部引用条与一键拍板卡片">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/today-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/img/today-light.png">
+  <img src="docs/img/today-light.png" alt="无边框 Today 今日总览：居中液态玻璃置顶话题胶囊、仅看未读筛选与悬浮输入框">
 </picture>
-<br><sub><b>单主对话与小本本</b>：安静时间线、行内 # 引用、外部引用条与一键拍板</sub>
+<br><sub><b>Today 今日总览与液态玻璃顶栏</b>：4 置顶 + 1 最近话题胶囊、未读筛选与悬浮输入框</sub>
 </td>
-<td width="50%">
+<td width="18%">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/agent-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="docs/img/agent-light.png">
-  <img src="docs/img/agent-light.png" alt="主对话右侧并排打开的 Worker 抽屉，呈现结构化思考、代码 diff 与实时并发单测">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/phone-decision-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/img/phone-decision-light.png">
+  <img src="docs/img/phone-decision-light.png" alt="手机端 Collie PWA：三岛液态玻璃顶栏、行内引用与轻透折射输入框">
 </picture>
-<br><sub><b>并排 Worker 抽屉</b>：不离开主对话直读原生思考、代码 diff 与实时终端</sub>
+<br><sub><b>手机三岛顶栏</b>：轻透折射与一键拍板</sub>
+</td>
+<td width="18%">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/phone-thread-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/img/phone-thread-light.png">
+  <img src="docs/img/phone-thread-light.png" alt="手机端 Collie PWA：三岛顶栏下方展开的高可读厚磨砂小本本">
+</picture>
+<br><sub><b>厚磨砂小本本</b>：手机端一瞥即清</sub>
 </td>
 </tr>
 <tr>
-<td width="50%">
+<td width="50%" colspan="1">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/agent-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/img/agent-light.png">
+  <img src="docs/img/agent-light.png" alt="主对话右侧并排打开的 Worker 抽屉，呈现并行切换器、结构化思考、代码 diff 与实时并发单测">
+</picture>
+<br><sub><b>并排 Worker 抽屉</b>：并行任务切换器、结构化 diff 与实时终端</sub>
+</td>
+<td width="50%" colspan="2">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/integrations-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="docs/img/integrations-light.png">
@@ -69,18 +89,10 @@
 </picture>
 <br><sub><b>集成、好狗友与插件</b>：可选 IM 渠道、零中转好狗友与只读声明式本地插件</sub>
 </td>
-<td width="50%">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/memory-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="docs/img/memory-light.png">
-  <img src="docs/img/memory-light.png" alt="长期记忆与夜间 Dream 面板：记忆占用、目标、活跃任务与常驻偏好规则">
-</picture>
-<br><sub><b>Dream 记忆与交接</b>：夜间静默整理、隐藏 Git 快照与常驻偏好规则</sub>
-</td>
 </tr>
 </table>
 
-更多实拍：`⌘K` 个人时间线（[浅色](docs/img/search-light.png) / [深色](docs/img/search-dark.png)） · 好狗友纯双人视角（[浅色](docs/img/pals-light.png) / [深色](docs/img/pals-dark.png)） · 手机 PWA（[浅色](docs/img/phone-decision-light.png) / [深色](docs/img/phone-decision-dark.png)） · [设备与多 Hub](docs/img/devices.png) · [10 秒免安装在线体验](https://lihuanyu0w0.github.io/collie/demo/)
+更多实拍：Dream 长期记忆（[浅色](docs/img/memory-light.png) / [深色](docs/img/memory-dark.png)） · `⌘K` 个人时间线（[浅色](docs/img/search-light.png) / [深色](docs/img/search-dark.png)） · 手机 Today 视图（[浅色](docs/img/phone-today-light.png) / [深色](docs/img/phone-today-dark.png)） · [设备与多 Hub](docs/img/devices.png) · [10 秒免安装在线体验](https://lihuanyu0w0.github.io/collie/demo/)
 
 ---
 
