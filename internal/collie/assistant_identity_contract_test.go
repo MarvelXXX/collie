@@ -196,15 +196,16 @@ func TestAssistantIdentityFrontendContract(t *testing.T) {
 	}
 
 	// 5) Demo mock parity: the browser-only demo must answer the identity
-	//    endpoints with the real view shape/error codes and seed synced
-	//    avatars on the hub card and every demo pal. The route must be
-	//    registered before the generic POST {ok:true} fallback (it is an
-	//    explicit equality branch earlier in the interceptor).
+	//    endpoints with the real view shape/error codes, default to Collie's
+	//    own name & monochrome line mark, and seed synced avatars on every
+	//    demo pal. The route must be registered before the generic POST
+	//    {ok:true} fallback (it is an explicit equality branch earlier in the
+	//    interceptor).
 	demoMarkers := []string{
 		`const demoIdentity = {`,
-		`name: "阿牧",`,
-		`assistant_name: "阿牧",`,
-		`assistant_avatar: "avatars/cobalt.png",`,
+		`name: "Collie",`,
+		`assistant_name: "",`,
+		`assistant_avatar: "",`,
 		`max_name_runes: 32,`,
 		`max_avatar_bytes: 65536,`,
 		`p === "/api/identity" && method === "GET"`,
@@ -213,7 +214,6 @@ func TestAssistantIdentityFrontendContract(t *testing.T) {
 		`error: "assistant_name_invalid"`,
 		`error: "assistant_avatar_invalid"`,
 		`hub_avatar: demoIdentity.assistant_avatar`,
-		`avatar: "avatars/cobalt.png"`,
 		`avatar: "avatars/pine.png"`,
 		`avatar: "avatars/plum.png"`,
 		`avatar: "avatars/terracotta.png"`,

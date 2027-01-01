@@ -278,14 +278,13 @@
   let demoPeerHubBio = "帮你放牧一群 Agent 的边牧｜盯进度、收结论，只把关键决策端给你";
   let demoPeerCardCode = "DEMO2026CARD";
   const demoPeerHubID = "hub_4c8e91a2d301";
-  // Local Collie identity (custom nickname + avatar). The static demo seeds a
-  // nickname and a shipped raster fixture so every customized surface is
-  // visible at a glance; POST /api/identity below mutates it with the same
-  // view shape and error codes as the real hub.
+  // Local Collie identity (defaults to Collie's native name & monochrome line
+  // mark; POST /api/identity below still allows customizing nickname/avatar
+  // with the same view shape and error codes as the real hub).
   const demoIdentity = {
-    name: "阿牧",
-    assistant_name: "阿牧",
-    assistant_avatar: "avatars/cobalt.png",
+    name: "Collie",
+    assistant_name: "",
+    assistant_avatar: "",
     default_name: "Collie",
     max_name_runes: 32,
     max_avatar_bytes: 65536,
@@ -3663,7 +3662,7 @@ func List(ctx context.Context, db *sql.DB, userID int64, page, size int) ([]Orde
       demoPeerHubName = "Alex's Collie";
       demoPeerHubBio = "Border collie herding parallel coding agents · 3-line briefs & one-tap decisions";
       demoIdentity.name = "Collie";
-      demoIdentity.assistant_name = "Collie";
+      demoIdentity.assistant_name = "";
       demoFeishu.name = "Feishu / Lark";
       demoFeishu.subtitle = "Zero-public-IP WebSocket · Two-way cards";
       demoFeishu.description = "Delegate in DMs or @Collie in group chats with synced one-tap decision cards.";
