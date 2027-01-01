@@ -11,74 +11,217 @@ try {
 } catch (e) {}
 window.onerror = function () { document.documentElement.classList.remove("js"); };
 </script>
-<title>Collie · One Main Chat, an Async Agent Crew — Self-Hosted Super Agent</title>
-<meta name="description" content="Open-source, self-hosted Super Agent for Antigravity (Gemini), Claude Code, Codex, Cursor, and custom ACP/TUI engines. Push a dozen parallel tracks from one calm chat with a floating Notebook, inline # cites, personal timeline search, Collie's Pals, declarative plugins, and one-tap decisions.">
+<title>Collie · Your Personal Super Agent</title>
+<meta name="description" content="Collie · Your Personal Super Agent. Open-source, self-hosted workspace with one main chat, an async multi-engine agent team, a glanceable Notebook, Today digest, opt-in IM & security approval bus, Collie's Pals, Dream memory, and full-parity Web PWA.">
 <link rel="canonical" href="https://lihuanyu0w0.github.io/collie/">
 <link rel="alternate" type="text/plain" href="llms.txt" title="LLMs Guide">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Collie">
 <meta property="og:url" content="https://lihuanyu0w0.github.io/collie/">
-<meta property="og:title" content="Collie — One Main Chat, an Async Agent Crew">
-<meta property="og:description" content="Turn a 20x AI plan into 20x output. Herd coding agents across machines in one monochrome Web/PWA workspace with floating Notebook topics, 3-line briefs, personal timeline search, Collie's Pals, and one-tap decisions.">
+<meta property="og:title" content="Collie · Your Personal Super Agent">
+<meta property="og:description" content="One main chat, an async agent team, and a glanceable Notebook. Self-hosted multi-engine Super Agent with hot/cold routing, opt-in IM & DLP approval bus, P2P Pals, Dream memory, and Web PWA.">
 <meta property="og:image" content="https://lihuanyu0w0.github.io/collie/img/hero-light.png">
 <meta property="og:image:width" content="1920">
 <meta property="og:image:height" content="1080">
-<meta property="og:image:alt" content="Collie workspace: single main chat with floating Notebook, 1px external quote strip, inline citation badge, one-tap decision buttons, and Quick Hub Switcher">
+<meta property="og:image:alt" content="Collie workspace: single main chat with glanceable Notebook, inline citations, external quote strip, and one-tap decisions">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Collie — One Main Chat, an Async Agent Crew">
-<meta name="twitter:description" content="Stop running a 20x AI plan at 1x. Herd Antigravity, Claude Code, Codex, and Cursor in parallel—3-line briefs, floating Notebook, and one-tap decisions on phone and desktop.">
+<meta name="twitter:title" content="Collie · Your Personal Super Agent">
+<meta name="twitter:description" content="One main chat, an async agent team, and a glanceable Notebook. Open-source, self-hosted Super Agent on phone and desktop.">
 <meta name="twitter:image" content="https://lihuanyu0w0.github.io/collie/img/hero-light.png">
-<meta name="twitter:image:alt" content="Collie workspace showing floating Notebook, inline citation badge, 1px external quote strip, and one-tap decision buttons">
+<meta name="twitter:image:alt" content="Collie workspace showing single main chat, glanceable Notebook, and one-tap decision cards">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
+@property --fade-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
+
 :root {
-  --bg-light: #ffffff; --bg-2-light: #f8f8f7; --bg-3-light: #f0f0ee;
-  --line-light: #e5e5e2; --line-2-light: #d4d4cf;
-  --fg-light: #111111; --fg-2-light: #52524c; --fg-3-light: #6e6e67;
-  --accent-light: #111111; --on-accent-light: #ffffff;
-  --ok-light: #15803d; --attn-light: #b45309; --attn-soft-light: #fbf3e8;
-  --frame-border-light: #dcdcd7;
+  /* Native Collie tokens — Pure White / Ink Black (Light) & Linear Deep Graphite (Dark) */
+  --bg-light: #ffffff;
+  --bg-2-light: #f7f7f6;
+  --bg-3-light: #efefed;
+  --line-light: #e8e8e4;
+  --line-2-light: #d6d6d0;
+  --fg-light: #111111;
+  --fg-2-light: #52524c;
+  --fg-3-light: #6e6e68;
+  --accent-light: #111111;
+  --on-accent-light: #ffffff;
+  --paw-light: #1f7a4d;
+  --paw-soft-light: #edf6f1;
+  --ok-light: #15803d;
+  --attn-light: #9e4908;
+  --frame-border-light: #dcdcd6;
   --phone-bezel-light: #18181b;
-  --phone-ring-light: 0 0 0 1px rgba(17,17,17,.14), 0 10px 28px -10px rgba(0,0,0,.22);
+  --phone-ring-light: 0 0 0 1px rgba(17, 17, 17, .12), 0 18px 42px -14px rgba(0, 0, 0, .20);
+  --glass-bg-light: rgba(255, 255, 255, .78);
+  --glass-pill-light: rgba(247, 247, 246, .82);
+  --glass-rim-light: rgba(17, 17, 17, .09);
+  --glass-shadow-light: inset 0 1px 0 rgba(255, 255, 255, .92), 0 1px 2px rgba(17, 17, 17, .05), 0 8px 24px -8px rgba(17, 17, 17, .08);
 
-  --bg-dark: #0b0b0c; --bg-2-dark: #131315; --bg-3-dark: #1c1c1f;
-  --line-dark: #242428; --line-2-dark: #34343a;
-  --fg-dark: #ededeb; --fg-2-dark: #a6a6a0; --fg-3-dark: #85857f;
-  --accent-dark: #f2f2f0; --on-accent-dark: #0b0b0c;
-  --ok-dark: #4ade80; --attn-dark: #f0a35e; --attn-soft-dark: #281e12;
-  --frame-border-dark: #2c2c32;
-  --phone-bezel-dark: #222227;
-  --phone-ring-dark: 0 0 0 1px rgba(255,255,255,.16), 0 14px 36px -10px rgba(0,0,0,.72);
+  /* Diagram tokens — Light (4 restrained low-saturation semantics) */
+  --svg-surface-light: #f8f8f7;
+  --svg-card-light: #ffffff;
+  --svg-card-muted-light: #f2f2f0;
+  --svg-line-light: #e3e3de;
+  --svg-line-2-light: #c9c9c2;
+  --svg-fg-light: #111111;
+  --svg-fg-2-light: #4f4f49;
+  --svg-fg-3-light: #6d6d66;
+  --sem-green-bg-light: #f1f7f3;
+  --sem-green-stroke-light: #c3decb;
+  --sem-green-pill-light: #e2f1e8;
+  --sem-green-fg-light: #1a5c3b;
+  --sem-blue-bg-light: #f2f6fb;
+  --sem-blue-stroke-light: #c6d7eb;
+  --sem-blue-pill-light: #e3edf8;
+  --sem-blue-fg-light: #224e7a;
+  --sem-amber-bg-light: #fbf6ee;
+  --sem-amber-stroke-light: #e6d0b0;
+  --sem-amber-pill-light: #f4e8d3;
+  --sem-amber-fg-light: #85480a;
+  --sem-rose-bg-light: #faf2f2;
+  --sem-rose-stroke-light: #e4c5c3;
+  --sem-rose-pill-light: #f3e2e1;
+  --sem-rose-fg-light: #8c2f29;
+  --sem-rose-line-light: #b6665f;
+  --sem-green-line-light: #488e68;
 
-  --bg: var(--bg-light); --bg-2: var(--bg-2-light); --bg-3: var(--bg-3-light);
-  --line: var(--line-light); --line-2: var(--line-2-light);
-  --fg: var(--fg-light); --fg-2: var(--fg-2-light); --fg-3: var(--fg-3-light);
-  --accent: var(--accent-light); --on-accent: var(--on-accent-light);
-  --ok: var(--ok-light); --attn: var(--attn-light); --attn-soft: var(--attn-soft-light);
+  /* Dark (Linear Deep Graphite) */
+  --bg-dark: #111113;
+  --bg-2-dark: #16161a;
+  --bg-3-dark: #1e1e23;
+  --line-dark: #26262c;
+  --line-2-dark: #36363f;
+  --fg-dark: #ededeb;
+  --fg-2-dark: #a8a8a2;
+  --fg-3-dark: #888882;
+  --accent-dark: #ededeb;
+  --on-accent-dark: #111113;
+  --paw-dark: #5ec48c;
+  --paw-soft-dark: #14251c;
+  --ok-dark: #58c285;
+  --attn-dark: #e0a258;
+  --frame-border-dark: #2d2d35;
+  --phone-bezel-dark: #25252c;
+  --phone-ring-dark: 0 0 0 1px rgba(255, 255, 255, .14), 0 20px 48px -12px rgba(0, 0, 0, .72);
+  --glass-bg-dark: rgba(17, 17, 19, .78);
+  --glass-pill-dark: rgba(26, 26, 31, .82);
+  --glass-rim-dark: rgba(255, 255, 255, .12);
+  --glass-shadow-dark: inset 0 1px 0 rgba(255, 255, 255, .14), 0 2px 6px rgba(0, 0, 0, .35), 0 12px 28px -8px rgba(0, 0, 0, .48);
+
+  /* Diagram tokens — Dark */
+  --svg-surface-dark: #151519;
+  --svg-card-dark: #1b1b20;
+  --svg-card-muted-dark: #19191e;
+  --svg-line-dark: #282830;
+  --svg-line-2-dark: #3e3e49;
+  --svg-fg-dark: #ededeb;
+  --svg-fg-2-dark: #adada7;
+  --svg-fg-3-dark: #8b8b85;
+  --sem-green-bg-dark: #13211a;
+  --sem-green-stroke-dark: #274736;
+  --sem-green-pill-dark: #1a3125;
+  --sem-green-fg-dark: #7fd1a3;
+  --sem-blue-bg-dark: #131c26;
+  --sem-blue-stroke-dark: #273b52;
+  --sem-blue-pill-dark: #1a293a;
+  --sem-blue-fg-dark: #8db9e6;
+  --sem-amber-bg-dark: #221b12;
+  --sem-amber-stroke-dark: #483722;
+  --sem-amber-pill-dark: #302516;
+  --sem-amber-fg-dark: #e5b070;
+  --sem-rose-bg-dark: #231617;
+  --sem-rose-stroke-dark: #4a2a2c;
+  --sem-rose-pill-dark: #331e20;
+  --sem-rose-fg-dark: #e59690;
+  --sem-rose-line-dark: #b96e68;
+  --sem-green-line-dark: #559f76;
+
+  /* Active tokens (Light default, switched via prefers-color-scheme & light-dark()) */
+  --bg: var(--bg-light);
+  --bg-2: var(--bg-2-light);
+  --bg-3: var(--bg-3-light);
+  --line: var(--line-light);
+  --line-2: var(--line-2-light);
+  --fg: var(--fg-light);
+  --fg-2: var(--fg-2-light);
+  --fg-3: var(--fg-3-light);
+  --accent: var(--accent-light);
+  --on-accent: var(--on-accent-light);
+  --paw: var(--paw-light);
+  --paw-soft: var(--paw-soft-light);
+  --ok: var(--ok-light);
+  --attn: var(--attn-light);
   --frame-border: var(--frame-border-light);
   --phone-bezel: var(--phone-bezel-light);
   --phone-ring: var(--phone-ring-light);
+  --glass-bg: var(--glass-bg-light);
+  --glass-pill: var(--glass-pill-light);
+  --glass-rim: var(--glass-rim-light);
+  --glass-shadow: var(--glass-shadow-light);
 
-  --target-size: 28px;
-  --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", "Helvetica Neue", "Liberation Sans", Arial, "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", sans-serif;
-  --mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  --svg-surface: var(--svg-surface-light);
+  --svg-card: var(--svg-card-light);
+  --svg-card-muted: var(--svg-card-muted-light);
+  --svg-line: var(--svg-line-light);
+  --svg-line-2: var(--svg-line-2-light);
+  --svg-fg: var(--svg-fg-light);
+  --svg-fg-2: var(--svg-fg-2-light);
+  --svg-fg-3: var(--svg-fg-3-light);
+  --sem-green-bg: var(--sem-green-bg-light);
+  --sem-green-stroke: var(--sem-green-stroke-light);
+  --sem-green-pill: var(--sem-green-pill-light);
+  --sem-green-fg: var(--sem-green-fg-light);
+  --sem-blue-bg: var(--sem-blue-bg-light);
+  --sem-blue-stroke: var(--sem-blue-stroke-light);
+  --sem-blue-pill: var(--sem-blue-pill-light);
+  --sem-blue-fg: var(--sem-blue-fg-light);
+  --sem-amber-bg: var(--sem-amber-bg-light);
+  --sem-amber-stroke: var(--sem-amber-stroke-light);
+  --sem-amber-pill: var(--sem-amber-pill-light);
+  --sem-amber-fg: var(--sem-amber-fg-light);
+  --sem-rose-bg: var(--sem-rose-bg-light);
+  --sem-rose-stroke: var(--sem-rose-stroke-light);
+  --sem-rose-pill: var(--sem-rose-pill-light);
+  --sem-rose-fg: var(--sem-rose-fg-light);
+  --sem-rose-line: var(--sem-rose-line-light);
+  --sem-green-line: var(--sem-green-line-light);
+
+  --target-size: 30px;
+  --sans: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Text", "Segoe UI", "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Liberation Sans", sans-serif;
+  --mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, "Noto Sans Mono", Consolas, monospace;
   color-scheme: light dark;
+  scrollbar-color: light-dark(#c5c5bf, #3b3b44) transparent;
 }
+
 @media (pointer: coarse) {
   :root { --target-size: 44px; }
 }
+
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: var(--bg-dark); --bg-2: var(--bg-2-dark); --bg-3: var(--bg-3-dark);
     --line: var(--line-dark); --line-2: var(--line-2-dark);
     --fg: var(--fg-dark); --fg-2: var(--fg-2-dark); --fg-3: var(--fg-3-dark);
     --accent: var(--accent-dark); --on-accent: var(--on-accent-dark);
-    --ok: var(--ok-dark); --attn: var(--attn-dark); --attn-soft: var(--attn-soft-dark);
+    --paw: var(--paw-dark); --paw-soft: var(--paw-soft-dark);
+    --ok: var(--ok-dark); --attn: var(--attn-dark);
     --frame-border: var(--frame-border-dark);
     --phone-bezel: var(--phone-bezel-dark);
     --phone-ring: var(--phone-ring-dark);
+    --glass-bg: var(--glass-bg-dark); --glass-pill: var(--glass-pill-dark);
+    --glass-rim: var(--glass-rim-dark); --glass-shadow: var(--glass-shadow-dark);
+    --svg-surface: var(--svg-surface-dark); --svg-card: var(--svg-card-dark); --svg-card-muted: var(--svg-card-muted-dark);
+    --svg-line: var(--svg-line-dark); --svg-line-2: var(--svg-line-2-dark);
+    --svg-fg: var(--svg-fg-dark); --svg-fg-2: var(--svg-fg-2-dark); --svg-fg-3: var(--svg-fg-3-dark);
+    --sem-green-bg: var(--sem-green-bg-dark); --sem-green-stroke: var(--sem-green-stroke-dark); --sem-green-pill: var(--sem-green-pill-dark); --sem-green-fg: var(--sem-green-fg-dark);
+    --sem-blue-bg: var(--sem-blue-bg-dark); --sem-blue-stroke: var(--sem-blue-stroke-dark); --sem-blue-pill: var(--sem-blue-pill-dark); --sem-blue-fg: var(--sem-blue-fg-dark);
+    --sem-amber-bg: var(--sem-amber-bg-dark); --sem-amber-stroke: var(--sem-amber-stroke-dark); --sem-amber-pill: var(--sem-amber-pill-dark); --sem-amber-fg: var(--sem-amber-fg-dark);
+    --sem-rose-bg: var(--sem-rose-bg-dark); --sem-rose-stroke: var(--sem-rose-stroke-dark); --sem-rose-pill: var(--sem-rose-pill-dark); --sem-rose-fg: var(--sem-rose-fg-dark);
+    --sem-rose-line: var(--sem-rose-line-dark); --sem-green-line: var(--sem-green-line-dark);
   }
 }
+
 @supports (color: light-dark(white, black)) {
   :root {
     --bg: light-dark(var(--bg-light), var(--bg-dark));
@@ -91,43 +234,97 @@ window.onerror = function () { document.documentElement.classList.remove("js"); 
     --fg-3: light-dark(var(--fg-3-light), var(--fg-3-dark));
     --accent: light-dark(var(--accent-light), var(--accent-dark));
     --on-accent: light-dark(var(--on-accent-light), var(--on-accent-dark));
+    --paw: light-dark(var(--paw-light), var(--paw-dark));
+    --paw-soft: light-dark(var(--paw-soft-light), var(--paw-soft-dark));
     --ok: light-dark(var(--ok-light), var(--ok-dark));
     --attn: light-dark(var(--attn-light), var(--attn-dark));
-    --attn-soft: light-dark(var(--attn-soft-light), var(--attn-soft-dark));
     --frame-border: light-dark(var(--frame-border-light), var(--frame-border-dark));
     --phone-bezel: light-dark(var(--phone-bezel-light), var(--phone-bezel-dark));
+    --glass-bg: light-dark(var(--glass-bg-light), var(--glass-bg-dark));
+    --glass-pill: light-dark(var(--glass-pill-light), var(--glass-pill-dark));
+    --glass-rim: light-dark(var(--glass-rim-light), var(--glass-rim-dark));
+
+    --svg-surface: light-dark(var(--svg-surface-light), var(--svg-surface-dark));
+    --svg-card: light-dark(var(--svg-card-light), var(--svg-card-dark));
+    --svg-card-muted: light-dark(var(--svg-card-muted-light), var(--svg-card-muted-dark));
+    --svg-line: light-dark(var(--svg-line-light), var(--svg-line-dark));
+    --svg-line-2: light-dark(var(--svg-line-2-light), var(--svg-line-2-dark));
+    --svg-fg: light-dark(var(--svg-fg-light), var(--svg-fg-dark));
+    --svg-fg-2: light-dark(var(--svg-fg-2-light), var(--svg-fg-2-dark));
+    --svg-fg-3: light-dark(var(--svg-fg-3-light), var(--svg-fg-3-dark));
+    --sem-green-bg: light-dark(var(--sem-green-bg-light), var(--sem-green-bg-dark));
+    --sem-green-stroke: light-dark(var(--sem-green-stroke-light), var(--sem-green-stroke-dark));
+    --sem-green-pill: light-dark(var(--sem-green-pill-light), var(--sem-green-pill-dark));
+    --sem-green-fg: light-dark(var(--sem-green-fg-light), var(--sem-green-fg-dark));
+    --sem-blue-bg: light-dark(var(--sem-blue-bg-light), var(--sem-blue-bg-dark));
+    --sem-blue-stroke: light-dark(var(--sem-blue-stroke-light), var(--sem-blue-stroke-dark));
+    --sem-blue-pill: light-dark(var(--sem-blue-pill-light), var(--sem-blue-pill-dark));
+    --sem-blue-fg: light-dark(var(--sem-blue-fg-light), var(--sem-blue-fg-dark));
+    --sem-amber-bg: light-dark(var(--sem-amber-bg-light), var(--sem-amber-bg-dark));
+    --sem-amber-stroke: light-dark(var(--sem-amber-stroke-light), var(--sem-amber-stroke-dark));
+    --sem-amber-pill: light-dark(var(--sem-amber-pill-light), var(--sem-amber-pill-dark));
+    --sem-amber-fg: light-dark(var(--sem-amber-fg-light), var(--sem-amber-fg-dark));
+    --sem-rose-bg: light-dark(var(--sem-rose-bg-light), var(--sem-rose-bg-dark));
+    --sem-rose-stroke: light-dark(var(--sem-rose-stroke-light), var(--sem-rose-stroke-dark));
+    --sem-rose-pill: light-dark(var(--sem-rose-pill-light), var(--sem-rose-pill-dark));
+    --sem-rose-fg: light-dark(var(--sem-rose-fg-light), var(--sem-rose-fg-dark));
+    --sem-rose-line: light-dark(var(--sem-rose-line-light), var(--sem-rose-line-dark));
+    --sem-green-line: light-dark(var(--sem-green-line-light), var(--sem-green-line-dark));
   }
 }
+
+/* Reflect <meta name="color-scheme"> override onto CSS color-scheme and non-color shadow tokens */
 :root:has(> head > meta[name="color-scheme"][content="dark"]) {
   color-scheme: dark;
   --phone-ring: var(--phone-ring-dark);
+  --glass-shadow: var(--glass-shadow-dark);
 }
 :root:has(> head > meta[name="color-scheme"][content="light"]) {
   color-scheme: light;
   --phone-ring: var(--phone-ring-light);
+  --glass-shadow: var(--glass-shadow-light);
 }
+
 @supports not (color: light-dark(white, black)) {
   :root:has(> head > meta[name="color-scheme"][content="dark"]) {
     --bg: var(--bg-dark); --bg-2: var(--bg-2-dark); --bg-3: var(--bg-3-dark);
     --line: var(--line-dark); --line-2: var(--line-2-dark);
     --fg: var(--fg-dark); --fg-2: var(--fg-2-dark); --fg-3: var(--fg-3-dark);
     --accent: var(--accent-dark); --on-accent: var(--on-accent-dark);
-    --ok: var(--ok-dark); --attn: var(--attn-dark); --attn-soft: var(--attn-soft-dark);
-    --frame-border: var(--frame-border-dark);
-    --phone-bezel: var(--phone-bezel-dark);
+    --paw: var(--paw-dark); --paw-soft: var(--paw-soft-dark);
+    --ok: var(--ok-dark); --attn: var(--attn-dark);
+    --frame-border: var(--frame-border-dark); --phone-bezel: var(--phone-bezel-dark);
+    --glass-bg: var(--glass-bg-dark); --glass-pill: var(--glass-pill-dark); --glass-rim: var(--glass-rim-dark);
+    --svg-surface: var(--svg-surface-dark); --svg-card: var(--svg-card-dark); --svg-card-muted: var(--svg-card-muted-dark);
+    --svg-line: var(--svg-line-dark); --svg-line-2: var(--svg-line-2-dark);
+    --svg-fg: var(--svg-fg-dark); --svg-fg-2: var(--svg-fg-2-dark); --svg-fg-3: var(--svg-fg-3-dark);
+    --sem-green-bg: var(--sem-green-bg-dark); --sem-green-stroke: var(--sem-green-stroke-dark); --sem-green-pill: var(--sem-green-pill-dark); --sem-green-fg: var(--sem-green-fg-dark);
+    --sem-blue-bg: var(--sem-blue-bg-dark); --sem-blue-stroke: var(--sem-blue-stroke-dark); --sem-blue-pill: var(--sem-blue-pill-dark); --sem-blue-fg: var(--sem-blue-fg-dark);
+    --sem-amber-bg: var(--sem-amber-bg-dark); --sem-amber-stroke: var(--sem-amber-stroke-dark); --sem-amber-pill: var(--sem-amber-pill-dark); --sem-amber-fg: var(--sem-amber-fg-dark);
+    --sem-rose-bg: var(--sem-rose-bg-dark); --sem-rose-stroke: var(--sem-rose-stroke-dark); --sem-rose-pill: var(--sem-rose-pill-dark); --sem-rose-fg: var(--sem-rose-fg-dark);
+    --sem-rose-line: var(--sem-rose-line-dark); --sem-green-line: var(--sem-green-line-dark);
   }
   :root:has(> head > meta[name="color-scheme"][content="light"]) {
     --bg: var(--bg-light); --bg-2: var(--bg-2-light); --bg-3: var(--bg-3-light);
     --line: var(--line-light); --line-2: var(--line-2-light);
     --fg: var(--fg-light); --fg-2: var(--fg-2-light); --fg-3: var(--fg-3-light);
     --accent: var(--accent-light); --on-accent: var(--on-accent-light);
-    --ok: var(--ok-light); --attn: var(--attn-light); --attn-soft: var(--attn-soft-light);
-    --frame-border: var(--frame-border-light);
-    --phone-bezel: var(--phone-bezel-light);
+    --paw: var(--paw-light); --paw-soft: var(--paw-soft-light);
+    --ok: var(--ok-light); --attn: var(--attn-light);
+    --frame-border: var(--frame-border-light); --phone-bezel: var(--phone-bezel-light);
+    --glass-bg: var(--glass-bg-light); --glass-pill: var(--glass-pill-light); --glass-rim: var(--glass-rim-light);
+    --svg-surface: var(--svg-surface-light); --svg-card: var(--svg-card-light); --svg-card-muted: var(--svg-card-muted-light);
+    --svg-line: var(--svg-line-light); --svg-line-2: var(--svg-line-2-light);
+    --svg-fg: var(--svg-fg-light); --svg-fg-2: var(--svg-fg-2-light); --svg-fg-3: var(--svg-fg-3-light);
+    --sem-green-bg: var(--sem-green-bg-light); --sem-green-stroke: var(--sem-green-stroke-light); --sem-green-pill: var(--sem-green-pill-light); --sem-green-fg: var(--sem-green-fg-light);
+    --sem-blue-bg: var(--sem-blue-bg-light); --sem-blue-stroke: var(--sem-blue-stroke-light); --sem-blue-pill: var(--sem-blue-pill-light); --sem-blue-fg: var(--sem-blue-fg-light);
+    --sem-amber-bg: var(--sem-amber-bg-light); --sem-amber-stroke: var(--sem-amber-stroke-light); --sem-amber-pill: var(--sem-amber-pill-light); --sem-amber-fg: var(--sem-amber-fg-light);
+    --sem-rose-bg: var(--sem-rose-bg-light); --sem-rose-stroke: var(--sem-rose-stroke-light); --sem-rose-pill: var(--sem-rose-pill-light); --sem-rose-fg: var(--sem-rose-fg-light);
+    --sem-rose-line: var(--sem-rose-line-light); --sem-green-line: var(--sem-green-line-light);
   }
 }
 
-/* Light/dark & language non-color media branching */
+/* Non-color media & toggle icon branching (no JS required for system default) */
 .only-dark, .ic-to-light { display: none; }
 .only-light, .ic-to-dark { display: block; }
 @media (prefers-color-scheme: dark) {
@@ -141,21 +338,21 @@ window.onerror = function () { document.documentElement.classList.remove("js"); 
 :root:has(> head > meta[name="color-scheme"][content="dark"]) .only-dark,
 :root:has(> head > meta[name="color-scheme"][content="dark"]) .ic-to-light { display: block; }
 
-/* Invert monochrome Collie brand SVG in dark mode */
 @media (prefers-color-scheme: dark) {
-  :root:has(> head > meta[name="color-scheme"][content="light dark"]) .brand img { filter: invert(1); }
+  :root:has(> head > meta[name="color-scheme"][content="light dark"]) .brand-mark { filter: invert(1); }
 }
-:root:has(> head > meta[name="color-scheme"][content="dark"]) .brand img { filter: invert(1); }
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .brand-mark { filter: invert(1); }
 
-/* Language-specific architecture diagrams */
 html[lang^="zh"] .lang-only-en { display: none; }
 html:not([lang^="zh"]) .lang-only-zh { display: none; }
 
-* { box-sizing: border-box; }
+/* Base & Typography */
+*, *::before, *::after { box-sizing: border-box; }
 html {
   -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   scroll-behavior: smooth;
-  scroll-padding-top: calc(72px + env(safe-area-inset-top, 0px));
+  scroll-padding-top: calc(78px + env(safe-area-inset-top, 0px));
 }
 body {
   margin: 0;
@@ -163,22 +360,37 @@ body {
   color: var(--fg);
   font: 0.9375rem/1.68 var(--sans);
   font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
   overflow-wrap: break-word;
 }
-a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--line-2); overflow-wrap: anywhere; }
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--line-2);
+  overflow-wrap: anywhere;
+}
 a:hover { text-decoration-color: currentColor; }
-:where(a:any-link, button):focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
-code, pre { font-family: var(--mono); font-size: 0.8125rem; overflow-wrap: anywhere; }
-img, video { max-inline-size: 100%; block-size: auto; display: block; }
+:where(a:any-link, button, summary):focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+code, pre {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+img, video, svg { max-inline-size: 100%; }
+img, video { block-size: auto; display: block; }
 h1, h2, h3 { text-wrap: balance; }
-p, .feature li, .point span { text-wrap: pretty; }
+p, li { text-wrap: pretty; }
 
+.nw { white-space: nowrap; }
 .wrap {
   max-width: 1120px;
-  margin: 0 auto;
+  margin-inline: auto;
   padding-inline: max(24px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
 }
-.narrow { max-width: 780px; }
+.narrow { max-width: 820px; }
 
 .visually-hidden:where(:not(:focus-within, :active)) {
   position: absolute !important;
@@ -192,148 +404,206 @@ p, .feature li, .point span { text-wrap: pretty; }
   white-space: nowrap !important;
 }
 .skip-link:focus-visible {
-  position: fixed; top: 10px; left: 12px; z-index: 50;
-  padding: 8px 14px; border-radius: 8px;
-  background: var(--accent); color: var(--on-accent); text-decoration: none;
-  font-size: 0.875rem; font-weight: 600;
+  position: fixed; top: 10px; left: 12px; z-index: 60;
+  padding: 8px 14px; border-radius: 999px;
+  background: var(--accent); color: var(--on-accent);
+  text-decoration: none; font-size: 0.875rem; font-weight: 600;
 }
 
-/* Header */
+/* Signature Collie Brand Green Paw */
+.paw {
+  display: inline-block;
+  width: 14px; height: 14px;
+  color: var(--paw);
+  fill: currentColor;
+  flex: none;
+  vertical-align: -2px;
+}
+
+/* Sticky Liquid-Glass Header */
 header.top {
-  position: sticky; top: 0; z-index: 20;
+  position: sticky; top: 0; z-index: 30;
   padding-top: env(safe-area-inset-top, 0px);
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: saturate(1.2) blur(12px);
-  -webkit-backdrop-filter: saturate(1.2) blur(12px);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: saturate(180%) blur(18px);
+  backdrop-filter: saturate(180%) blur(18px);
   border-bottom: 1px solid transparent;
-  transition: border-color .15s ease;
+  transition: border-color .18s ease, background-color .18s ease;
 }
 header.top.scrolled { border-bottom-color: var(--line); }
 header.top .wrap {
   display: flex; align-items: center; justify-content: space-between;
-  gap: 12px; min-block-size: 58px; padding-block: 8px;
+  gap: 14px; min-block-size: 60px; padding-block: 8px;
 }
 .brand {
   display: inline-flex; align-items: center; gap: 9px;
-  font-weight: 650; font-size: 0.96875rem; letter-spacing: -.015em;
+  font-weight: 650; font-size: 0.96875rem; letter-spacing: -.018em;
   text-decoration: none; flex: none; min-block-size: var(--target-size);
 }
-.brand img { width: 25px; height: 25px; }
-nav { display: flex; align-items: center; gap: 20px; min-inline-size: 0; }
-nav a {
+.brand-mark { width: 24px; height: 24px; border-radius: 6px; }
+.brand-paw { width: 12px; height: 12px; margin-inline-start: -3px; opacity: .9; }
+
+nav.primary {
+  display: flex; align-items: center; gap: 22px; min-inline-size: 0;
+}
+nav.primary a {
   display: inline-flex; align-items: center;
   min-block-size: var(--target-size);
-  color: var(--fg-2); text-decoration: none; font-size: 0.875rem;
+  color: var(--fg-2); text-decoration: none;
+  font-size: 0.875rem; font-weight: 500;
+  transition: color .15s ease;
 }
-nav a:hover { color: var(--fg); }
-.controls { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+nav.primary a:hover { color: var(--fg); }
+
+.controls {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+}
 .ctrl {
   display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-  min-block-size: max(30px, var(--target-size)); min-inline-size: max(30px, var(--target-size));
-  padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line-2);
-  background: transparent; color: var(--fg-2);
-  font: 0.78rem/1 var(--sans); font-weight: 500; cursor: pointer;
-  transition: background .15s ease, color .15s ease, border-color .15s ease;
+  min-block-size: max(32px, var(--target-size));
+  min-inline-size: max(32px, var(--target-size));
+  padding: 4px 11px; border-radius: 999px;
+  border: 1px solid var(--glass-rim);
+  background: var(--glass-pill);
+  box-shadow: var(--glass-shadow);
+  color: var(--fg-2);
+  font: 500 0.78rem/1 var(--sans);
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease, border-color .15s ease;
 }
-.ctrl:hover { background: var(--bg-3); color: var(--fg); border-color: var(--fg-3); }
-.lang-btn .sep { opacity: .4; margin: 0 1px; }
+.ctrl:hover { background: var(--bg-3); color: var(--fg); border-color: var(--line-2); }
+.lang-btn .sep { opacity: .38; margin-inline: 1px; }
 .lang-btn[data-lang="en"] .lang-en,
-.lang-btn[data-lang="zh"] .lang-zh { color: var(--fg); font-weight: 650; }
+.lang-btn[data-lang="zh"] .lang-zh { color: var(--fg); font-weight: 620; }
 .lang-btn[data-lang="en"] .lang-zh,
 .lang-btn[data-lang="zh"] .lang-en { color: var(--fg-3); }
 .theme-btn { padding: 4px; }
-.theme-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.theme-btn svg {
+  width: 15px; height: 15px;
+  stroke: currentColor; fill: none;
+  stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
 
+/* Buttons */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   text-decoration: none; font-size: 0.90625rem; font-weight: 560;
-  padding: 10px 20px; min-block-size: 44px; border-radius: 999px;
-  border: 1px solid var(--line-2); color: var(--fg); background: var(--bg);
-  transition: background .15s ease, border-color .15s ease, opacity .15s ease;
+  padding: 10px 21px; min-block-size: 44px; border-radius: 999px;
+  border: 1px solid var(--line-2); color: var(--fg);
+  background: var(--glass-pill);
+  box-shadow: var(--glass-shadow);
+  transition: background-color .15s ease, border-color .15s ease, opacity .15s ease;
 }
 .btn:hover { background: var(--bg-3); border-color: var(--fg-3); }
-.btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.btn.primary {
+  background: var(--accent); color: var(--on-accent);
+  border-color: var(--accent); box-shadow: none;
+}
 .btn.primary:hover { background: var(--accent); opacity: .88; }
-.btn.video { background: var(--bg-2); }
-.btn.video:hover { background: var(--bg-3); }
+.btn.ghost {
+  background: transparent; box-shadow: none; border-color: var(--line);
+  color: var(--fg-2);
+}
+.btn.ghost:hover { background: var(--bg-2); color: var(--fg); border-color: var(--line-2); }
 .btn svg { width: 15px; height: 15px; flex: none; }
-.btn.video .ic-play { width: 15px; height: 15px; color: var(--fg-2); }
-.btn.video .ic-ext { width: 13px; height: 13px; color: var(--fg-3); margin-inline-start: -2px; transition: transform .15s ease, color .15s ease; }
-.btn.video:hover .ic-ext { color: var(--fg); transform: translate(1.5px, -1.5px); }
+.btn .ic-ext { width: 13px; height: 13px; color: var(--fg-3); margin-inline-start: -2px; }
 
 /* Hero */
-.hero { padding: 44px 0 20px; text-align: center; }
+.hero {
+  padding: 58px 0 24px;
+  text-align: center;
+}
 .eyebrow {
   display: inline-flex; align-items: center; gap: 8px;
-  padding: 5px 13px; border-radius: 999px;
-  border: 1px solid var(--line); background: var(--bg-2);
+  padding: 5px 14px 5px 11px; border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--glass-pill);
+  box-shadow: var(--glass-shadow);
   font-size: 0.8125rem; font-weight: 500; color: var(--fg-2);
 }
-.eyebrow i {
-  width: 6px; height: 6px; border-radius: 50%;
-  background: var(--attn); flex: none;
-}
 h1 {
-  font-size: clamp(2rem, 1.35rem + 2.3vw, 3.3rem);
-  line-height: 1.12; letter-spacing: -.03em;
-  margin: 18px auto 16px; font-weight: 700; max-width: 940px;
+  font-size: clamp(2.15rem, 1.45rem + 2.5vw, 3.55rem);
+  line-height: 1.1; letter-spacing: -.032em;
+  margin: 22px auto 16px; font-weight: 700; max-width: 920px;
 }
 h1:focus { outline: none; }
-h1 em { font-style: normal; color: var(--attn); white-space: nowrap; }
+.hero-subline {
+  font-size: clamp(1.0625rem, 0.96rem + 0.45vw, 1.28rem);
+  line-height: 1.45; letter-spacing: -.015em;
+  font-weight: 540; color: var(--fg);
+  margin: 0 auto 12px; max-width: 780px;
+}
 .lede {
-  font-size: clamp(0.96875rem, 0.92rem + 0.22vw, 1.08rem);
-  line-height: 1.66; color: var(--fg-2);
-  margin: 0 auto; max-width: 730px;
+  font-size: clamp(0.9375rem, 0.9rem + 0.18vw, 1.03125rem);
+  line-height: 1.7; color: var(--fg-2);
+  margin: 0 auto; max-width: 740px;
 }
-.hero-callout {
-  margin: 16px auto 0; max-width: 760px;
-  padding: 10px 18px; border-radius: 10px;
-  border: 1px solid var(--line); background: var(--bg-2);
-  font-size: 0.85625rem; line-height: 1.58; color: var(--fg-2);
-  text-wrap: pretty;
+.cta {
+  display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;
+  margin-top: 28px;
 }
-.hero-callout strong { color: var(--fg); font-weight: 600; }
-.cta { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 24px; }
-.proof {
-  display: flex; gap: 6px 16px; justify-content: center; flex-wrap: wrap;
-  margin-top: 18px; font-size: 0.8125rem; color: var(--fg-3);
-}
-.proof span { display: inline-flex; align-items: center; gap: 5px; }
-.proof span::before {
-  content: ""; width: 4px; height: 4px; border-radius: 50%;
-  background: var(--line-2); flex: none;
-}
-.proof span:first-child::before { display: none; }
 
-/* Hero media showcase — desktop 1px hairline zero-shadow frame + staggered mobile PWA preview */
+/* Monochrome OS & Engine Proof Strip */
+.meta-strip {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+  gap: 10px 22px; margin-top: 24px;
+  font-size: 0.8125rem; color: var(--fg-3);
+}
+.os-list {
+  display: inline-flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: center;
+}
+.os-item {
+  display: inline-flex; align-items: center; gap: 6px;
+  color: var(--fg-2); font-weight: 500;
+}
+.os-ico {
+  width: 15px; height: 15px; flex: none;
+  stroke: currentColor; fill: none;
+  stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round;
+}
+.strip-sep {
+  width: 1px; height: 13px; background: var(--line-2); flex: none;
+}
+.engine-line {
+  color: var(--fg-3); letter-spacing: .005em;
+}
+
+/* Hero Showcase Frame */
 .stage {
   position: relative;
-  margin: 40px auto 0;
+  margin: 46px auto 0;
   max-width: 1060px;
-  padding-inline-end: 44px;
-  padding-bottom: 34px;
+  padding-inline-end: 48px;
+  padding-bottom: 36px;
 }
 .frame {
-  border-radius: 14px; overflow: hidden;
+  border-radius: 16px; overflow: hidden;
   border: 1px solid var(--frame-border);
   background: var(--bg);
-  color: var(--fg);
 }
 .frame .bar {
   display: flex; align-items: center; gap: 7px;
-  min-block-size: 36px; padding: 5px 12px 5px 14px;
-  border-bottom: 1px solid var(--line); background: var(--bg-2);
+  min-block-size: 38px; padding: 6px 12px 6px 15px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-2);
 }
-.frame .bar i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--line-2); flex: none; }
-.frame .bar span { margin-inline-start: 6px; font-size: 0.75rem; color: var(--fg-3); font-family: var(--mono); }
+.frame .bar i {
+  width: 9px; height: 9px; border-radius: 50%;
+  border: 1px solid var(--line-2); flex: none;
+}
+.frame .bar .bar-title {
+  margin-inline-start: 6px;
+  font-size: 0.75rem; color: var(--fg-3); font-family: var(--mono);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .media-toggle {
   margin-inline-start: auto;
   display: inline-flex; align-items: center; gap: 5px;
-  min-block-size: 26px; padding: 3px 10px;
+  min-block-size: 26px; padding: 3px 11px;
   border-radius: 999px; border: 1px solid var(--line-2);
   background: var(--bg); color: var(--fg-2);
-  font: 0.72rem/1 var(--sans); font-weight: 500; cursor: pointer;
-  transition: background .15s ease, border-color .15s ease, color .15s ease;
+  font: 500 0.72rem/1 var(--sans); cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
 }
 .media-toggle:hover { background: var(--bg-3); border-color: var(--fg-3); color: var(--fg); }
 .media-toggle svg { width: 11px; height: 11px; flex: none; }
@@ -341,234 +611,343 @@ h1 em { font-style: normal; color: var(--attn); white-space: nowrap; }
 @media (pointer: coarse) {
   .media-toggle { min-block-size: 34px; padding: 5px 12px; }
 }
-.stage-media { position: relative; background: var(--bg-light); }
-.stage-media img,
-.stage-media video {
-  width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: top;
+.stage-media { position: relative; background: var(--bg-2); }
+.stage-media video,
+.stage-media img {
+  width: 100%; aspect-ratio: 16 / 9;
+  object-fit: cover; object-position: top;
 }
+.stage-dark-still { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:has(> head > meta[name="color-scheme"][content="light dark"]) .stage:not(.playing-video) #hero-video { display: none; }
+  :root:has(> head > meta[name="color-scheme"][content="light dark"]) .stage:not(.playing-video) .stage-dark-still { display: block; }
+}
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .stage:not(.playing-video) #hero-video { display: none; }
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .stage:not(.playing-video) .stage-dark-still { display: block; }
 .stage-phone {
   color-scheme: only dark;
   position: absolute; inset-inline-end: 0; inset-block-end: 0; z-index: 2;
-  width: 186px; border-radius: 30px; corner-shape: squircle;
+  width: 192px; border-radius: 30px;
   border: 5px solid var(--phone-bezel);
-  box-shadow: var(--phone-ring); overflow: hidden;
-  background: var(--bg-dark); color: var(--fg-dark);
+  box-shadow: var(--phone-ring);
+  overflow: hidden; background: var(--bg-dark);
 }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   .stage-phone { transition: transform .28s cubic-bezier(.22, 1, .36, 1); }
-  .stage-phone:hover { transform: translateY(-3px); }
+  .stage-phone:hover { transform: translateY(-4px); }
 }
 .stage-phone img { width: 100%; aspect-ratio: 390 / 844; object-fit: cover; object-position: top; }
 
-/* 3-step mental model strip */
+/* Sections & Editorial Headings */
+section { padding: 104px 0 0; }
+.sec-head { max-width: 720px; }
+.sec-head.center { margin-inline: auto; text-align: center; }
+.kicker {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 0.75rem; font-weight: 600; color: var(--fg-3);
+  letter-spacing: .07em; text-transform: uppercase;
+  margin: 0 0 12px;
+}
+html[lang^="zh"] .kicker { text-transform: none; letter-spacing: .04em; }
+h2 {
+  font-size: clamp(1.65rem, 1.3rem + 1.25vw, 2.35rem);
+  line-height: 1.18; letter-spacing: -.025em;
+  margin: 0 0 14px; font-weight: 680;
+}
+.sub {
+  color: var(--fg-2); font-size: 1rem; line-height: 1.68; margin: 0;
+}
+
+/* 3-Step Hairline Philosophy Strip */
 .loop {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px;
   background: var(--line); border: 1px solid var(--line);
-  border-radius: 12px; overflow: hidden; margin-top: 40px; text-align: left;
+  border-radius: 14px; overflow: hidden; margin-top: 36px; text-align: left;
 }
-.loop-step { background: var(--bg); padding: 20px 22px; }
+.loop-step { background: var(--bg); padding: 24px 26px; }
 .loop-num {
   display: inline-block; font-family: var(--mono); font-size: 0.75rem; font-weight: 600;
-  color: var(--fg-3); letter-spacing: .04em; margin-bottom: 6px;
+  color: var(--fg-3); letter-spacing: .04em; margin-bottom: 8px;
 }
-.loop-step b { display: block; font-size: 0.96875rem; margin-bottom: 4px; }
-.loop-step span { color: var(--fg-2); font-size: 0.875rem; }
+.loop-step b { display: block; font-size: 1rem; font-weight: 630; margin-bottom: 6px; }
+.loop-step p { margin: 0; color: var(--fg-2); font-size: 0.875rem; line-height: 1.62; }
 
-/* Sections */
-section { padding: 92px 0 0; }
-.kicker {
-  font-size: 0.78125rem; font-weight: 600; color: var(--fg-3);
-  letter-spacing: .06em; text-transform: uppercase; margin: 0 0 10px;
+/* Inline Script-Free SVG Diagram Container */
+.diagram-shell {
+  margin-top: 32px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--svg-surface);
 }
-html[lang^="zh"] .kicker { text-transform: none; letter-spacing: .03em; }
-h2 {
-  font-size: clamp(1.6rem, 1.28rem + 1.15vw, 2.25rem);
-  line-height: 1.2; margin: 0 0 14px; font-weight: 680; letter-spacing: -.022em;
+.diagram-svg {
+  width: 100%; height: auto; display: block;
+  font-family: var(--sans);
 }
-.sub { color: var(--fg-2); font-size: 1.0125rem; margin: 0; max-width: 690px; }
-.center { text-align: center; }
-.center .sub { margin: 0 auto; }
+.diagram-svg .d-mono { font-family: var(--mono); }
 
-.points { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 36px; }
-.point {
-  border: 1px solid var(--line); border-radius: 12px;
-  padding: 20px 20px 18px; background: var(--bg);
+/* 8-Pillar Hairline Capabilities Grid (zero rainbow borders, zero nested boxes) */
+.cap-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px;
+  background: var(--line); border: 1px solid var(--line);
+  border-radius: 16px; overflow: hidden; margin-top: 40px;
 }
-.point .ic {
+.cap {
+  background: var(--bg);
+  padding: 26px 24px 24px;
+  display: flex; flex-direction: column;
+}
+.cap-ic {
   width: 32px; height: 32px; border-radius: 8px;
-  display: grid; place-items: center; background: var(--bg-2); border: 1px solid var(--line); margin-bottom: 13px;
+  display: grid; place-items: center;
+  background: var(--bg-2); border: 1px solid var(--line);
+  margin-bottom: 15px; flex: none;
 }
-.point .ic svg {
-  width: 16px; height: 16px; stroke: var(--fg); fill: none;
+.cap-ic svg {
+  width: 16px; height: 16px;
+  stroke: var(--fg); fill: none;
   stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round;
 }
-.point b { display: block; font-size: 0.96875rem; margin-bottom: 6px; }
-.point span { color: var(--fg-2); font-size: 0.8625rem; }
+.cap b {
+  display: block; font-size: 0.96875rem; font-weight: 630;
+  line-height: 1.35; margin-bottom: 8px; letter-spacing: -.01em;
+}
+.cap p {
+  margin: 0; color: var(--fg-2); font-size: 0.84375rem; line-height: 1.62;
+}
+.cap-tag {
+  margin-top: auto; padding-top: 14px;
+  font-family: var(--mono); font-size: 0.72rem; color: var(--fg-3);
+}
 
-/* Deep-dive feature spotlights — crisp 1px borders, zero drop-shadow */
-.feature {
-  display: grid; grid-template-columns: 1fr 1.48fr;
-  gap: 52px; align-items: center; margin-top: 84px;
+/* Deep-Dive Product Spotlights */
+.spotlight {
+  display: grid; grid-template-columns: 1fr 1.45fr;
+  gap: 56px; align-items: center; margin-top: 88px;
 }
-.feature.flip { grid-template-columns: 1.48fr 1fr; }
-.feature.flip .text { order: 2; }
-.feature h3 {
-  font-size: clamp(1.32rem, 1.15rem + 0.6vw, 1.62rem);
-  line-height: 1.24; margin: 0 0 12px; letter-spacing: -.018em;
+.spotlight:first-of-type { margin-top: 48px; }
+.spotlight.flip { grid-template-columns: 1.45fr 1fr; }
+.spotlight.flip .text { order: 2; }
+.spotlight h3 {
+  font-size: clamp(1.32rem, 1.15rem + 0.55vw, 1.62rem);
+  line-height: 1.24; letter-spacing: -.02em;
+  margin: 0 0 12px; font-weight: 660;
 }
-.feature p { color: var(--fg-2); margin: 0 0 16px; }
-.feature ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
-.feature li { color: var(--fg-2); font-size: 0.9rem; padding-left: 18px; position: relative; }
-.feature li::before {
-  content: ""; position: absolute; left: 2px; top: .68em;
+.spotlight p { color: var(--fg-2); margin: 0 0 16px; font-size: 0.9375rem; }
+.spotlight ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.spotlight li {
+  color: var(--fg-2); font-size: 0.8875rem; line-height: 1.6;
+  padding-inline-start: 18px; position: relative;
+}
+.spotlight li::before {
+  content: ""; position: absolute; inset-inline-start: 2px; top: .68em;
   width: 5px; height: 5px; border-radius: 50%; background: var(--fg-3);
 }
 .shot {
-  border-radius: 12px; overflow: hidden;
+  border-radius: 14px; overflow: hidden;
   border: 1px solid var(--frame-border);
   background: var(--bg-2);
 }
 .shot img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; }
-.duo { display: flex; gap: 18px; justify-content: center; align-items: flex-start; }
+.duo { display: flex; gap: 20px; justify-content: center; align-items: flex-start; }
 .duo .phone-card {
-  width: 47%; max-width: 242px;
-  border-radius: 30px; corner-shape: squircle; border: 5px solid var(--phone-bezel);
+  width: 47%; max-width: 244px;
+  border-radius: 30px; border: 5px solid var(--phone-bezel);
   box-shadow: var(--phone-ring); overflow: hidden; background: var(--bg);
 }
 .duo .phone-card img { width: 100%; aspect-ratio: 390 / 844; object-fit: cover; object-position: top; }
 
-/* Architecture */
-.arch {
-  margin-top: 32px; border: 1px solid var(--line);
-  border-radius: 14px; padding: 14px; background: var(--bg);
-}
-.arch img { width: 100%; aspect-ratio: 1000 / 656; border-radius: 8px; }
+/* Architecture Facts Strip */
 .facts {
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px;
   background: var(--line); border: 1px solid var(--line);
-  border-radius: 12px; overflow: hidden; margin-top: 18px;
+  border-radius: 14px; overflow: hidden; margin-top: 20px;
 }
-.facts div { background: var(--bg); padding: 16px 18px; }
-.facts b { display: block; font-size: 0.9375rem; margin-bottom: 3px; }
-.facts span { color: var(--fg-2); font-size: 0.84375rem; }
+.facts div { background: var(--bg); padding: 18px 20px; }
+.facts b { display: block; font-size: 0.9375rem; font-weight: 620; margin-bottom: 4px; }
+.facts span { color: var(--fg-2); font-size: 0.84375rem; line-height: 1.56; display: block; }
 
-/* Install tabs (accessible, hidden="until-found" safe: no padding/border on panel element itself) */
+/* Quick Start Tabs (Modern Web Guidance: hidden="until-found" safe — no padding/border on [role="tabpanel"]) */
 .install {
-  margin: 30px 0 8px; border: 1px solid var(--line);
-  border-radius: 12px; overflow: hidden; background: var(--bg-2); text-align: left;
+  margin: 32px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px; overflow: hidden;
+  background: var(--bg-2); text-align: left;
 }
 .tabs {
-  display: flex; gap: 4px; padding: 6px 8px 0;
-  border-bottom: 1px solid var(--line); overflow-x: auto;
+  display: flex; gap: 4px; padding: 6px 10px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
   scroll-snap-type: inline proximity;
+  scroll-padding-inline: 2rem;
+  scrollbar-width: none;
+  --fade-size: 2rem;
+  mask:
+    linear-gradient(black, black) no-clip subtract,
+    linear-gradient(to right, black, transparent) 0 0 / var(--fade-start) 100% no-repeat no-clip,
+    linear-gradient(to right, transparent, black) 100% 0 / var(--fade-end) 100% no-repeat no-clip;
 }
-.tabs button {
+.tabs::-webkit-scrollbar { display: none; }
+@supports (animation-timeline: scroll(self inline)) {
+  .tabs {
+    animation: reveal-fade-start linear both, hide-fade-end linear both;
+    animation-timeline: scroll(self inline);
+    animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
+  }
+}
+@keyframes reveal-fade-start { to { --fade-start: var(--fade-size); } }
+@keyframes hide-fade-end { from { --fade-end: var(--fade-size); } }
+
+.tabs [role="tab"] {
   position: relative; flex: none; scroll-snap-align: start;
   appearance: none; border: 0; background: transparent; cursor: pointer;
-  padding: 9px 14px 11px; min-block-size: max(36px, var(--target-size));
-  font: 0.875rem/1.2 var(--sans); font-weight: 500; color: var(--fg-2); white-space: nowrap;
+  padding: 10px 14px 12px; min-block-size: max(38px, var(--target-size));
+  font: 500 0.875rem/1.2 var(--sans); color: var(--fg-2); white-space: nowrap;
+  transition: color .15s ease;
 }
-.tabs button:hover { color: var(--fg); }
-.tabs button[aria-selected="true"] { color: var(--fg); }
-.tabs button[aria-selected="true"]::after {
-  content: ""; position: absolute; inset: auto 8px 0;
-  border-block-end: 1.5px solid var(--fg);
+.tabs [role="tab"]:hover { color: var(--fg); }
+.tabs [role="tab"][aria-selected="true"] { color: var(--fg); }
+.tabs [role="tab"][aria-selected="true"]::after {
+  content: ""; position: absolute; inset: auto 10px 0;
+  border-block-end: 2px solid var(--fg);
 }
-.panel-body { padding: 18px 20px 20px; }
-.panel-body p { margin: 0 0 12px; font-size: 0.875rem; color: var(--fg-2); }
+
+.panel-body { padding: 20px 22px 22px; }
+.panel-body p { margin: 0 0 12px; font-size: 0.875rem; color: var(--fg-2); line-height: 1.6; }
 .cmd {
   display: flex; align-items: flex-start; gap: 10px;
   background: var(--bg); border: 1px solid var(--line);
-  border-radius: 9px; padding: 11px 10px 11px 14px;
+  border-radius: 10px; padding: 12px 10px 12px 15px;
 }
-.cmd pre { margin: 0; flex: 1; min-inline-size: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; padding-top: 2px; }
+.cmd pre {
+  margin: 0; flex: 1; min-inline-size: 0;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  line-height: 1.62; padding-top: 2px;
+}
 .cmd pre::before { content: "$ "; color: var(--fg-3); }
 .cmd pre.multi::before { content: none; }
 .copy {
   appearance: none; background: transparent; cursor: pointer; flex: none;
   min-block-size: max(30px, var(--target-size));
-  font: 0.78rem/1 var(--sans); font-weight: 500; color: var(--fg-2);
-  border: 1px solid var(--line-2); border-radius: 7px; padding: 4px 11px;
+  font: 500 0.78rem/1 var(--sans); color: var(--fg-2);
+  border: 1px solid var(--line-2); border-radius: 8px; padding: 4px 12px;
+  transition: background-color .15s ease, color .15s ease, border-color .15s ease;
 }
 .copy:hover { color: var(--fg); background: var(--bg-3); }
 .copy.done { color: var(--ok); border-color: currentColor; }
-.note { font-size: 0.8125rem; color: var(--fg-3); margin: 12px 2px 0; }
+
+.note { font-size: 0.8125rem; color: var(--fg-3); margin: 14px 2px 0; }
 .steps {
-  list-style: none; padding: 0; margin: 24px 0 0; counter-reset: s;
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; text-align: left;
+  list-style: none; padding: 0; margin: 26px 0 0; counter-reset: s;
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px;
+  background: var(--line); border: 1px solid var(--line);
+  border-radius: 14px; overflow: hidden; text-align: left;
 }
-.steps li { counter-increment: s; border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; background: var(--bg); }
+.steps li {
+  counter-increment: s; padding: 20px 22px; background: var(--bg);
+}
 .steps li::before {
   content: counter(s); width: 24px; height: 24px; border-radius: 50%;
-  background: var(--fg); color: var(--bg); display: grid; place-items: center;
-  font-size: 0.78125rem; font-weight: 600; margin-bottom: 11px;
+  background: var(--fg); color: var(--bg);
+  display: grid; place-items: center;
+  font-size: 0.75rem; font-weight: 650; margin-bottom: 12px;
 }
-.steps b { display: block; font-weight: 600; margin-bottom: 4px; }
-.steps span { color: var(--fg-2); font-size: 0.8625rem; }
+.steps b { display: block; font-weight: 620; margin-bottom: 5px; font-size: 0.9375rem; }
+.steps span { color: var(--fg-2); font-size: 0.85625rem; line-height: 1.58; display: block; }
 .steps code { background: var(--bg-3); padding: 1px 5px; border-radius: 4px; font-size: 0.78125rem; }
 
 /* Final CTA & Footer */
 .final {
-  margin: 96px 0 0; padding: 52px 24px;
-  border-radius: 16px; background: var(--bg-2); border: 1px solid var(--line);
+  margin: 100px 0 0; padding: 56px 28px;
+  border-radius: 18px; background: var(--bg-2); border: 1px solid var(--line);
   text-align: center;
 }
-.final h2 { margin-bottom: 10px; }
-.final .sub { margin: 0 auto 24px; }
+.final h2 { margin-bottom: 12px; }
+.final .sub { margin: 0 auto 26px; max-width: 640px; }
 .final .cta { margin-top: 0; }
 
 footer {
-  border-top: 1px solid var(--line); margin-top: 76px;
-  padding: 24px 0 calc(48px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line); margin-top: 84px;
+  padding: 26px 0 calc(52px + env(safe-area-inset-bottom, 0px));
   color: var(--fg-3); font-size: 0.8125rem;
 }
-footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
-footer a { color: var(--fg-2); }
+footer .wrap {
+  display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between;
+}
+.foot-brand {
+  display: inline-flex; align-items: center; gap: 7px; color: var(--fg-2); font-weight: 500;
+}
+.foot-links {
+  display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center;
+}
+footer a { color: var(--fg-2); text-decoration: none; }
+footer a:hover { color: var(--fg); text-decoration: underline; }
 
-/* Progressive scroll reveal */
-.js .reveal { opacity: 0; transform: translateY(12px); transition: opacity .45s ease, transform .45s ease; }
-.reveal.in { opacity: 1; transform: none; }
+/* Progressive scroll reveal — opt-in only when reduced motion is not requested */
+@media (prefers-reduced-motion: no-preference) {
+  .js .reveal { opacity: 0; transform: translateY(10px); transition: opacity .42s cubic-bezier(.22, 1, .36, 1), transform .42s cubic-bezier(.22, 1, .36, 1); }
+  .js .reveal.in { opacity: 1; transform: none; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .js .reveal { opacity: 1; transform: none; transition: none; }
-  .btn, .btn.video .ic-ext { transition: none; }
   html { scroll-behavior: auto; }
 }
+@media (prefers-reduced-transparency: reduce) {
+  header.top { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .ctrl, .eyebrow, .btn { background: var(--bg-2); }
+}
+@media (forced-colors: active) {
+  .btn, .ctrl, .frame, .shot, .cap-grid, .loop, .facts, .install, .steps, .final {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  .tabs [role="tab"][aria-selected="true"]::after { border-block-end-color: Highlight; }
+}
 
-@media (max-width: 960px) {
-  .points { grid-template-columns: 1fr 1fr; }
+/* Responsive Breakpoints — Zero Horizontal Overflow at 1920 / 1440 / 768 / 390 */
+@media (max-width: 1040px) {
+  .cap-grid { grid-template-columns: repeat(2, 1fr); }
+  .facts { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 900px) {
   .loop { grid-template-columns: 1fr; }
-  .feature, .feature.flip { grid-template-columns: 1fr; gap: 26px; margin-top: 64px; }
-  .feature.flip .text { order: 0; }
-  .facts { grid-template-columns: 1fr 1fr; }
+  .spotlight, .spotlight.flip { grid-template-columns: 1fr; gap: 28px; margin-top: 68px; }
+  .spotlight.flip .text { order: 0; }
   .steps { grid-template-columns: 1fr; }
   .stage { padding-inline-end: 24px; padding-bottom: 24px; }
-  .stage-phone { width: 142px; border-width: 4px; border-radius: 24px; }
+  .stage-phone { width: 146px; border-width: 4px; border-radius: 24px; }
 }
 @media (max-width: 640px) {
   .wrap { padding-inline: max(16px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); }
-  nav a.hide-s { display: none; }
-  nav { gap: 10px; }
-  .ctrl { padding: 4px 8px; font-size: 0.75rem; }
-  .hero { padding: 32px 0 12px; }
-  .stage { margin-top: 28px; padding-inline-end: 0; padding-bottom: 0; }
+  nav.primary a.hide-s { display: none; }
+  nav.primary { gap: 12px; }
+  .ctrl { padding: 4px 9px; font-size: 0.75rem; }
+  .hero { padding: 36px 0 14px; }
+  h1 { font-size: clamp(1.52rem, 5.7vw, 2.15rem); }
+  .strip-sep { display: none; }
+  .stage { margin-top: 30px; padding-inline-end: 0; padding-bottom: 0; }
   .stage-phone { display: none; }
-  section { padding-top: 68px; }
-  .points { grid-template-columns: 1fr; }
+  section { padding-top: 72px; }
+  .cap-grid { grid-template-columns: 1fr; }
+  .facts { grid-template-columns: 1fr; }
   .duo { gap: 12px; }
   .duo .phone-card { width: 48%; border-width: 4px; border-radius: 22px; }
-  .facts { grid-template-columns: 1fr; }
-  .final { padding: 38px 18px; margin-top: 68px; }
+  .final { padding: 40px 18px; margin-top: 72px; }
+  footer .wrap { flex-direction: column; align-items: flex-start; gap: 12px; }
 }
 </style>
 </head>
 <body>
 <a href="#content" class="skip-link visually-hidden" data-i18n="skip_link">Skip to main content</a>
+
 <header class="top" id="top">
   <div class="wrap">
-    <a class="brand" href="./"><img src="icon.svg" width="25" height="25" alt="">Collie</a>
-    <nav aria-label="Primary" data-i18n-aria="nav_label">
-      <a class="hide-s" href="#features" data-i18n="nav_features">Features</a>
-      <a class="hide-s" href="#workflow" data-i18n="nav_workflow">Workflow</a>
+    <a class="brand" href="./">
+      <img class="brand-mark" src="icon.svg" width="24" height="24" alt="">
+      <span>Collie</span>
+      <svg class="paw brand-paw" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-16 12 12)"><ellipse cx="4.1" cy="11.5" rx="2.1" ry="2.55" transform="rotate(-16 4.1 11.5)"/><ellipse cx="8.7" cy="6.2" rx="2.1" ry="2.65" transform="rotate(-6 8.7 6.2)"/><ellipse cx="15.3" cy="6.2" rx="2.1" ry="2.65" transform="rotate(6 15.3 6.2)"/><ellipse cx="19.9" cy="11.5" rx="2.1" ry="2.55" transform="rotate(16 19.9 11.5)"/><path d="M12 11.5c2.6 0 5.3 2.4 5.6 5.1.25 2.1-1.25 3.6-3.4 3.6h-4.4c-2.15 0-3.65-1.5-3.4-3.6.3-2.7 3-5.1 5.6-5.1Z"/></g></svg>
+    </a>
+    <nav class="primary" aria-label="Primary" data-i18n-aria="nav_label">
+      <a class="hide-s" href="#model" data-i18n="nav_model">How it works</a>
+      <a class="hide-s" href="#capabilities" data-i18n="nav_capabilities">Capabilities</a>
       <a class="hide-s" href="#arch" data-i18n="nav_arch">Architecture</a>
       <a href="#install" data-i18n="nav_install">Install</a>
       <a href="https://github.com/lihuanyu0w0/collie">GitHub</a>
@@ -590,33 +969,57 @@ footer a { color: var(--fg-2); }
 </header>
 
 <main>
+  <!-- Hero -->
   <div class="wrap hero">
-    <div class="eyebrow"><i aria-hidden="true"></i><span data-i18n="hero_eyebrow">Open-Source Self-Hosted Super Agent · v0.4.14</span></div>
-    <h1 id="content" tabindex="-1" data-i18n-html="hero_h1">One main chat. An async agent crew.<br>Turn 20x quota into <em>20x output</em>.</h1>
-    <p class="lede" data-i18n="hero_lede">Watching one terminal caps a 20x AI plan at 1x pace. Collie herds Antigravity (Gemini), Claude Code, Codex, Cursor, and custom ACP/TUI engines across all your machines into one calm chat—paired with a glanceable floating Notebook, 3-line briefs, and one-tap decisions on phone or desktop.</p>
-    <p class="hero-callout" data-i18n-html="hero_gemini"><strong>Solo Antigravity is one agent. Paired with Collie, it becomes your dedicated Gemini command deck</strong> — multi-machine herding, long-running follow-through, and mobile PWA control alongside Claude Code, Codex, Cursor, Pi, Oh My Pi, and local engine plugins.</p>
+    <div class="eyebrow">
+      <svg class="paw" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-16 12 12)"><ellipse cx="4.1" cy="11.5" rx="2.1" ry="2.55" transform="rotate(-16 4.1 11.5)"/><ellipse cx="8.7" cy="6.2" rx="2.1" ry="2.65" transform="rotate(-6 8.7 6.2)"/><ellipse cx="15.3" cy="6.2" rx="2.1" ry="2.65" transform="rotate(6 15.3 6.2)"/><ellipse cx="19.9" cy="11.5" rx="2.1" ry="2.55" transform="rotate(16 19.9 11.5)"/><path d="M12 11.5c2.6 0 5.3 2.4 5.6 5.1.25 2.1-1.25 3.6-3.4 3.6h-4.4c-2.15 0-3.65-1.5-3.4-3.6.3-2.7 3-5.1 5.6-5.1Z"/></g></svg>
+      <span data-i18n="hero_eyebrow">Open-Source · Self-Hosted · v0.5.4</span>
+    </div>
+    <h1 id="content" tabindex="-1" data-i18n-html="hero_h1">Collie · <span class="nw">Your Personal</span> <span class="nw">Super Agent</span></h1>
+    <p class="hero-subline" data-i18n-html="hero_subline">One main chat. An async agent team. A glanceable Notebook.</p>
+    <p class="lede" data-i18n="hero_lede">Coordinate Claude Code, Codex, Antigravity, Cursor, Doubao, Pi, Oh My Pi, and custom ACP/TUI engines across Macs, Linux devboxes, and WSL2 from a single calm Web/PWA workspace—quiet by default, surfaced only when your decision matters.</p>
+
     <div class="cta">
       <a class="btn primary" href="demo/">
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><span data-i18n="cta_demo">Try Live Demo (10s)</span></a>
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+        <span data-i18n="cta_demo">Try Live Demo (10s)</span>
+      </a>
       <a class="btn" href="#install" data-i18n="cta_install">Install in 30s</a>
-      <a class="btn video" href="https://www.bilibili.com/video/BV1a41EziEsE/" target="_blank" rel="noopener noreferrer">
-        <svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M10.2 8.7v6.6l5.4-3.3z" fill="currentColor"/></svg><span data-i18n="cta_video">Watch 3-min video (Bilibili)</span><svg class="ic-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a>
-    </div>
-    <div class="proof">
-      <span>Antigravity · Gemini</span>
-      <span>Claude Code</span>
-      <span>Codex</span>
-      <span>Cursor · Pi · ACP</span>
-      <span>macOS · Linux · WSL2</span>
-      <span data-i18n="proof_web">Pure Web PWA</span>
-      <span data-i18n="proof_ports">Zero open ports</span>
+      <a class="btn ghost" href="https://www.bilibili.com/video/BV1a41EziEsE/" target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M10.2 8.7v6.6l5.4-3.3z" fill="currentColor" stroke="none"/></svg>
+        <span data-i18n="cta_video">3-min Walkthrough</span>
+        <svg class="ic-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>
+      </a>
     </div>
 
-    <!-- Primary media slot: silent looping v0.4.14 walkthrough + break-out mobile decision view -->
-    <div class="stage reveal" data-media-slot="hero-showcase">
+    <div class="meta-strip">
+      <div class="os-list" aria-label="Supported operating systems" data-i18n-aria="os_aria">
+        <span class="os-item">
+          <!-- Monochrome SVG line-art Apple / macOS icon -->
+          <svg class="os-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 3.2c-.8 1-1.9 1.6-3 1.5-.1-1.1.5-2.2 1.2-3 .8-.9 2-1.4 3-1.4.1 1.1-.3 2.1-1.2 2.9z" transform="translate(0 2)"/><path d="M18.6 15.8c-.6 1.4-1.4 2.7-2.4 3.8-.9 1-1.8 1.4-2.8 1.4-1 0-1.5-.6-2.7-.6-1.2 0-1.8.6-2.7.6-1 0-1.9-.5-2.8-1.5-1.9-2.1-3.1-5.6-2.2-8.7.6-2.1 2.2-3.4 4-3.4 1.1 0 2.1.7 2.8.7.6 0 1.8-.8 3.2-.7 1.1.1 2.2.6 2.9 1.5-2.2 1.3-1.8 4.4.7 5.4z"/></svg>
+          <span>macOS</span>
+        </span>
+        <span class="os-item">
+          <!-- Monochrome SVG line-art Linux terminal/shell icon -->
+          <svg class="os-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7.5 9.5l3 2.5-3 2.5M12.5 14.5h4"/></svg>
+          <span>Linux</span>
+        </span>
+        <span class="os-item">
+          <!-- Monochrome SVG line-art Windows / WSL2 grid icon -->
+          <svg class="os-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.8l7-1v6.7H4zM12.5 4.6l7.5-1.1v8h-7.5zM4 13h7v6.3l-7-1zM12.5 13h7.5v7.5l-7.5-1z"/></svg>
+          <span>Windows (WSL2)</span>
+        </span>
+      </div>
+      <span class="strip-sep" aria-hidden="true"></span>
+      <span class="engine-line" data-i18n="meta_engines">Single Go binary · SQLite WAL · Pure Web PWA · Zero open ports</span>
+    </div>
+
+    <!-- Hero Showcase -->
+    <div class="stage reveal" id="hero-stage">
       <div class="frame">
         <div class="bar">
-          <i></i><i></i><i></i><span data-i18n="stage_bar">collie · chat with Collie</span>
+          <i></i><i></i><i></i>
+          <span class="bar-title" data-i18n="stage_bar">collie · main chat &amp; glanceable notebook</span>
           <button type="button" class="media-toggle" id="hero-video-toggle" aria-controls="hero-video" aria-label="Pause looping demo video">
             <svg class="ic-pause" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3" y="2.5" width="3.5" height="11" rx="1"/><rect x="9.5" y="2.5" width="3.5" height="11" rx="1"/></svg>
             <svg class="ic-play" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" hidden><path d="M4 2.8v10.4L13 8z"/></svg>
@@ -624,251 +1027,636 @@ footer a { color: var(--fg-2); }
           </button>
         </div>
         <div class="stage-media" id="hero-media">
-          <video id="hero-video" autoplay muted loop playsinline preload="metadata" poster="img/hero-light.png" width="1440" height="810" aria-label="Collie v0.4.14 workspace walkthrough: tap a decision button to see a 1px Collie reply summary, jump via inline citations, open a floating thread drawer from Notes, browse personal timeline search, and switch hubs" data-i18n-aria="hero_img_alt">
+          <img class="stage-dark-still" src="img/hero-dark.png" width="1920" height="1080" fetchpriority="high" alt="Collie workspace in dark mode showing single main chat, glanceable Notebook, external quote strip, and one-tap decision buttons" data-i18n-alt="hero_img_alt">
+          <video id="hero-video" autoplay muted loop playsinline preload="metadata" poster="img/hero-light.png" width="1440" height="810" aria-label="Collie workspace walkthrough showing single main chat, decision receipts, inline citations, Notebook, personal timeline search, and multi-hub switching" data-i18n-aria="hero_img_alt">
             <source src="img/hero-demo.mp4" type="video/mp4">
-            <img src="img/hero-light.png" width="1920" height="1080" fetchpriority="high" alt="Collie workspace: single main chat with floating Notebook, 1px external quote strip, inline citation badge, and one-tap decision buttons" data-i18n-alt="hero_img_alt">
+            <img src="img/hero-light.png" width="1920" height="1080" fetchpriority="high" alt="Collie workspace showing single main chat, glanceable Notebook, and one-tap decision cards" data-i18n-alt="hero_img_alt">
           </video>
         </div>
       </div>
       <div class="stage-phone">
-        <img src="img/phone-decision-dark.png" width="780" height="1688" fetchpriority="high" decoding="async" alt="Mobile Collie PWA in dark mode showing 1px external quote strip, inline citation pill, and one-tap decision buttons" data-i18n-alt="phone_decision_alt">
-      </div>
-    </div>
-
-    <div class="loop reveal">
-      <div class="loop-step">
-        <span class="loop-num">01</span>
-        <b data-i18n="loop1_t">One main chat</b>
-        <span data-i18n="loop1_d">Delegate in plain language, forward external quotes, or let GitHub, Feishu / Lark, Collie's Pals, and timers feed the inbox.</span>
-      </div>
-      <div class="loop-step">
-        <span class="loop-num">02</span>
-        <b data-i18n="loop2_t">Async crew + glanceable Notebook</b>
-        <span data-i18n="loop2_d">Workers run in parallel across machines while the floating Notebook tracks topics, progress rings, files, and timers at zero clicks.</span>
-      </div>
-      <div class="loop-step">
-        <span class="loop-num">03</span>
-        <b data-i18n="loop3_t">Quiet until you need to decide</b>
-        <span data-i18n="loop3_d">No terminal noise. Get 3-line briefs, inline # citations, 1px reply summaries, and 2–4 decision buttons—tap once to pass the baton.</span>
+        <img src="img/phone-decision-dark.png" width="780" height="1688" fetchpriority="high" decoding="async" alt="Mobile Collie PWA in dark mode showing external quote strip, inline citation pill, and one-tap decision buttons" data-i18n-alt="phone_decision_alt">
       </div>
     </div>
   </div>
 
-  <section id="features">
+  <!-- Section 1: Core Mental Model + Inline SVG #1 -->
+  <section id="model">
     <div class="wrap">
-      <div class="center reveal">
-        <p class="kicker" data-i18n="why_kicker">Designed for Calm Throughput</p>
-        <h2 data-i18n="why_h2">Invisible by default. Lit only when your call matters.</h2>
-        <p class="sub" data-i18n="why_sub">No dashboard sprawl, no rainbow badges, no babysitting terminals. Collie pairs one monochrome conversation with an async agent fleet so a single person can push a dozen tracks at once.</p>
+      <div class="sec-head center reveal">
+        <p class="kicker" data-i18n="model_kicker">Core Mental Model</p>
+        <h2 data-i18n="model_h2">One calm timeline in front. A parallel agent fleet behind.</h2>
+        <p class="sub" data-i18n="model_sub">Instead of babysitting terminals across laptops and servers, you talk to one Router. Workers execute in isolated workspaces, while the Notebook and Today digest keep every track readable at a glance.</p>
       </div>
-      <div class="points">
-        <div class="point reveal"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16M7 9h4M7 13h4"/></svg></div>
-          <b data-i18n="p1_title">Floating Notebook &amp; inline # cites</b><span data-i18n="p1_body">Zero-click single-line topics with progress rings glide open into a side Thread Drawer. Inline citations jump to history and arm a centered return-to-spot pill; resolved cards keep a 1px Collie reply summary right beneath.</span></div>
-        <div class="point reveal"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5M8 11h6"/></svg></div>
-          <b data-i18n="p2_title">Search as a personal timeline</b><span data-i18n="p2_body">Press Cmd+K on an empty query to browse “My recent messages” instantly—1-line summaries, quiet 1px topic badges, and a monochrome All / Mine / Topics filter across full SQLite history.</span></div>
-        <div class="point reveal"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 11a4 4 0 1 0-8 0"/><path d="M4 20a6 6 0 0 1 12 0"/><path d="M17 8a3 3 0 0 1 0 6M20 20a5 5 0 0 0-3-4.6"/></svg></div>
-          <b data-i18n="p3_title">Collie's Pals — zero-relay P2P inbox</b><span data-i18n="p3_body">Connect private Collie hubs directly for cross-person lookups and handoffs in notify, advise, or propose mode—complete with a pure 1-on-1 view and explicit human confirmation on every action.</span></div>
-        <div class="point reveal"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v6M8 9h8v3a4 4 0 0 1-8 0V9zM12 16v5"/></svg></div>
-          <b data-i18n="p4_title">Integrations &amp; declarative plugins</b><span data-i18n="p4_body">Wire in GitHub PR/CI tracking, zero-public-IP Feishu / Lark two-way cards, and local plugins that add read-only message action badges and detail panels directly in chat—plus opt-in safe auto-updates.</span></div>
-        <div class="point reveal"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="11" height="9" rx="1.5"/><path d="M6 18h5M8.5 14v4"/><rect x="17" y="8" width="4" height="11" rx="1"/></svg></div>
-          <b data-i18n="p5_title">Pure Web PWA &amp; Quick Hub Switcher</b><span data-i18n="p5_body">Phone and desktop share one identical workspace. Switch isolated hubs from a single borderless menu, with dynamic per-hub PWA manifests so installed apps stay distinct.</span></div>
-        <div class="point reveal"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4v5c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V7z"/></svg></div>
-          <b data-i18n="p6_title">7 CLIs + ACP plugins, zero open ports</b><span data-i18n="p6_body">Single Go binary + SQLite + embedded UI. Herd Claude, Codex, Antigravity, Cursor, Doubao, Pi, Oh My Pi, and local ACP/TUI engines across Macs, Linux, and WSL2 over outbound yamux tunnels.</span></div>
+
+      <div class="loop reveal">
+        <div class="loop-step">
+          <span class="loop-num">01</span>
+          <b data-i18n="loop1_t">One main chat</b>
+          <p data-i18n="loop1_d">Delegate in plain language, switch topics in place from the topbar (4 pinned + 1 recent), or let IM channels, GitHub, Collie's Pals, and timers feed the inbox.</p>
+        </div>
+        <div class="loop-step">
+          <span class="loop-num">02</span>
+          <b data-i18n="loop2_t">Async agent team</b>
+          <p data-i18n="loop2_d">Router dispatches parallel Workers across Macs, Linux, and WSL2 over zero-port yamux tunnels—with load-aware auto placement, warm oneshot hibernation, and stall self-healing.</p>
+        </div>
+        <div class="loop-step">
+          <span class="loop-num">03</span>
+          <b data-i18n="loop3_t">Glanceable Notebook &amp; Today</b>
+          <p data-i18n="loop3_d">Zero-click visibility into active topics, progress rings, persistent --check todos, files, and daily digests. Workers report back with 3-line briefs, # cites, and one-tap decisions.</p>
+        </div>
+      </div>
+
+      <!-- Inline Script-Free Mechanism SVG #1: Router × Async Crew × Notebook -->
+      <div class="diagram-shell reveal">
+        <!-- English Diagram 1 -->
+        <svg class="diagram-svg lang-only-en" viewBox="0 0 1040 500" width="1040" height="500" role="img" aria-label="Collie coordination mechanism: comparing serial multi-terminal juggling against Collie's single-chat model and 3-stage closed loop across Router intake, cross-machine Workers, and Notebook/Today decisions">
+          <defs>
+            <marker id="d1-arr-en" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+              <path d="M1,1.5 L9,5 L1,8.5 z" fill="var(--svg-fg-3)"/>
+            </marker>
+            <marker id="d1-arr-rose-en" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+              <path d="M1,1.5 L9,5 L1,8.5 z" fill="var(--sem-rose-line)"/>
+            </marker>
+          </defs>
+          <rect x="1" y="1" width="1038" height="498" rx="16" fill="var(--svg-surface)" stroke="var(--svg-line)" stroke-width="1"/>
+          <!-- Header -->
+          <text x="28" y="34" font-size="15" font-weight="650" fill="var(--svg-fg)">Router × Async Crew × Notebook</text>
+          <text x="1012" y="34" font-size="12" fill="var(--svg-fg-3)" text-anchor="end">Single-chat coordination · Quiet until your decision matters</text>
+          <line x1="28" y1="54" x2="1012" y2="54" stroke="var(--svg-line)" stroke-width="1"/>
+
+          <!-- Upper Zone: Concept Comparison -->
+          <rect x="28" y="72" width="466" height="132" rx="12" fill="var(--svg-card-muted)" stroke="var(--svg-line)" stroke-width="1"/>
+          <rect x="46" y="88" width="114" height="22" rx="11" fill="var(--svg-card)" stroke="var(--svg-line-2)" stroke-width="0.9"/>
+          <text x="103" y="103" font-size="11" font-weight="600" fill="var(--svg-fg-2)" text-anchor="middle">Multi-Terminal</text>
+          <text x="172" y="103" font-size="13" font-weight="620" fill="var(--svg-fg)">Serial babysitting · Context drift</text>
+          <text x="46" y="135" font-size="12.5" fill="var(--svg-fg-2)">• Switching tabs, IDEs, and hosts to watch raw logs</text>
+          <text x="46" y="159" font-size="12.5" fill="var(--svg-fg-2)">• Pushing one or two tasks while other sessions idle</text>
+          <text x="46" y="183" font-size="12.5" fill="var(--svg-fg-2)">• Progress stalls the moment you leave your laptop</text>
+
+          <circle cx="520" cy="138" r="14" fill="var(--svg-card)" stroke="var(--svg-line-2)" stroke-width="1"/>
+          <path d="M514.5 138h10.5M521 134l4 4-4 4" fill="none" stroke="var(--svg-fg-2)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+          <rect x="546" y="72" width="466" height="132" rx="12" fill="var(--sem-green-bg)" stroke="var(--sem-green-stroke)" stroke-width="1"/>
+          <rect x="564" y="88" width="122" height="22" rx="11" fill="var(--sem-green-pill)"/>
+          <text x="625" y="103" font-size="11" font-weight="600" fill="var(--sem-green-fg)" text-anchor="middle">Collie Workspace</text>
+          <text x="698" y="103" font-size="13" font-weight="620" fill="var(--svg-fg)">Async parallel · Glanceable state</text>
+          <text x="564" y="135" font-size="12.5" fill="var(--svg-fg-2)">• One main chat + topbar pinned topics (4 + 1 recent)</text>
+          <text x="564" y="159" font-size="12.5" fill="var(--svg-fg-2)">• Parallel workers across machines with stall self-heal</text>
+          <text x="564" y="183" font-size="12.5" fill="var(--svg-fg-2)">• Notebook &amp; Today overview—3-line briefs &amp; tap picks</text>
+
+          <!-- Divider -->
+          <line x1="28" y1="224" x2="1012" y2="224" stroke="var(--svg-line)" stroke-width="1"/>
+          <rect x="434" y="213" width="172" height="22" rx="11" fill="var(--svg-surface)"/>
+          <text x="520" y="228" font-size="11.5" font-weight="600" fill="var(--svg-fg-3)" text-anchor="middle">3-Stage Async Loop</text>
+
+          <!-- Lower Zone: 3-Stage Closed Loop -->
+          <rect x="28" y="248" width="296" height="150" rx="12" fill="var(--sem-blue-bg)" stroke="var(--sem-blue-stroke)" stroke-width="1"/>
+          <rect x="46" y="264" width="84" height="21" rx="10.5" fill="var(--sem-blue-pill)"/>
+          <text x="88" y="278.5" font-size="11" font-weight="620" fill="var(--sem-blue-fg)" text-anchor="middle">01 Intake</text>
+          <text x="46" y="308" font-size="14" font-weight="640" fill="var(--svg-fg)">Router &amp; Trigger Inbox</text>
+          <text x="46" y="332" font-size="12" fill="var(--svg-fg-2)">Web PWA · Feishu · Telegram · WeChat</text>
+          <text x="46" y="353" font-size="12" fill="var(--svg-fg-2)">GitHub · Collie's Pals · Built-in timers</text>
+          <text x="46" y="374" font-size="12" fill="var(--svg-fg-2)">Dedup, fast-path &amp; topic attribution</text>
+
+          <rect x="372" y="248" width="296" height="150" rx="12" fill="var(--sem-amber-bg)" stroke="var(--sem-amber-stroke)" stroke-width="1"/>
+          <rect x="390" y="264" width="88" height="21" rx="10.5" fill="var(--sem-amber-pill)"/>
+          <text x="434" y="278.5" font-size="11" font-weight="620" fill="var(--sem-amber-fg)" text-anchor="middle">02 Execute</text>
+          <text x="390" y="308" font-size="14" font-weight="640" fill="var(--svg-fg)">Cross-Machine Workers</text>
+          <text x="390" y="332" font-size="12" fill="var(--svg-fg-2)">Mac · Linux · WSL2 via outbound yamux</text>
+          <text x="390" y="353" font-size="12" fill="var(--svg-fg-2)">7 built-in CLIs + local ACP/TUI plugins</text>
+          <text x="390" y="374" font-size="12" fill="var(--svg-fg-2)">Auto load placement &amp; warm oneshot sleep</text>
+
+          <rect x="716" y="248" width="296" height="150" rx="12" fill="var(--sem-green-bg)" stroke="var(--sem-green-stroke)" stroke-width="1"/>
+          <rect x="734" y="264" width="86" height="21" rx="10.5" fill="var(--sem-green-pill)"/>
+          <text x="777" y="278.5" font-size="11" font-weight="620" fill="var(--sem-green-fg)" text-anchor="middle">03 Decide</text>
+          <text x="734" y="308" font-size="14" font-weight="640" fill="var(--svg-fg)">Notebook, Today &amp; Picks</text>
+          <text x="734" y="332" font-size="12" fill="var(--svg-fg-2)">3-line briefs, # cites &amp; 1px reply receipts</text>
+          <text x="734" y="353" font-size="12" fill="var(--svg-fg-2)">Progress rings, --check todos &amp; file tabs</text>
+          <text x="734" y="374" font-size="12" fill="var(--svg-fg-2)">One-tap decisions or Tab --suggest next</text>
+
+          <!-- Smooth Cubic Bezier Connections -->
+          <path d="M 324 323 C 338 314, 356 314, 369 323" fill="none" stroke="var(--svg-fg-3)" stroke-width="1.4" marker-end="url(#d1-arr-en)"/>
+          <text x="347" y="307" class="d-mono" font-size="10.5" fill="var(--svg-fg-3)" text-anchor="middle">spawn</text>
+
+          <path d="M 668 323 C 682 314, 700 314, 713 323" fill="none" stroke="var(--svg-fg-3)" stroke-width="1.4" marker-end="url(#d1-arr-en)"/>
+          <text x="691" y="307" class="d-mono" font-size="10.5" fill="var(--svg-fg-3)" text-anchor="middle">report</text>
+
+          <!-- Return feedback Bezier loop -->
+          <path d="M 864 398 C 864 438, 790 438, 520 438 C 250 438, 176 438, 176 401" fill="none" stroke="var(--sem-rose-line)" stroke-width="1.45" stroke-dasharray="5 4" marker-end="url(#d1-arr-rose-en)"/>
+          <rect x="332" y="425" width="376" height="24" rx="12" fill="var(--sem-rose-bg)" stroke="var(--sem-rose-stroke)" stroke-width="1"/>
+          <text x="520" y="441" font-size="11.2" font-weight="550" fill="var(--sem-rose-fg)" text-anchor="middle">Stall self-heal · Decision handoff · Nightly Dream loop</text>
+
+          <!-- Bottom Bracketed Dimension Annotation -->
+          <text x="520" y="481" class="d-mono" font-size="11.2" fill="var(--svg-fg-3)" text-anchor="middle">[ Control: Single-Chat Router  ·  Execution: Cross-Machine Workers  ·  Awareness: Notebook &amp; Today ]</text>
+        </svg>
+
+        <!-- Chinese Diagram 1 -->
+        <svg class="diagram-svg lang-only-zh" viewBox="0 0 1040 500" width="1040" height="500" role="img" aria-label="Collie 核心协作机制图：上半区对比传统多终端串行盯盘与 Collie 单主对话异步协作，下半区呈现主路由收件箱、跨机异步 Worker 舰队与小本本一键拍板三段闭环">
+          <defs>
+            <marker id="d1-arr-zh" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+              <path d="M1,1.5 L9,5 L1,8.5 z" fill="var(--svg-fg-3)"/>
+            </marker>
+            <marker id="d1-arr-rose-zh" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+              <path d="M1,1.5 L9,5 L1,8.5 z" fill="var(--sem-rose-line)"/>
+            </marker>
+          </defs>
+          <rect x="1" y="1" width="1038" height="498" rx="16" fill="var(--svg-surface)" stroke="var(--svg-line)" stroke-width="1"/>
+          <!-- Header -->
+          <text x="28" y="34" font-size="15" font-weight="650" fill="var(--svg-fg)">主路由 × 异步团队 × 小本本</text>
+          <text x="1012" y="34" font-size="12" fill="var(--svg-fg-3)" text-anchor="end">单主对话协作机制 · 常态隐身，仅在需要拍板时轻亮</text>
+          <line x1="28" y1="54" x2="1012" y2="54" stroke="var(--svg-line)" stroke-width="1"/>
+
+          <!-- Upper Zone: Concept Comparison -->
+          <rect x="28" y="72" width="466" height="132" rx="12" fill="var(--svg-card-muted)" stroke="var(--svg-line)" stroke-width="1"/>
+          <rect x="46" y="88" width="112" height="22" rx="11" fill="var(--svg-card)" stroke="var(--svg-line-2)" stroke-width="0.9"/>
+          <text x="102" y="103" font-size="11" font-weight="600" fill="var(--svg-fg-2)" text-anchor="middle">传统多终端盯盘</text>
+          <text x="170" y="103" font-size="13" font-weight="620" fill="var(--svg-fg)">串行轮询 · 注意力割裂</text>
+          <text x="46" y="135" font-size="12.5" fill="var(--svg-fg-2)">• 多窗口与多台机器来回切换，盯着终端日志等完工</text>
+          <text x="46" y="159" font-size="12.5" fill="var(--svg-fg-2)">• 同时只能盯一两条线，大量模型会话与时间空转</text>
+          <text x="46" y="183" font-size="12.5" fill="var(--svg-fg-2)">• 上下文散落在不同终端里，离开电脑就中断推进</text>
+
+          <circle cx="520" cy="138" r="14" fill="var(--svg-card)" stroke="var(--svg-line-2)" stroke-width="1"/>
+          <path d="M514.5 138h10.5M521 134l4 4-4 4" fill="none" stroke="var(--svg-fg-2)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+          <rect x="546" y="72" width="466" height="132" rx="12" fill="var(--sem-green-bg)" stroke="var(--sem-green-stroke)" stroke-width="1"/>
+          <rect x="564" y="88" width="118" height="22" rx="11" fill="var(--sem-green-pill)"/>
+          <text x="623" y="103" font-size="11" font-weight="600" fill="var(--sem-green-fg)" text-anchor="middle">Collie 单主对话</text>
+          <text x="694" y="103" font-size="13" font-weight="620" fill="var(--svg-fg)">异步并行 · 一瞥即知全局</text>
+          <text x="564" y="135" font-size="12.5" fill="var(--svg-fg-2)">• 一条主对话 + 顶栏「4 置顶 + 1 最近」原地切话题</text>
+          <text x="564" y="159" font-size="12.5" fill="var(--svg-fg-2)">• 多 Worker 跨机并行推进，遇卡点先自动诊断换路</text>
+          <text x="564" y="183" font-size="12.5" fill="var(--svg-fg-2)">• 小本本与 Today 零点击总览，只端 3 行结论与拍板键</text>
+
+          <!-- Divider -->
+          <line x1="28" y1="224" x2="1012" y2="224" stroke="var(--svg-line)" stroke-width="1"/>
+          <rect x="434" y="213" width="172" height="22" rx="11" fill="var(--svg-surface)"/>
+          <text x="520" y="228" font-size="11.5" font-weight="600" fill="var(--svg-fg-3)" text-anchor="middle">三段式异步协作闭环</text>
+
+          <!-- Lower Zone: 3-Stage Closed Loop -->
+          <rect x="28" y="248" width="296" height="150" rx="12" fill="var(--sem-blue-bg)" stroke="var(--sem-blue-stroke)" stroke-width="1"/>
+          <rect x="46" y="264" width="84" height="21" rx="10.5" fill="var(--sem-blue-pill)"/>
+          <text x="88" y="278.5" font-size="11" font-weight="620" fill="var(--sem-blue-fg)" text-anchor="middle">01 统一收口</text>
+          <text x="46" y="308" font-size="14" font-weight="640" fill="var(--svg-fg)">主路由与触发收件箱</text>
+          <text x="46" y="332" font-size="12" fill="var(--svg-fg-2)">Web PWA · 飞书 · Telegram · 微信</text>
+          <text x="46" y="353" font-size="12" fill="var(--svg-fg-2)">GitHub · 好狗友 · 内置定时巡检</text>
+          <text x="46" y="374" font-size="12" fill="var(--svg-fg-2)">去重合并、快路径直达、话题自动归属</text>
+
+          <rect x="372" y="248" width="296" height="150" rx="12" fill="var(--sem-amber-bg)" stroke="var(--sem-amber-stroke)" stroke-width="1"/>
+          <rect x="390" y="264" width="84" height="21" rx="10.5" fill="var(--sem-amber-pill)"/>
+          <text x="432" y="278.5" font-size="11" font-weight="620" fill="var(--sem-amber-fg)" text-anchor="middle">02 并行执行</text>
+          <text x="390" y="308" font-size="14" font-weight="640" fill="var(--svg-fg)">跨机异步 Worker 舰队</text>
+          <text x="390" y="332" font-size="12" fill="var(--svg-fg-2)">Mac · Linux · WSL2 出站 yamux 接入</text>
+          <text x="390" y="353" font-size="12" fill="var(--svg-fg-2)">7 种内置 CLI + 本地 ACP / TUI 插件</text>
+          <text x="390" y="374" font-size="12" fill="var(--svg-fg-2)">--machine auto 调度 · 完工自动休眠</text>
+
+          <rect x="716" y="248" width="296" height="150" rx="12" fill="var(--sem-green-bg)" stroke="var(--sem-green-stroke)" stroke-width="1"/>
+          <rect x="734" y="264" width="84" height="21" rx="10.5" fill="var(--sem-green-pill)"/>
+          <text x="776" y="278.5" font-size="11" font-weight="620" fill="var(--sem-green-fg)" text-anchor="middle">03 沉静回流</text>
+          <text x="734" y="308" font-size="14" font-weight="640" fill="var(--svg-fg)">小本本、Today 与拍板</text>
+          <text x="734" y="332" font-size="12" fill="var(--svg-fg-2)">3 行结论、行内 # 引用与 1px 回执摘要</text>
+          <text x="734" y="353" font-size="12" fill="var(--svg-fg-2)">进度环、持久 --check 待办与文件页签</text>
+          <text x="734" y="374" font-size="12" fill="var(--svg-fg-2)">一键拍板或 Tab 采纳 --suggest 续写</text>
+
+          <!-- Smooth Cubic Bezier Connections -->
+          <path d="M 324 323 C 338 314, 356 314, 369 323" fill="none" stroke="var(--svg-fg-3)" stroke-width="1.4" marker-end="url(#d1-arr-zh)"/>
+          <text x="347" y="307" class="d-mono" font-size="10.5" fill="var(--svg-fg-3)" text-anchor="middle">spawn</text>
+
+          <path d="M 668 323 C 682 314, 700 314, 713 323" fill="none" stroke="var(--svg-fg-3)" stroke-width="1.4" marker-end="url(#d1-arr-zh)"/>
+          <text x="691" y="307" class="d-mono" font-size="10.5" fill="var(--svg-fg-3)" text-anchor="middle">report</text>
+
+          <!-- Return feedback Bezier loop -->
+          <path d="M 864 398 C 864 438, 790 438, 520 438 C 250 438, 176 438, 176 401" fill="none" stroke="var(--sem-rose-line)" stroke-width="1.45" stroke-dasharray="5 4" marker-end="url(#d1-arr-rose-zh)"/>
+          <rect x="336" y="425" width="368" height="24" rx="12" fill="var(--sem-rose-bg)" stroke="var(--sem-rose-stroke)" stroke-width="1"/>
+          <text x="520" y="441" font-size="11.2" font-weight="550" fill="var(--sem-rose-fg)" text-anchor="middle">卡点先自愈 · 拍板回流 · 长会话交接与夜间 Dream 闭环</text>
+
+          <!-- Bottom Bracketed Dimension Annotation -->
+          <text x="520" y="481" class="d-mono" font-size="11.2" fill="var(--svg-fg-3)" text-anchor="middle">[ 控制面: 单主对话路由  ·  执行面: 跨机异步 Worker  ·  态势面: 小本本 &amp; Today ]</text>
+        </svg>
       </div>
     </div>
   </section>
 
+  <!-- Section 2: Full Capabilities Grid -->
+  <section id="capabilities">
+    <div class="wrap">
+      <div class="sec-head center reveal">
+        <p class="kicker" data-i18n="cap_kicker">Capabilities</p>
+        <h2 data-i18n="cap_h2">Built for real multi-track engineering</h2>
+        <p class="sub" data-i18n="cap_sub">Every part of Collie stays modular, local-first, and inspectable—from multi-engine routing and outbound DLP guardrails to Dream memory and full-parity mobile PWA.</p>
+      </div>
+
+      <div class="cap-grid reveal">
+        <article class="cap">
+          <div class="cap-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h11M12 4l3 3-3 3M20 17H9M12 14l-3 3 3 3"/></svg></div>
+          <b data-i18n="c1_t">Multi-Engine Hot &amp; Cold Routing</b>
+          <p data-i18n="c1_d">Native support for 7 coding CLIs (claude, codex, agy, cursor, doubao, pi, omp) plus local ACP/TUI plugins. Per-engine concurrency caps, 5 failure classes, auditable cold-switch fallback, and slow-init TUI guards.</p>
+          <span class="cap-tag">7 CLIs · ACP · Cold-Switch</span>
+        </article>
+
+        <article class="cap">
+          <div class="cap-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="8.5" y="13" width="7" height="7" rx="1.5"/><path d="M6.5 11v2.5h5.5M17.5 11v2.5H12"/></svg></div>
+          <b data-i18n="c2_t">Async Multi-Worker Fleet</b>
+          <p data-i18n="c2_d">Zero-port outbound yamux tunnels unite Macs, Linux, and WSL2. Dispatch with --machine auto load balancing, warm --oneshot hibernation, --if-busy queue controls, parallel worker switcher, and live session takeover.</p>
+          <span class="cap-tag">yamux · auto · --oneshot</span>
+        </article>
+
+        <article class="cap">
+          <div class="cap-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.5 3.6v5.2c0 4.6-3.2 8.2-7.5 9.2-4.3-1-7.5-4.6-7.5-9.2V6.6z"/><path d="M9.2 12.2l2 2 4-4.2"/></svg></div>
+          <b data-i18n="c3_t">Opt-In IM &amp; Security Approval Bus</b>
+          <p data-i18n="c3_d">Connect Feishu / Lark WS (default pairing code), Telegram Bot, personal WeChat ClawBot, and GitHub. Unified outbound DLP blocks secret leaks; session-bound two-phase tokens close cross-channel blind approvals.</p>
+          <span class="cap-tag">Telegram · Feishu · DLP</span>
+        </article>
+
+        <article class="cap">
+          <div class="cap-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 10a3.5 3.5 0 1 0-7 0"/><path d="M4.5 19.5a6 6 0 0 1 11 0"/><path d="M17.5 7.5a2.8 2.8 0 0 1 0 5.4M20.5 19.5a4.6 4.6 0 0 0-2.8-4.2"/></svg></div>
+          <b data-i18n="c4_t">Collie's Pals &amp; Pal Circles</b>
+          <p data-i18n="c4_d">Zero-relay peer-to-peer inbox across private Hubs with 1-on-1 views and Pal Circles group coordination. Explicit notify / advise / propose tiers, self-healing re-pairing, and HMAC-signed Hub migration.</p>
+          <span class="cap-tag">P2P · Circles · Migrate</span>
+        </article>
+
+        <article class="cap">
+          <div class="cap-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v5M8 8h8v3.5a4 4 0 0 1-8 0zM12 15.5V21"/></svg></div>
+          <b data-i18n="c5_t">Declarative Plugin Ecosystem</b>
+          <p data-i18n="c5_d">Extend Collie with local service, Git-forge, and engine plugins (~/.collie/plugins &amp; agents). Read-only message actions pass IDs only with plain-text rendering and opt-in safe background auto-updates.</p>
+          <span class="cap-tag">Plugins · ID-Only · Safe</span>
+        </article>
+
+        <article class="cap">
+          <div class="cap-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 13.5A7.5 7.5 0 1 1 10.5 4.5a6 6 0 0 0 9 9z"/><path d="M15.5 4.5v3M14 6h3"/></svg></div>
+          <b data-i18n="c6_t">Dream Memory &amp; Session Handover</b>
+          <p data-i18n="c6_d">Dynamic long-context handover carries Decided &gt; Open &gt; Active state seamlessly. Nightly silent Dream consolidates memory with hidden Git snapshots, plus SHA-256 verified collie backup / restore.</p>
+          <span class="cap-tag">Handover v2 · Dream · Git</span>
+        </article>
+
+        <article class="cap">
+          <div class="cap-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M14.5 4v16M7.5 9h3.5M7.5 13h3.5M7.5 16.5h2"/></svg></div>
+          <b data-i18n="c7_t">Rich Cards, Inline SVG &amp; Notebook</b>
+          <p data-i18n="c7_d">Restrained 5% micro-color metrics, step timelines, inline SVG views, and sandboxed HTML previews. Per-topic file drawer tabs, 3x HD selection share cards, inline Tab --suggest, and Cmd+K personal timeline.</p>
+          <span class="cap-tag">Today · SVG · 3x Card</span>
+        </article>
+
+        <article class="cap">
+          <div class="cap-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="11.5" height="9.5" rx="1.8"/><path d="M6.5 18.5h4.5M8.75 14.5v4"/><rect x="17" y="8" width="4.2" height="11" rx="1.2"/></svg></div>
+          <b data-i18n="c8_t">Single Binary &amp; Full-Parity PWA</b>
+          <p data-i18n="c8_d">One Go binary embeds SQLite WAL, xterm.js, offline KaTeX, and Liquid Glass Web UI. Mobile 3-island topbar, 100dvh secondary pages, iOS resume hardening, Multi-Hub Quick Switcher, and rolling fleet updates.</p>
+          <span class="cap-tag">30s Install · PWA · Hub</span>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 3: Real Interface Spotlights -->
   <section id="workflow">
     <div class="wrap">
-      <!-- Spotlight 1: Single Main Chat + 1px Receipts + Floating Thread Drawer -->
-      <div class="feature reveal">
+      <div class="sec-head reveal">
+        <p class="kicker" data-i18n="wf_kicker">In Practice</p>
+        <h2 data-i18n="wf_h2">Designed for quiet, high-density work</h2>
+        <p class="sub" data-i18n="wf_sub">Monochrome ink-and-graphite surfaces, Liquid Glass chrome, and semantic micro-color accents keep parallel tracks legible across desktop and mobile.</p>
+      </div>
+
+      <!-- Spotlight 1: Single Main Chat + Topbar Topics + Notebook + Today -->
+      <div class="spotlight reveal">
         <div class="text">
-          <p class="kicker" data-i18n="f1_kicker">Single Main Chat · Notebook &amp; Threads</p>
-          <h3 data-i18n="f1_h3">Parallel tracks stay crisp—even after you decide</h3>
-          <p data-i18n="f1_p">Everything flows through one calm timeline, while the floating Notebook lets you glance at active topics, progress rings, artifacts, and timers without a single click.</p>
+          <p class="kicker" data-i18n="f1_kicker">Main Chat · Today · Notebook</p>
+          <h3 data-i18n="f1_h3">In-place topics, Today digest, and rich inline views</h3>
+          <p data-i18n="f1_p">Everything flows through one timeline. Switch active tracks right from the centered topbar pill (4 pinned + 1 recent) or skim the Today view for anything waiting on you.</p>
           <ul>
-            <li data-i18n="f1_li1">Picked or in-place replied decision cards collapse neatly with a 1px vertical hairline Collie reply summary right beneath—one click jumps straight to the follow-up</li>
-            <li data-i18n="f1_li2">Open any single-line Notebook topic into a side-by-side floating Thread Drawer with live worker status pills and branch replies</li>
-            <li data-i18n="f1_li3">Slanted # inline citations jump to cited history and arm a centered “Back to previous spot” pill above the composer</li>
+            <li data-i18n="f1_li1">Glanceable two-zone Notebook tracks active topics, progress rings, persistent --check todos, and per-topic File Drawer tabs without leaving chat</li>
+            <li data-i18n="f1_li2">Renders 5% semantic micro-color metrics, step timelines, script-free inline SVG diagrams, sandboxed HTML cards, and 3x HD share cards</li>
+            <li data-i18n="f1_li3">Slanted # inline citations jump to history with one-tap return; unreplied turns surface viewport-gated Tab --suggest continuations and quiet in-place comments</li>
           </ul>
         </div>
         <div class="shot">
-          <img class="only-light" src="img/thread-light.png" width="2880" height="1800" alt="Collie workspace showing a resolved decision receipt with 1px vertical hairline Collie reply summary alongside a floating Orders pagination thread drawer" data-i18n-alt="f1_alt" loading="lazy">
-          <img class="only-dark" src="img/thread-dark.png" width="2880" height="1800" alt="Collie workspace in dark mode showing a resolved decision receipt with 1px Collie reply summary alongside a floating thread drawer" data-i18n-alt="f1_alt" loading="lazy">
+          <img class="only-light" src="img/search-light.png" width="2880" height="1800" alt="Collie single main chat with Cmd+K personal timeline directory showing recent messages, topic badges, and All, Mine, Topics tabs" data-i18n-alt="f1_alt" loading="lazy">
+          <img class="only-dark" src="img/search-dark.png" width="2880" height="1800" alt="Collie single main chat in dark mode with Cmd+K personal timeline directory" data-i18n-alt="f1_alt" loading="lazy">
         </div>
       </div>
 
-      <!-- Spotlight 2: Search Personal Timeline Directory -->
-      <div class="feature flip reveal">
+      <!-- Spotlight 2: Side-by-Side Worker Drawer & Multi-Engine Routing -->
+      <div class="spotlight flip reveal">
         <div class="text">
-          <p class="kicker" data-i18n="f2_kicker">Personal Timeline Directory · Cmd+K</p>
-          <h3 data-i18n="f2_h3">Open Search to see everything you asked—zero typing required</h3>
-          <p data-i18n="f2_p">Long-running chats get hard to navigate when you only remember what you asked two days ago. Collie turns Cmd+K into a personal table of contents.</p>
+          <p class="kicker" data-i18n="f2_kicker">Multi-Engine · Parallel Workers</p>
+          <h3 data-i18n="f2_h3">Hot-switch engines and inspect any worker side by side</h3>
+          <p data-i18n="f2_p">Keep your strongest coding engines running in parallel across machines while inspecting structured transcripts, file diffs, and live terminals beside main chat.</p>
           <ul>
-            <li data-i18n="f2_li1">Empty search opens directly into “My recent messages” with 1-line summaries, quiet 1px topic badges, timestamps, and scroll pagination across full SQLite history</li>
-            <li data-i18n="f2_li2">Switch cleanly across monochrome All / Mine / Topics tabs—or launch topic-scoped search right from Notes or a Thread Drawer</li>
-            <li data-i18n="f2_li3">Click or press Enter to jump directly to the turn with one-click jump-return back to where you were reading</li>
+            <li data-i18n="f2_li1">Switch Router or Worker models cleanly across 7 built-in CLIs and local ACP/TUI plugins, backed by 5-class failure observability and auditable cold-switch fallback</li>
+            <li data-i18n="f2_li2">Jump across active jobs from the parallel worker switcher or source-report shortcuts; toggle into a live xterm.js terminal with one click</li>
+            <li data-i18n="f2_li3">Auto-discovers existing iTerm, VS Code, tmux, SSH, and desktop agent sessions for live viewing and one-click herdr takeover</li>
           </ul>
         </div>
         <div class="shot">
-          <img class="only-light" src="img/search-light.png" width="2880" height="1800" alt="Collie Cmd+K search palette opened in empty state showing My recent messages timeline directory with 1px topic badges and All, Mine, Topics tabs" data-i18n-alt="f2_alt" loading="lazy">
-          <img class="only-dark" src="img/search-dark.png" width="2880" height="1800" alt="Collie Cmd+K search palette in dark mode showing My recent messages timeline directory and All, Mine, Topics tabs" data-i18n-alt="f2_alt" loading="lazy">
+          <img class="only-light" src="img/agent-light.png" width="2880" height="1800" alt="Side-by-side Worker Drawer open beside main chat showing structured reasoning, diffs, and live test output" data-i18n-alt="f2_alt" loading="lazy">
+          <img class="only-dark" src="img/agent-dark.png" width="2880" height="1800" alt="Side-by-side Worker Drawer in dark mode showing structured reasoning, diffs, and live test output" data-i18n-alt="f2_alt" loading="lazy">
         </div>
       </div>
 
-      <!-- Spotlight 3: Collie's Pals 1-on-1 View -->
-      <div class="feature reveal">
+      <!-- Spotlight 3: IM Channels, Pals & Declarative Plugins -->
+      <div class="spotlight reveal">
         <div class="text">
-          <p class="kicker" data-i18n="f3_kicker">Collie's Pals · Peer-to-Peer</p>
-          <h3 data-i18n="f3_h3">Let trusted Collies coordinate—with a pure 1-on-1 view</h3>
-          <p data-i18n="f3_p">Share a permanent Collie Card over LAN or Tailscale to connect private hubs directly with zero third-party relay. Your Collie handles cross-person lookups, deploy FYIs, and handoffs while keeping you in charge.</p>
+          <p class="kicker" data-i18n="f3_kicker">IM Channels · Pals · Local Plugins</p>
+          <h3 data-i18n="f3_h3">Events reach Collie first—under explicit security boundaries</h3>
+          <p data-i18n="f3_p">Enable only the channels you want, or lock the deployment to strictly local mode with COLLIE_LOCAL_ONLY=1. Every external send passes through the unified DLP and approval bus.</p>
           <ul>
-            <li data-i18n="f3_li1">Inspect pure 1-on-1 correspondence with any pal—filter main chat or compose a new message in one click</li>
-            <li data-i18n="f3_li2">Three explicit safety tiers: notify (note-only), advise (read-only research &amp; draft), and propose (read-only plan)</li>
-            <li data-i18n="f3_li3">Every pairing approval, outbound send, note update, or local action waits for explicit human confirmation</li>
+            <li data-i18n="f3_li1">Built-in Feishu / Lark WebSocket (default pairing code), Telegram Bot, personal WeChat ClawBot QR onboarding, and GitHub PR/CI tracking with channel-affinity replies</li>
+            <li data-i18n="f3_li2">Collie's Pals and Pal Circles connect trusted private Hubs directly over LAN or Tailscale—pure 1-on-1 views, batch approval, and zero third-party cloud relay</li>
+            <li data-i18n="f3_li3">Local plugins (~/.collie/plugins/) mount read-only message_actions badges and anchored detail panels over loopback proxy with zero script injection</li>
           </ul>
         </div>
         <div class="shot">
-          <img class="only-light" src="img/pals-light.png" width="2880" height="1800" alt="Collie's Pals pure 1-on-1 correspondence dialog between Alex's Collie and Sam's Collie with one-click search and send actions" data-i18n-alt="f3_alt" loading="lazy">
-          <img class="only-dark" src="img/pals-dark.png" width="2880" height="1800" alt="Collie's Pals 1-on-1 correspondence view in dark mode" data-i18n-alt="f3_alt" loading="lazy">
+          <img class="only-light" src="img/integrations-light.png" width="2880" height="1800" alt="Collie Integrations view showing Collie's Pals, IM channels, GitHub PR/CI tracking, and Local Plugins" data-i18n-alt="f3_alt" loading="lazy">
+          <img class="only-dark" src="img/integrations-dark.png" width="2880" height="1800" alt="Collie Integrations view in dark mode showing Collie's Pals, IM channels, GitHub, and Local Plugins" data-i18n-alt="f3_alt" loading="lazy">
         </div>
       </div>
 
-      <!-- Spotlight 4: Integrations & Declarative Local Plugins -->
-      <div class="feature flip reveal">
+      <!-- Spotlight 4: Dream Memory, Handover & Cmd+K Timeline -->
+      <div class="spotlight flip reveal">
         <div class="text">
-          <p class="kicker" data-i18n="f4_kicker">Integrations · Local Plugins &amp; Memory</p>
-          <h3 data-i18n="f4_h3">Events find Collie first—and local plugins stay native</h3>
-          <p data-i18n="f4_p">Wire in GitHub, Feishu / Lark, custom Git forges, and local service plugins. Collie investigates in the background, surfaces read-only plugin details right in chat, and tidies long-term memory overnight.</p>
+          <p class="kicker" data-i18n="f4_kicker">Dream Memory · Handover · Cmd+K</p>
+          <h3 data-i18n="f4_h3">Long sessions rotate cleanly and memories stay tidy</h3>
+          <p data-i18n="f4_p">When a session nears context limits or sits idle, Collie hands over structured decisions automatically and consolidates standing rules overnight.</p>
           <ul>
-            <li data-i18n="f4_li1">GitHub tracks PR reviews, @mentions, and CI failures; zero-public-IP Feishu / Lark WebSocket delivers two-way decision cards with attached images and inline replies</li>
-            <li data-i18n="f4_li2">Declarative local plugins (~/.collie/plugins/) expose read-only message_actions badges and anchored plain-text detail panels over the authenticated loopback proxy—ID-only requests, zero script injection</li>
-            <li data-i18n="f4_li3">Opt-in silent safe auto-updates for compatible plugins plus nightly silent memory consolidation (“dream”) with ZIP export/import</li>
+            <li data-i18n="f4_li1">Session Handover v2 captures Decided &gt; Open &gt; Active deltas directly, keeping prompt caches warm and long-running work uninterrupted</li>
+            <li data-i18n="f4_li2">Nightly silent Dream maintains ~/.collie/router/memory/ with skill-evolution proposals, protected by hidden local Git snapshots and instructions tamper guards</li>
+            <li data-i18n="f4_li3">Press Cmd+K on an empty query for your personal timeline directory (All / Mine / Topics), or snapshot the entire Hub with collie backup / restore</li>
           </ul>
         </div>
         <div class="shot">
-          <img class="only-light" src="img/integrations-light.png" width="2880" height="1800" alt="Collie Automation Integrations view showing Collie's Pals, Feishu/Lark WebSocket, GitHub PR/CI tracking, and Local Plugins with safe auto-update" data-i18n-alt="f4_alt" loading="lazy">
-          <img class="only-dark" src="img/integrations-dark.png" width="2880" height="1800" alt="Collie Automation Integrations view in dark mode" data-i18n-alt="f4_alt" loading="lazy">
+          <img class="only-light" src="img/memory-light.png" width="2880" height="1800" alt="Collie Memory and Nightly Dream panel showing loaded memory budget, goals, active tasks, and standing instructions" data-i18n-alt="f4_alt" loading="lazy">
+          <img class="only-dark" src="img/memory-dark.png" width="2880" height="1800" alt="Collie Memory and Nightly Dream panel in dark mode" data-i18n-alt="f4_alt" loading="lazy">
         </div>
       </div>
 
-      <!-- Spotlight 5: Mobile PWA & Multi-Hub Quick Switcher -->
-      <div class="feature reveal">
+      <!-- Spotlight 5: Mobile PWA & Multi-Hub -->
+      <div class="spotlight reveal">
         <div class="text">
-          <p class="kicker" data-i18n="f5_kicker">Pure Web PWA · Multi-Hub Switcher</p>
-          <h3 data-i18n="f5_h3">Leave your laptop behind—phone and desktop are 1:1</h3>
-          <p data-i18n="f5_p">Collie is one pure Web UI (Add to Home Screen as a PWA), not a watered-down remote. Read 1px external quote strips, tap 2–4 decision buttons, open bottom-sheet thread drawers, or switch hubs one-handed.</p>
+          <p class="kicker" data-i18n="f5_kicker">Pure Web PWA · Multi-Hub</p>
+          <h3 data-i18n="f5_h3">Full parity on phone—switch isolated Hubs one-handed</h3>
+          <p data-i18n="f5_p">Add Collie to your home screen for a native-feeling Liquid Glass PWA. Review Today items, pick options, or jump into a worker drawer away from your desk.</p>
           <ul>
-            <li data-i18n="f5_li1">Full mobile parity: inline # cites, structured external quotes, one-tap decisions, and bottom-sheet Notes &amp; Thread Drawers with synced cross-device unread markers</li>
-            <li data-i18n="f5_li2">Quick Hub Switcher links hubs across isolated networks (office devbox, cloud VM, home Mac mini) with bidirectional registration and dynamic per-hub PWA names</li>
+            <li data-i18n="f5_li1">3-island mobile topbar with live worker counter pill, Today | Main segmented switcher, and solid 100dvh secondary pages with edge-swipe back</li>
+            <li data-i18n="f5_li2">Hardened iOS Standalone resume suspends shared SSE and Web Locks cleanly in background to prevent blank-screen deadlocks</li>
+            <li data-i18n="f5_li3">Multi-Hub Quick Switcher links hubs across separate networks with bidirectional registration and distinct per-hub PWA manifests</li>
           </ul>
         </div>
         <div class="duo">
           <div class="phone-card">
-            <img class="only-light" src="img/phone-decision-light.png" width="780" height="1688" alt="Mobile Collie PWA showing 1px external quote strip, inline citation badge, and one-tap decision buttons" data-i18n-alt="phone_decision_alt" loading="lazy">
-            <img class="only-dark" src="img/phone-decision-dark.png" width="780" height="1688" alt="Mobile Collie PWA in dark mode showing 1px external quote strip, inline citation badge, and one-tap decision buttons" data-i18n-alt="phone_decision_alt" loading="lazy">
+            <img class="only-light" src="img/phone-decision-light.png" width="780" height="1688" alt="Mobile Collie PWA showing external quote strip, inline citation pill, and one-tap decision buttons" data-i18n-alt="phone_decision_alt" loading="lazy">
+            <img class="only-dark" src="img/phone-decision-dark.png" width="780" height="1688" alt="Mobile Collie PWA in dark mode showing external quote strip, inline citation pill, and one-tap decision buttons" data-i18n-alt="phone_decision_alt" loading="lazy">
           </div>
           <div class="phone-card">
-            <img class="only-light" src="img/phone-thread-light.png" width="780" height="1688" alt="Mobile Collie bottom-sheet thread drawer for Orders pagination with linked worker status pill" data-i18n-alt="phone_thread_alt" loading="lazy">
-            <img class="only-dark" src="img/phone-thread-dark.png" width="780" height="1688" alt="Mobile Collie bottom-sheet thread drawer in dark mode" data-i18n-alt="phone_thread_alt" loading="lazy">
+            <img class="only-light" src="img/phone-thread-light.png" width="780" height="1688" alt="Mobile Collie topic view with branch replies and linked worker pill" data-i18n-alt="phone_thread_alt" loading="lazy">
+            <img class="only-dark" src="img/phone-thread-dark.png" width="780" height="1688" alt="Mobile Collie topic view in dark mode" data-i18n-alt="phone_thread_alt" loading="lazy">
           </div>
         </div>
       </div>
-
-      <!-- Spotlight 6: Side-by-Side Worker Drawer & Existing Session Takeover -->
-      <div class="feature flip reveal">
-        <div class="text">
-          <p class="kicker" data-i18n="f6_kicker">Side-by-Side Workers · Session Takeover</p>
-          <h3 data-i18n="f6_h3">Inspect any agent without leaving chat—or take over existing ones</h3>
-          <p data-i18n="f6_p">Skip juggling terminals and separate agent desktop apps. Click any running worker to inspect its reasoning, edits, and live screen right beside your main conversation.</p>
-          <ul>
-            <li data-i18n="f6_li1">Parses native JSONL transcripts into structured thoughts, file reads, and diffs, with live xterm.js terminal (including wrapped URL reconstruction and tap cards for prompts) one click away</li>
-            <li data-i18n="f6_li2">Auto-discovers sessions already running in iTerm, VS Code, tmux, SSH, or desktop apps for live viewing and one-click takeover via herdr</li>
-          </ul>
-        </div>
-        <div class="shot">
-          <img class="only-light" src="img/agent-light.png" width="2880" height="1800" alt="Collie workspace with side-by-side Worker Drawer open on orders-flaky showing structured reasoning, file diffs, and live race test output" data-i18n-alt="f6_alt" loading="lazy">
-          <img class="only-dark" src="img/agent-dark.png" width="2880" height="1800" alt="Collie workspace in dark mode with side-by-side Worker Drawer open on orders-flaky" data-i18n-alt="f6_alt" loading="lazy">
-        </div>
-      </div>
     </div>
   </section>
 
+  <!-- Section 4: Architecture & Security Bus + Inline SVG #2 -->
   <section id="arch">
     <div class="wrap">
-      <div class="center reveal">
-        <p class="kicker" data-i18n="arch_kicker">Architecture</p>
-        <h2 data-i18n="arch_h2">One always-on hub, every machine dials in</h2>
-        <p class="sub" data-i18n-html="arch_sub">Run one hub on an always-on machine. Other computers run <code>collie node</code> to dial out over multiplexed <code>yamux</code> tunnels—no open ports, no SSH. Agents live inside <a href="https://herdr.dev">herdr</a>, so closing your browser never stops them.</p>
+      <div class="sec-head center reveal">
+        <p class="kicker" data-i18n="arch_kicker">Architecture &amp; Security</p>
+        <h2 data-i18n="arch_h2">Local-first core, auditable routing, fail-closed approvals</h2>
+        <p class="sub" data-i18n-html="arch_sub">Run one <code>collie hub</code> on an always-on machine while other computers dial out via <code>yamux</code>. Agents live inside <a href="https://herdr.dev">herdr</a>, third-party cloud channels stay opt-in, and every outbound action passes unified DLP and session-bound confirmation.</p>
       </div>
-      <div class="arch reveal">
-        <div class="lang-only-en">
-          <img class="only-light" src="img/architecture-en-light.svg" width="1000" height="656" alt="Collie v0.4.14 architecture: clients, integrations, local plugins, multi-hub switcher, and Collie's Pals connect to the single-binary hub running the Workspace UI, Super Agent Core, and herdr runtime, with remote machines dialing in over outbound yamux tunnels" data-i18n-alt="arch_alt" loading="lazy">
-          <img class="only-dark" src="img/architecture-en-dark.svg" width="1000" height="656" alt="Collie v0.4.14 architecture diagram in dark mode" data-i18n-alt="arch_alt" loading="lazy">
-        </div>
-        <div class="lang-only-zh">
-          <img class="only-light" src="img/architecture-light.svg" width="1000" height="656" alt="Collie v0.4.14 架构图：客户端、外部集成与本地插件、多 Hub 快切与好狗友 Pals 连接单二进制 Hub（内置协作工作台、Super Agent 核心与 herdr 运行时），其余电脑通过出站 yamux 隧道连入" data-i18n-alt="arch_alt" loading="lazy">
-          <img class="only-dark" src="img/architecture-dark.svg" width="1000" height="656" alt="Collie v0.4.14 深色架构图" data-i18n-alt="arch_alt" loading="lazy">
-        </div>
+
+      <!-- Inline Script-Free Mechanism SVG #2: Multi-Engine Routing & Security Approval Bus -->
+      <div class="diagram-shell reveal">
+        <!-- English Diagram 2 -->
+        <svg class="diagram-svg lang-only-en" viewBox="0 0 1040 500" width="1040" height="500" role="img" aria-label="Collie architecture and security bus: comparing local-first core with opt-in external channels, and detailing the 3-stage closed loop across multi-engine routing, unified outbound DLP, and session-bound approvals">
+          <defs>
+            <marker id="d2-arr-en" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+              <path d="M1,1.5 L9,5 L1,8.5 z" fill="var(--svg-fg-3)"/>
+            </marker>
+            <marker id="d2-arr-green-en" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+              <path d="M1,1.5 L9,5 L1,8.5 z" fill="var(--sem-green-line)"/>
+            </marker>
+          </defs>
+          <rect x="1" y="1" width="1038" height="498" rx="16" fill="var(--svg-surface)" stroke="var(--svg-line)" stroke-width="1"/>
+          <!-- Header -->
+          <text x="28" y="34" font-size="15" font-weight="650" fill="var(--svg-fg)">Multi-Engine Routing &amp; Security Approval Bus</text>
+          <text x="1012" y="34" font-size="12" fill="var(--svg-fg-3)" text-anchor="end">Local-first core · Unified DLP · Session-bound anti-replay</text>
+          <line x1="28" y1="54" x2="1012" y2="54" stroke="var(--svg-line)" stroke-width="1"/>
+
+          <!-- Upper Zone: Trust Boundary Comparison -->
+          <rect x="28" y="72" width="466" height="132" rx="12" fill="var(--sem-blue-bg)" stroke="var(--sem-blue-stroke)" stroke-width="1"/>
+          <rect x="46" y="88" width="122" height="22" rx="11" fill="var(--sem-blue-pill)"/>
+          <text x="107" y="103" font-size="11" font-weight="600" fill="var(--sem-blue-fg)" text-anchor="middle">Local-First Core</text>
+          <text x="180" y="103" font-size="13" font-weight="620" fill="var(--svg-fg)">Zero telemetry · Zero cloud relay</text>
+          <text x="46" y="135" font-size="12.5" fill="var(--svg-fg-2)">• Single Go binary + SQLite WAL + persistent herdr panes</text>
+          <text x="46" y="159" font-size="12.5" fill="var(--svg-fg-2)">• Remote nodes dial outbound over yamux (IPv4 &amp; IPv6)</text>
+          <text x="46" y="183" font-size="12.5" fill="var(--svg-fg-2)">• Direct P2P Pals &amp; Circles; enforce COLLIE_LOCAL_ONLY=1</text>
+
+          <circle cx="520" cy="138" r="14" fill="var(--svg-card)" stroke="var(--svg-line-2)" stroke-width="1"/>
+          <path d="M514 135.5h12M523 133l3 2.5-3 2.5M526 140.5h-12M517 138l-3 2.5 3 2.5" fill="none" stroke="var(--svg-fg-2)" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+
+          <rect x="546" y="72" width="466" height="132" rx="12" fill="var(--sem-amber-bg)" stroke="var(--sem-amber-stroke)" stroke-width="1"/>
+          <rect x="564" y="88" width="122" height="22" rx="11" fill="var(--sem-amber-pill)"/>
+          <text x="625" y="103" font-size="11" font-weight="600" fill="var(--sem-amber-fg)" text-anchor="middle">Opt-In Channels</text>
+          <text x="698" y="103" font-size="13" font-weight="620" fill="var(--svg-fg)">Off by default · Fail-closed</text>
+          <text x="564" y="135" font-size="12.5" fill="var(--svg-fg-2)">• Feishu WS (pairing code), Telegram Bot &amp; WeChat ClawBot</text>
+          <text x="564" y="159" font-size="12.5" fill="var(--svg-fg-2)">• GitHub &amp; pluggable Git forges with affinity routing</text>
+          <text x="564" y="183" font-size="12.5" fill="var(--svg-fg-2)">• Loopback local plugins: ID-only actions, zero scripts</text>
+
+          <!-- Divider -->
+          <line x1="28" y1="224" x2="1012" y2="224" stroke="var(--svg-line)" stroke-width="1"/>
+          <rect x="404" y="213" width="232" height="22" rx="11" fill="var(--svg-surface)"/>
+          <text x="520" y="228" font-size="11.5" font-weight="600" fill="var(--svg-fg-3)" text-anchor="middle">Routing · DLP · Approval Closed Loop</text>
+
+          <!-- Lower Zone: 3-Stage Security & Routing Loop -->
+          <rect x="28" y="248" width="296" height="150" rx="12" fill="var(--sem-blue-bg)" stroke="var(--sem-blue-stroke)" stroke-width="1"/>
+          <rect x="46" y="264" width="94" height="21" rx="10.5" fill="var(--sem-blue-pill)"/>
+          <text x="93" y="278.5" font-size="11" font-weight="620" fill="var(--sem-blue-fg)" text-anchor="middle">01 Hot Route</text>
+          <text x="46" y="308" font-size="14" font-weight="640" fill="var(--svg-fg)">Hot-Switch &amp; Cold Fallback</text>
+          <text x="46" y="332" font-size="12" fill="var(--svg-fg-2)">7 CLIs + ACP/TUI with concurrency caps</text>
+          <text x="46" y="353" font-size="12" fill="var(--svg-fg-2)">5 failure classes (rate / quota / refusal / cut)</text>
+          <text x="46" y="374" font-size="12" fill="var(--svg-fg-2)">Slow-init TUI guard &amp; auditable cold-switch</text>
+
+          <rect x="372" y="248" width="296" height="150" rx="12" fill="var(--sem-rose-bg)" stroke="var(--sem-rose-stroke)" stroke-width="1"/>
+          <rect x="390" y="264" width="92" height="21" rx="10.5" fill="var(--sem-rose-pill)"/>
+          <text x="436" y="278.5" font-size="11" font-weight="620" fill="var(--sem-rose-fg)" text-anchor="middle">02 DLP Gate</text>
+          <text x="390" y="308" font-size="14" font-weight="640" fill="var(--svg-fg)">Unified Outbound DLP Bus</text>
+          <text x="390" y="332" font-size="12" fill="var(--svg-fg-2)">Scans IM, forge, webhook &amp; peer outbound</text>
+          <text x="390" y="353" font-size="12" fill="var(--svg-fg-2)">Blocks local secrets, tokens &amp; private keys</text>
+          <text x="390" y="374" font-size="12" fill="var(--svg-fg-2)">Tightens URL query DLP; zero secret logs</text>
+
+          <rect x="716" y="248" width="296" height="150" rx="12" fill="var(--sem-green-bg)" stroke="var(--sem-green-stroke)" stroke-width="1"/>
+          <rect x="734" y="264" width="94" height="21" rx="10.5" fill="var(--sem-green-pill)"/>
+          <text x="781" y="278.5" font-size="11" font-weight="620" fill="var(--sem-green-fg)" text-anchor="middle">03 Approve</text>
+          <text x="734" y="308" font-size="14" font-weight="640" fill="var(--svg-fg)">Session Approval &amp; Backup</text>
+          <text x="734" y="332" font-size="12" fill="var(--svg-fg-2)">Two-phase lease + session/pane anti-replay</text>
+          <text x="734" y="353" font-size="12" fill="var(--svg-fg-2)">Same-channel card callback (no blind picks)</text>
+          <text x="734" y="374" font-size="12" fill="var(--svg-fg-2)">Git memory snapshots &amp; SHA-256 backup</text>
+
+          <!-- Smooth Cubic Bezier Connections -->
+          <path d="M 324 323 C 338 314, 356 314, 369 323" fill="none" stroke="var(--svg-fg-3)" stroke-width="1.4" marker-end="url(#d2-arr-en)"/>
+          <text x="347" y="307" class="d-mono" font-size="10.5" fill="var(--svg-fg-3)" text-anchor="middle">check</text>
+
+          <path d="M 668 323 C 682 314, 700 314, 713 323" fill="none" stroke="var(--svg-fg-3)" stroke-width="1.4" marker-end="url(#d2-arr-en)"/>
+          <text x="691" y="307" class="d-mono" font-size="10.5" fill="var(--svg-fg-3)" text-anchor="middle">lease</text>
+
+          <!-- Return feedback Bezier loop -->
+          <path d="M 864 398 C 864 438, 790 438, 520 438 C 250 438, 176 438, 176 401" fill="none" stroke="var(--sem-green-line)" stroke-width="1.45" stroke-dasharray="5 4" marker-end="url(#d2-arr-green-en)"/>
+          <rect x="304" y="425" width="432" height="24" rx="12" fill="var(--sem-green-bg)" stroke="var(--sem-green-stroke)" stroke-width="1"/>
+          <text x="520" y="441" font-size="11.2" font-weight="550" fill="var(--sem-green-fg)" text-anchor="middle">Consume token only on explicit human confirmation · Handover next turn</text>
+
+          <!-- Bottom Bracketed Dimension Annotation -->
+          <text x="520" y="481" class="d-mono" font-size="11.2" fill="var(--svg-fg-3)" text-anchor="middle">[ Engines: Hot/Cold Routing  ·  Outbound: Unified DLP Bus  ·  Trust: Session Approvals &amp; Verified Backup ]</text>
+        </svg>
+
+        <!-- Chinese Diagram 2 -->
+        <svg class="diagram-svg lang-only-zh" viewBox="0 0 1040 500" width="1040" height="500" role="img" aria-label="Collie 多引擎热路由与安全审批总线闭环：上半区区分本地优先核心层与默认关闭的可选外部接入层，下半区呈现引擎热切与分级冷切、统一出站 DLP 防泄漏与会话绑定审批备份三段闭环">
+          <defs>
+            <marker id="d2-arr-zh" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+              <path d="M1,1.5 L9,5 L1,8.5 z" fill="var(--svg-fg-3)"/>
+            </marker>
+            <marker id="d2-arr-green-zh" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+              <path d="M1,1.5 L9,5 L1,8.5 z" fill="var(--sem-green-line)"/>
+            </marker>
+          </defs>
+          <rect x="1" y="1" width="1038" height="498" rx="16" fill="var(--svg-surface)" stroke="var(--svg-line)" stroke-width="1"/>
+          <!-- Header -->
+          <text x="28" y="34" font-size="15" font-weight="650" fill="var(--svg-fg)">多引擎热路由与安全审批总线</text>
+          <text x="1012" y="34" font-size="12" fill="var(--svg-fg-3)" text-anchor="end">本地优先边界 · 统一出站 DLP · 会话绑定防重放</text>
+          <line x1="28" y1="54" x2="1012" y2="54" stroke="var(--svg-line)" stroke-width="1"/>
+
+          <!-- Upper Zone: Trust Boundary Comparison -->
+          <rect x="28" y="72" width="466" height="132" rx="12" fill="var(--sem-blue-bg)" stroke="var(--sem-blue-stroke)" stroke-width="1"/>
+          <rect x="46" y="88" width="116" height="22" rx="11" fill="var(--sem-blue-pill)"/>
+          <text x="104" y="103" font-size="11" font-weight="600" fill="var(--sem-blue-fg)" text-anchor="middle">本地优先核心层</text>
+          <text x="174" y="103" font-size="13" font-weight="620" fill="var(--svg-fg)">零遥测 · 零第三方云中转</text>
+          <text x="46" y="135" font-size="12.5" fill="var(--svg-fg-2)">• 单 Go 二进制 + SQLite WAL + herdr 常驻运行窗格</text>
+          <text x="46" y="159" font-size="12.5" fill="var(--svg-fg-2)">• 远端节点经出站 yamux 隧道直连，支持 IPv4 / 纯 IPv6</text>
+          <text x="46" y="183" font-size="12.5" fill="var(--svg-fg-2)">• 好狗友 &amp; 狗友圈直连，可设 COLLIE_LOCAL_ONLY=1</text>
+
+          <circle cx="520" cy="138" r="14" fill="var(--svg-card)" stroke="var(--svg-line-2)" stroke-width="1"/>
+          <path d="M514 135.5h12M523 133l3 2.5-3 2.5M526 140.5h-12M517 138l-3 2.5 3 2.5" fill="none" stroke="var(--svg-fg-2)" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+
+          <rect x="546" y="72" width="466" height="132" rx="12" fill="var(--sem-amber-bg)" stroke="var(--sem-amber-stroke)" stroke-width="1"/>
+          <rect x="564" y="88" width="116" height="22" rx="11" fill="var(--sem-amber-pill)"/>
+          <text x="622" y="103" font-size="11" font-weight="600" fill="var(--sem-amber-fg)" text-anchor="middle">可选外部接入层</text>
+          <text x="692" y="103" font-size="13" font-weight="620" fill="var(--svg-fg)">默认关闭 · 失败关闭白名单</text>
+          <text x="564" y="135" font-size="12.5" fill="var(--svg-fg-2)">• 飞书零公网 WS（默认配对码）、Telegram、个人微信</text>
+          <text x="564" y="159" font-size="12.5" fill="var(--svg-fg-2)">• GitHub 与自定义 CLI 托管源，按来路渠道亲和回传</text>
+          <text x="564" y="183" font-size="12.5" fill="var(--svg-fg-2)">• ~/.collie/plugins/ 回环代理，消息动作仅传 ID 零脚本</text>
+
+          <!-- Divider -->
+          <line x1="28" y1="224" x2="1012" y2="224" stroke="var(--svg-line)" stroke-width="1"/>
+          <rect x="404" y="213" width="232" height="22" rx="11" fill="var(--svg-surface)"/>
+          <text x="520" y="228" font-size="11.5" font-weight="600" fill="var(--svg-fg-3)" text-anchor="middle">热路由 · 出站 DLP · 审批闭环</text>
+
+          <!-- Lower Zone: 3-Stage Security & Routing Loop -->
+          <rect x="28" y="248" width="296" height="150" rx="12" fill="var(--sem-blue-bg)" stroke="var(--sem-blue-stroke)" stroke-width="1"/>
+          <rect x="46" y="264" width="94" height="21" rx="10.5" fill="var(--sem-blue-pill)"/>
+          <text x="93" y="278.5" font-size="11" font-weight="620" fill="var(--sem-blue-fg)" text-anchor="middle">01 引擎热路由</text>
+          <text x="46" y="308" font-size="14" font-weight="640" fill="var(--svg-fg)">无缝切引擎与分级冷切</text>
+          <text x="46" y="332" font-size="12" fill="var(--svg-fg-2)">7 种 CLI + ACP/TUI 按引擎并发上限</text>
+          <text x="46" y="353" font-size="12" fill="var(--svg-fg-2)">5 类故障分级（限流/过载/额度/拒答/断流）</text>
+          <text x="46" y="374" font-size="12" fill="var(--svg-fg-2)">慢启动 TUI 护栏 + 防抖可审计冷切换</text>
+
+          <rect x="372" y="248" width="296" height="150" rx="12" fill="var(--sem-rose-bg)" stroke="var(--sem-rose-stroke)" stroke-width="1"/>
+          <rect x="390" y="264" width="90" height="21" rx="10.5" fill="var(--sem-rose-pill)"/>
+          <text x="435" y="278.5" font-size="11" font-weight="620" fill="var(--sem-rose-fg)" text-anchor="middle">02 出站守门</text>
+          <text x="390" y="308" font-size="14" font-weight="640" fill="var(--svg-fg)">统一出站 DLP 防泄漏总线</text>
+          <text x="390" y="332" font-size="12" fill="var(--svg-fg-2)">统一扫描 IM、评论、Webhook、狗友出站</text>
+          <text x="390" y="353" font-size="12" fill="var(--svg-fg-2)">阻断本地密钥、Hub 令牌、私钥与凭据</text>
+          <text x="390" y="374" font-size="12" fill="var(--svg-fg-2)">收紧 URL 参数脱敏，绝不记录明文密钥</text>
+
+          <rect x="716" y="248" width="296" height="150" rx="12" fill="var(--sem-green-bg)" stroke="var(--sem-green-stroke)" stroke-width="1"/>
+          <rect x="734" y="264" width="90" height="21" rx="10.5" fill="var(--sem-green-pill)"/>
+          <text x="779" y="278.5" font-size="11" font-weight="620" fill="var(--sem-green-fg)" text-anchor="middle">03 审批落盘</text>
+          <text x="734" y="308" font-size="14" font-weight="640" fill="var(--svg-fg)">会话绑定审批与备份恢复</text>
+          <text x="734" y="332" font-size="12" fill="var(--svg-fg-2)">两阶段租约 + 会话/窗格绑定防重放</text>
+          <text x="734" y="353" font-size="12" fill="var(--svg-fg-2)">同渠道卡片回调确认，关闭跨渠道盲审</text>
+          <text x="734" y="374" font-size="12" fill="var(--svg-fg-2)">隐藏 Git 记忆快照 + SHA-256 校验备份</text>
+
+          <!-- Smooth Cubic Bezier Connections -->
+          <path d="M 324 323 C 338 314, 356 314, 369 323" fill="none" stroke="var(--svg-fg-3)" stroke-width="1.4" marker-end="url(#d2-arr-zh)"/>
+          <text x="347" y="307" class="d-mono" font-size="10.5" fill="var(--svg-fg-3)" text-anchor="middle">check</text>
+
+          <path d="M 668 323 C 682 314, 700 314, 713 323" fill="none" stroke="var(--svg-fg-3)" stroke-width="1.4" marker-end="url(#d2-arr-zh)"/>
+          <text x="691" y="307" class="d-mono" font-size="10.5" fill="var(--svg-fg-3)" text-anchor="middle">lease</text>
+
+          <!-- Return feedback Bezier loop -->
+          <path d="M 864 398 C 864 438, 790 438, 520 438 C 250 438, 176 438, 176 401" fill="none" stroke="var(--sem-green-line)" stroke-width="1.45" stroke-dasharray="5 4" marker-end="url(#d2-arr-green-zh)"/>
+          <rect x="318" y="425" width="404" height="24" rx="12" fill="var(--sem-green-bg)" stroke="var(--sem-green-stroke)" stroke-width="1"/>
+          <text x="520" y="441" font-size="11.2" font-weight="550" fill="var(--sem-green-fg)" text-anchor="middle">仅在人工显式确认后消费令牌并写回状态，安全交接至下一轮</text>
+
+          <!-- Bottom Bracketed Dimension Annotation -->
+          <text x="520" y="481" class="d-mono" font-size="11.2" fill="var(--svg-fg-3)" text-anchor="middle">[ 引擎层: 热切与可审计冷切  ·  出站层: 统一 DLP 策略总线  ·  信任层: 会话绑定审批与校验恢复 ]</text>
+        </svg>
       </div>
+
       <div class="facts reveal">
-        <div><b data-i18n="fact1_t">Single Go binary</b><span data-i18n="fact1_d">SQLite, xterm.js, offline KaTeX, and embedded Web UI—zero external CDN</span></div>
-        <div><b data-i18n="fact2_t">Zero-port outbound tunnels</b><span data-i18n="fact2_d">Multiplexed yamux over IPv4 &amp; pure IPv6 with automatic reconnect</span></div>
-        <div><b data-i18n="fact3_t">Multi-Hub &amp; Pals</b><span data-i18n="fact3_d">Quick Hub Switcher across isolated networks plus zero-relay peer-to-peer Pals</span></div>
-        <div><b data-i18n="fact4_t">Rolling fleet updates</b><span data-i18n="fact4_d">One click or collie update --all upgrades nodes first, then the hub—agents stay untouched</span></div>
+        <div><b data-i18n="fact1_t">Single Go binary</b><span data-i18n="fact1_d">SQLite WAL, xterm.js, offline KaTeX, and embedded Web UI—zero external CDN</span></div>
+        <div><b data-i18n="fact2_t">Zero-port outbound mesh</b><span data-i18n="fact2_d">Multiplexed yamux over IPv4 &amp; pure IPv6 with automatic reconnect</span></div>
+        <div><b data-i18n="fact3_t">Strict local boundary</b><span data-i18n="fact3_d">Zero telemetry, zero cloud relay, and COLLIE_LOCAL_ONLY=1 enforcement</span></div>
+        <div><b data-i18n="fact4_t">Rolling updates &amp; backup</b><span data-i18n="fact4_d">collie update --all plus SHA-256 verified collie backup / restore</span></div>
       </div>
     </div>
   </section>
 
+  <!-- Section 5: 30s Quick Start -->
   <section id="install">
-    <div class="wrap narrow center">
-      <p class="kicker reveal" data-i18n="inst_kicker">Quick Start</p>
-      <h2 class="reveal" data-i18n="inst_h2">Up and running in 30 seconds</h2>
-      <p class="sub reveal" data-i18n="inst_sub">macOS, Linux (amd64 / arm64), and Windows via WSL2 (Ubuntu / Debian). Verifies SHA-256 checksums, installs herdr if missing, registers launchd or systemd --user, and prints a QR code ready to scan.</p>
+    <div class="wrap narrow">
+      <div class="sec-head center reveal">
+        <p class="kicker" data-i18n="inst_kicker">Quick Start</p>
+        <h2 data-i18n="inst_h2">Up and running in 30 seconds</h2>
+        <p class="sub" data-i18n="inst_sub">macOS, Linux (amd64 / arm64), and Windows via WSL2. Verifies SHA-256 checksums, installs herdr if missing, registers launchd or systemd --user, and prints a pairing QR code.</p>
+      </div>
+
       <div class="install reveal">
-        <div class="tabs" role="tablist" aria-label="Installation modes" data-i18n-aria="tabs_label">
-          <button type="button" role="tab" id="tab-hub" aria-selected="true" data-tab="hub" data-i18n="tab_hub">Start hub</button>
+        <div class="tabs" role="tablist" focusgroup="tablist nomemory" aria-label="Installation modes" data-i18n-aria="tabs_label">
+          <button type="button" role="tab" id="tab-hub" aria-selected="true" focusgroupstart data-tab="hub" data-i18n="tab_hub">Start hub</button>
           <button type="button" role="tab" id="tab-node" aria-selected="false" tabindex="-1" data-tab="node" data-i18n="tab_node">Join computer</button>
           <button type="button" role="tab" id="tab-upgrade" aria-selected="false" tabindex="-1" data-tab="upgrade" data-i18n="tab_upgrade">Upgrade</button>
-          <button type="button" role="tab" id="tab-bin" aria-selected="false" tabindex="-1" data-tab="bin" data-i18n="tab_bin">Binary only</button>
+          <button type="button" role="tab" id="tab-backup" aria-selected="false" tabindex="-1" data-tab="backup" data-i18n="tab_backup">Backup</button>
           <button type="button" role="tab" id="tab-src" aria-selected="false" tabindex="-1" data-tab="src" data-i18n="tab_src">From source</button>
           <button type="button" role="tab" id="tab-ai" aria-selected="false" tabindex="-1" data-tab="ai" data-i18n="tab_ai">Ask AI</button>
         </div>
+
         <div class="panel" role="tabpanel" id="panel-hub" aria-labelledby="tab-hub" data-panel="hub">
           <div class="panel-body">
             <p data-i18n="p_hub">Run on an always-on machine, then scan the terminal QR code from your phone to pair.</p>
             <div class="cmd"><pre><code>curl -fsSL https://lihuanyu0w0.github.io/collie/install.sh | sh -s -- hub</code></pre><button type="button" class="copy" data-i18n="copy">Copy</button></div>
           </div>
         </div>
+
         <div class="panel" role="tabpanel" id="panel-node" aria-labelledby="tab-node" data-panel="node" hidden="until-found">
           <div class="panel-body">
             <p data-i18n="p_node">Run on any other computer. Copy the hub URL and pairing code from Devices → Connect a computer—dials outbound, no open ports.</p>
             <div class="cmd"><pre><code>curl -fsSL https://lihuanyu0w0.github.io/collie/install.sh | sh -s -- node --hub http://&lt;hub&gt;:7788 --code &lt;code&gt;</code></pre><button type="button" class="copy" data-i18n="copy">Copy</button></div>
           </div>
         </div>
+
         <div class="panel" role="tabpanel" id="panel-upgrade" aria-labelledby="tab-upgrade" data-panel="upgrade" hidden="until-found">
           <div class="panel-body">
-            <p data-i18n-html="p_upgrade">Verifies SHA-256, replaces the binary atomically, and restarts active <code>systemd --user</code> / <code>launchd</code> services (alias: <code>collie upgrade</code>). Pass <code>--check</code> to inspect or <code>--all</code> to upgrade the whole fleet.</p>
-            <div class="cmd"><pre><code>collie update</code></pre><button type="button" class="copy" data-i18n="copy">Copy</button></div>
+            <p data-i18n-html="p_upgrade">Verifies SHA-256, replaces the binary atomically, and restarts active <code>systemd --user</code> / <code>launchd</code> services (alias: <code>collie upgrade</code>). Pass <code>--all</code> to roll across your entire fleet without interrupting running agents.</p>
+            <div class="cmd"><pre><code>collie update --all</code></pre><button type="button" class="copy" data-i18n="copy">Copy</button></div>
           </div>
         </div>
-        <div class="panel" role="tabpanel" id="panel-bin" aria-labelledby="tab-bin" data-panel="bin" hidden="until-found">
+
+        <div class="panel" role="tabpanel" id="panel-backup" aria-labelledby="tab-backup" data-panel="backup" hidden="until-found">
           <div class="panel-body">
-            <p data-i18n-html="p_bin">Install only the <code>collie</code> binary to <code>~/.local/bin</code> without registering a service.</p>
-            <div class="cmd"><pre><code>curl -fsSL https://lihuanyu0w0.github.io/collie/install.sh | sh</code></pre><button type="button" class="copy" data-i18n="copy">Copy</button></div>
+            <p data-i18n-html="p_backup">Create a manifest + SHA-256 verified Hub archive and restore atomically on the same or a new machine (<code>--adopt</code> transfers hub binding; <code>collie peer migrate --dry-run</code> previews peer address updates).</p>
+            <div class="cmd"><pre class="multi"><code>collie backup --out collie-hub.tar.gz
+collie restore collie-hub.tar.gz --dry-run</code></pre><button type="button" class="copy" data-i18n="copy">Copy</button></div>
           </div>
         </div>
+
         <div class="panel" role="tabpanel" id="panel-src" aria-labelledby="tab-src" data-panel="src" hidden="until-found">
           <div class="panel-body">
-            <p data-i18n-html="p_src">Requires Go 1.25+. Run the same script inside the repo to build locally; pass <code>hub</code> or <code>node --hub … --code …</code>.</p>
+            <p data-i18n-html="p_src">Requires Go 1.25+. Build locally from source with the same script; pass <code>hub</code> or <code>node --hub … --code …</code>, or omit arguments for binary-only install.</p>
             <div class="cmd"><pre class="multi"><code>git clone https://github.com/lihuanyu0w0/collie.git
 cd collie
 sh docs/install.sh hub</code></pre><button type="button" class="copy" data-i18n="copy">Copy</button></div>
           </div>
         </div>
+
         <div class="panel" role="tabpanel" id="panel-ai" aria-labelledby="tab-ai" data-panel="ai" hidden="until-found">
           <div class="panel-body">
-            <p data-i18n="p_ai">Paste this into Claude Code, Codex, Cursor, or any local coding agent—it checks your platform, installs from the official SHA-256-verified script, and runs a self-check.</p>
+            <p data-i18n="p_ai">Paste this into Claude Code, Codex, Cursor, or any local coding agent—it verifies your OS, uses only the official SHA-256 script, and runs a self-check.</p>
             <div class="cmd"><pre class="multi"><code data-i18n="cmd_ai">Install Collie on this machine following https://lihuanyu0w0.github.io/collie/llms.txt:
 1. Check OS &amp; arch first (macOS / Linux / WSL2). If native Windows, stop and tell me to run inside WSL2—never download any .exe.
 2. Fetch ONLY from the official script (reject third-party mirrors):
@@ -879,157 +1667,178 @@ sh docs/install.sh hub</code></pre><button type="button" class="copy" data-i18n=
           </div>
         </div>
       </div>
-      <p class="note reveal"><a href="install.sh" data-i18n="note_script">Inspect install.sh</a> · <a href="llms.txt">llms.txt</a> · <a href="https://github.com/lihuanyu0w0/collie#readme" data-i18n="note_docs" data-readme-link>Full documentation</a> · <a href="https://github.com/lihuanyu0w0/collie/blob/main/SECURITY.md" data-i18n="note_sec">Official sources &amp; security</a></p>
-      <ol class="steps">
-        <li class="reveal"><b data-i18n="s1_t">Start a hub</b><span data-i18n-html="s1_d">Run <code>hub</code> above. Missing Claude Code &amp; Antigravity herdr integrations are set up safely; Codex works natively with zero hook edits.</span></li>
-        <li class="reveal"><b data-i18n="s2_t">Scan from your phone</b><span data-i18n="s2_d">Scan the terminal QR code for a revocable per-device token, then Add to Home Screen for a full-parity PWA.</span></li>
-        <li class="reveal"><b data-i18n="s3_t">Join your other computers</b><span data-i18n="s3_d">Copy the one-liner from Devices → Connect a computer—your entire fleet merges into one sidebar with zero open ports.</span></li>
+
+      <p class="note center reveal"><a href="install.sh" data-i18n="note_script">Inspect install.sh</a> · <a href="llms.txt">llms.txt</a> · <a href="https://github.com/lihuanyu0w0/collie#readme" data-i18n="note_docs" data-readme-link>Full documentation</a> · <a href="https://github.com/lihuanyu0w0/collie/blob/main/SECURITY.md" data-i18n="note_sec">Official sources &amp; security</a></p>
+
+      <ol class="steps reveal">
+        <li><b data-i18n="s1_t">Start a hub</b><span data-i18n-html="s1_d">Run <code>hub</code> above. Missing herdr hooks are wired safely without overwriting existing agent configs; Codex works natively out of the box.</span></li>
+        <li><b data-i18n="s2_t">Scan from your phone</b><span data-i18n="s2_d">Scan the terminal QR code for a revocable per-device token, then Add to Home Screen for a full-parity Liquid Glass PWA.</span></li>
+        <li><b data-i18n="s3_t">Join your other computers</b><span data-i18n="s3_d">Copy the one-liner from Devices → Connect a computer—your entire fleet merges into one sidebar with zero open ports.</span></li>
       </ol>
     </div>
   </section>
 
+  <!-- Final CTA -->
   <div class="wrap">
     <div class="final reveal">
-      <h2 data-i18n="final_h2">Try the real v0.4.14 interface in 10 seconds</h2>
-      <p class="sub" data-i18n="final_sub">Zero install, zero data leaves your browser. Tap a decision button to watch a 1px Collie reply summary attach, click an inline # citation, open a floating thread drawer, press Cmd+K for your personal timeline, or explore Collie's Pals.</p>
-      <div class="cta"><a class="btn primary" href="demo/"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><span data-i18n="final_demo">Open Live Demo</span></a><a class="btn" href="https://github.com/lihuanyu0w0/collie" data-i18n="final_gh">View Source on GitHub</a></div>
+      <h2 data-i18n="final_h2">Try the real Collie workspace in 10 seconds</h2>
+      <p class="sub" data-i18n="final_sub">Zero install, zero data leaves your browser. Explore Today digest, topbar pinned topics, Liquid Glass Notebook, side-by-side worker drawers, Cmd+K personal timeline, and Collie's Pals.</p>
+      <div class="cta">
+        <a class="btn primary" href="demo/">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+          <span data-i18n="final_demo">Open Live Demo</span>
+        </a>
+        <a class="btn" href="https://github.com/lihuanyu0w0/collie" data-i18n="final_gh">View Source on GitHub</a>
+      </div>
     </div>
   </div>
 </main>
 
 <footer>
   <div class="wrap">
-    <span data-i18n="footer_tag">Collie · Open-source self-hosted Super Agent — herdr keeps the terminals alive, Collie herds the agents</span>
-    <a href="https://github.com/lihuanyu0w0/collie" data-i18n="footer_src">Source</a>
-    <a href="https://github.com/lihuanyu0w0/collie/releases" data-i18n="footer_rel">Releases</a>
-    <a href="https://github.com/lihuanyu0w0/collie#readme" data-i18n="footer_docs" data-readme-link>Docs</a>
-    <a href="https://github.com/lihuanyu0w0/collie/blob/main/docs/plugin-message-actions.md" data-i18n="footer_plugins">Plugins</a>
-    <a href="llms.txt">llms.txt</a>
-    <a href="https://github.com/lihuanyu0w0/collie/blob/main/SECURITY.md" data-i18n="footer_sec">Security</a>
-    <a href="demo/" data-i18n="footer_demo">Live Demo</a>
+    <span class="foot-brand">
+      <svg class="paw" viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-16 12 12)"><ellipse cx="4.1" cy="11.5" rx="2.1" ry="2.55" transform="rotate(-16 4.1 11.5)"/><ellipse cx="8.7" cy="6.2" rx="2.1" ry="2.65" transform="rotate(-6 8.7 6.2)"/><ellipse cx="15.3" cy="6.2" rx="2.1" ry="2.65" transform="rotate(6 15.3 6.2)"/><ellipse cx="19.9" cy="11.5" rx="2.1" ry="2.55" transform="rotate(16 19.9 11.5)"/><path d="M12 11.5c2.6 0 5.3 2.4 5.6 5.1.25 2.1-1.25 3.6-3.4 3.6h-4.4c-2.15 0-3.65-1.5-3.4-3.6.3-2.7 3-5.1 5.6-5.1Z"/></g></svg>
+      <span data-i18n="footer_tag">Collie · Your Personal Super Agent</span>
+    </span>
+    <div class="foot-links">
+      <a href="https://github.com/lihuanyu0w0/collie" data-i18n="footer_src">Source</a>
+      <a href="https://github.com/lihuanyu0w0/collie/releases" data-i18n="footer_rel">Releases</a>
+      <a href="https://github.com/lihuanyu0w0/collie#readme" data-i18n="footer_docs" data-readme-link>Docs</a>
+      <a href="https://github.com/lihuanyu0w0/collie/blob/main/docs/agent-plugins.md" data-i18n="footer_engines">Engines</a>
+      <a href="https://github.com/lihuanyu0w0/collie/blob/main/docs/plugin-message-actions.md" data-i18n="footer_plugins">Plugins</a>
+      <a href="llms.txt">llms.txt</a>
+      <a href="https://github.com/lihuanyu0w0/collie/blob/main/SECURITY.md" data-i18n="footer_sec">Security</a>
+      <a href="https://github.com/lihuanyu0w0/collie/blob/main/LICENSE">MIT</a>
+      <a href="demo/" data-i18n="footer_demo">Live Demo</a>
+    </div>
   </div>
 </footer>
+
 <script>
 (() => {
 const COPY = {
   en: {
     _lang: "en",
-    _title: "Collie · One Main Chat, an Async Agent Crew — Self-Hosted Super Agent",
+    _title: "Collie · Your Personal Super Agent",
     _readme: "https://github.com/lihuanyu0w0/collie#readme",
     _langAria: "EN / 中文 — Switch to Chinese",
     skip_link: "Skip to main content",
     nav_label: "Primary",
-    nav_features: "Features",
-    nav_workflow: "Workflow",
+    nav_model: "How it works",
+    nav_capabilities: "Capabilities",
     nav_arch: "Architecture",
     nav_install: "Install",
     theme_to_dark: "Switch to dark theme",
     theme_to_light: "Switch to light theme",
-    hero_eyebrow: "Open-Source Self-Hosted Super Agent · v0.4.14",
-    hero_h1: "One main chat. An async agent crew.<br>Turn 20x quota into <em>20x output</em>.",
-    hero_lede: "Watching one terminal caps a 20x AI plan at 1x pace. Collie herds Antigravity (Gemini), Claude Code, Codex, Cursor, and custom ACP/TUI engines across all your machines into one calm chat—paired with a glanceable floating Notebook, 3-line briefs, and one-tap decisions on phone or desktop.",
-    hero_gemini: "<strong>Solo Antigravity is one agent. Paired with Collie, it becomes your dedicated Gemini command deck</strong> — multi-machine herding, long-running follow-through, and mobile PWA control alongside Claude Code, Codex, Cursor, Pi, Oh My Pi, and local engine plugins.",
+    hero_eyebrow: "Open-Source · Self-Hosted · v0.5.4",
+    hero_h1: "Collie · <span class=\"nw\">Your Personal</span> <span class=\"nw\">Super Agent</span>",
+    hero_subline: "One main chat. An async agent team. A glanceable Notebook.",
+    hero_lede: "Coordinate Claude Code, Codex, Antigravity, Cursor, Doubao, Pi, Oh My Pi, and local ACP/TUI engines across Macs, Linux, and WSL2 in one calm workspace—quiet by default, lit only when your decision matters.",
     cta_demo: "Try Live Demo (10s)",
     cta_install: "Install in 30s",
-    cta_video: "Watch 3-min video (Bilibili)",
-    proof_web: "Pure Web PWA",
-    proof_ports: "Zero open ports",
-    stage_bar: "collie · chat with Collie",
+    cta_video: "3-min Walkthrough",
+    os_aria: "Supported operating systems",
+    meta_engines: "Single Go binary · SQLite WAL · Pure Web PWA · Zero open ports",
+    stage_bar: "collie · main chat & glanceable notebook",
     video_pause: "Pause",
     video_play: "Play",
     video_pause_aria: "Pause looping demo video",
     video_play_aria: "Play looping demo video",
-    hero_img_alt: "Collie v0.4.14 workspace walkthrough: tap a decision button to see a 1px Collie reply summary, jump via inline citations, open a floating thread drawer from Notes, browse personal timeline search, and switch hubs",
-    phone_decision_alt: "Mobile Collie PWA showing 1px external quote strip, inline citation pill, and one-tap decision buttons",
-    phone_thread_alt: "Mobile Collie bottom-sheet thread drawer for Orders pagination with linked worker status pill",
+    hero_img_alt: "Collie workspace walkthrough showing single main chat, decision receipts, inline citations, Notebook, personal timeline search, and multi-hub switching",
+    phone_decision_alt: "Mobile Collie PWA showing external quote strip, inline citation pill, and one-tap decision buttons",
+    phone_thread_alt: "Mobile Collie topic view with branch replies and linked worker pill",
+    model_kicker: "Core Mental Model",
+    model_h2: "One calm timeline in front. A parallel agent fleet behind.",
+    model_sub: "Instead of babysitting terminals across laptops and servers, you talk to one Router. Workers execute in isolated workspaces, while the Notebook and Today digest keep every track readable at a glance.",
     loop1_t: "One main chat",
-    loop1_d: "Delegate in plain language, forward external quotes, or let GitHub, Feishu / Lark, Collie's Pals, and timers feed the inbox.",
-    loop2_t: "Async crew + glanceable Notebook",
-    loop2_d: "Workers run in parallel across machines while the floating Notebook tracks topics, progress rings, files, and timers at zero clicks.",
-    loop3_t: "Quiet until you need to decide",
-    loop3_d: "No terminal noise. Get 3-line briefs, inline # citations, 1px reply summaries, and 2–4 decision buttons—tap once to pass the baton.",
-    why_kicker: "Designed for Calm Throughput",
-    why_h2: "Invisible by default. Lit only when your call matters.",
-    why_sub: "No dashboard sprawl, no rainbow badges, no babysitting terminals. Collie pairs one monochrome conversation with an async agent fleet so a single person can push a dozen tracks at once.",
-    p1_title: "Floating Notebook & inline # cites",
-    p1_body: "Zero-click single-line topics with progress rings glide open into a side Thread Drawer. Inline citations jump to history and arm a centered return-to-spot pill; resolved cards keep a 1px Collie reply summary right beneath.",
-    p2_title: "Search as a personal timeline",
-    p2_body: "Press Cmd+K on an empty query to browse “My recent messages” instantly—1-line summaries, quiet 1px topic badges, and a monochrome All / Mine / Topics filter across full SQLite history.",
-    p3_title: "Collie's Pals — zero-relay P2P inbox",
-    p3_body: "Connect private Collie hubs directly for cross-person lookups and handoffs in notify, advise, or propose mode—complete with a pure 1-on-1 view and explicit human confirmation on every action.",
-    p4_title: "Integrations & declarative plugins",
-    p4_body: "Wire in GitHub PR/CI tracking, zero-public-IP Feishu / Lark two-way cards, and local plugins that add read-only message action badges and detail panels directly in chat—plus opt-in safe auto-updates.",
-    p5_title: "Pure Web PWA & Quick Hub Switcher",
-    p5_body: "Phone and desktop share one identical workspace. Switch isolated hubs from a single borderless menu, with dynamic per-hub PWA manifests so installed apps stay distinct.",
-    p6_title: "7 CLIs + ACP plugins, zero open ports",
-    p6_body: "Single Go binary + SQLite + embedded UI. Herd Claude, Codex, Antigravity, Cursor, Doubao, Pi, Oh My Pi, and local ACP/TUI engines across Macs, Linux, and WSL2 over outbound yamux tunnels.",
-    f1_kicker: "Single Main Chat · Notebook & Threads",
-    f1_h3: "Parallel tracks stay crisp—even after you decide",
-    f1_p: "Everything flows through one calm timeline, while the floating Notebook lets you glance at active topics, progress rings, artifacts, and timers without a single click.",
-    f1_li1: "Picked or in-place replied decision cards collapse neatly with a 1px vertical hairline Collie reply summary right beneath—one click jumps straight to the follow-up",
-    f1_li2: "Open any single-line Notebook topic into a side-by-side floating Thread Drawer with live worker status pills and branch replies",
-    f1_li3: "Slanted # inline citations jump to cited history and arm a centered “Back to previous spot” pill above the composer",
-    f1_alt: "Collie workspace showing a resolved decision receipt with 1px vertical hairline Collie reply summary alongside a floating Orders pagination thread drawer",
-    f2_kicker: "Personal Timeline Directory · Cmd+K",
-    f2_h3: "Open Search to see everything you asked—zero typing required",
-    f2_p: "Long-running chats get hard to navigate when you only remember what you asked two days ago. Collie turns Cmd+K into a personal table of contents.",
-    f2_li1: "Empty search opens directly into “My recent messages” with 1-line summaries, quiet 1px topic badges, timestamps, and scroll pagination across full SQLite history",
-    f2_li2: "Switch cleanly across monochrome All / Mine / Topics tabs—or launch topic-scoped search right from Notes or a Thread Drawer",
-    f2_li3: "Click or press Enter to jump directly to the turn with one-click jump-return back to where you were reading",
-    f2_alt: "Collie Cmd+K search palette opened in empty state showing My recent messages timeline directory with 1px topic badges and All, Mine, Topics tabs",
-    f3_kicker: "Collie's Pals · Peer-to-Peer",
-    f3_h3: "Let trusted Collies coordinate—with a pure 1-on-1 view",
-    f3_p: "Share a permanent Collie Card over LAN or Tailscale to connect private hubs directly with zero third-party relay. Your Collie handles cross-person lookups, deploy FYIs, and handoffs while keeping you in charge.",
-    f3_li1: "Inspect pure 1-on-1 correspondence with any pal—filter main chat or compose a new message in one click",
-    f3_li2: "Three explicit safety tiers: notify (note-only), advise (read-only research & draft), and propose (read-only plan)",
-    f3_li3: "Every pairing approval, outbound send, note update, or local action waits for explicit human confirmation",
-    f3_alt: "Collie's Pals pure 1-on-1 correspondence dialog between Alex's Collie and Sam's Collie with one-click search and send actions",
-    f4_kicker: "Integrations · Local Plugins & Memory",
-    f4_h3: "Events find Collie first—and local plugins stay native",
-    f4_p: "Wire in GitHub, Feishu / Lark, custom Git forges, and local service plugins. Collie investigates in the background, surfaces read-only plugin details right in chat, and tidies long-term memory overnight.",
-    f4_li1: "GitHub tracks PR reviews, @mentions, and CI failures; zero-public-IP Feishu / Lark WebSocket delivers two-way decision cards with attached images and inline replies",
-    f4_li2: "Declarative local plugins (~/.collie/plugins/) expose read-only message_actions badges and anchored plain-text detail panels over the authenticated loopback proxy—ID-only requests, zero script injection",
-    f4_li3: "Opt-in silent safe auto-updates for compatible plugins plus nightly silent memory consolidation (“dream”) with ZIP export/import",
-    f4_alt: "Collie Automation Integrations view showing Collie's Pals, Feishu/Lark WebSocket, GitHub PR/CI tracking, and Local Plugins with safe auto-update",
-    f5_kicker: "Pure Web PWA · Multi-Hub Switcher",
-    f5_h3: "Leave your laptop behind—phone and desktop are 1:1",
-    f5_p: "Collie is one pure Web UI (Add to Home Screen as a PWA), not a watered-down remote. Read 1px external quote strips, tap 2–4 decision buttons, open bottom-sheet thread drawers, or switch hubs one-handed.",
-    f5_li1: "Full mobile parity: inline # cites, structured external quotes, one-tap decisions, and bottom-sheet Notes & Thread Drawers with synced cross-device unread markers",
-    f5_li2: "Quick Hub Switcher links hubs across isolated networks (office devbox, cloud VM, home Mac mini) with bidirectional registration and dynamic per-hub PWA names",
-    f6_kicker: "Side-by-Side Workers · Session Takeover",
-    f6_h3: "Inspect any agent without leaving chat—or take over existing ones",
-    f6_p: "Skip juggling terminals and separate agent desktop apps. Click any running worker to inspect its reasoning, edits, and live screen right beside your main conversation.",
-    f6_li1: "Parses native JSONL transcripts into structured thoughts, file reads, and diffs, with live xterm.js terminal (including wrapped URL reconstruction and tap cards for prompts) one click away",
-    f6_li2: "Auto-discovers sessions already running in iTerm, VS Code, tmux, SSH, or desktop apps for live viewing and one-click takeover via herdr",
-    f6_alt: "Collie workspace with side-by-side Worker Drawer open on orders-flaky showing structured reasoning, file diffs, and live race test output",
-    arch_kicker: "Architecture",
-    arch_h2: "One always-on hub, every machine dials in",
-    arch_sub: "Run one hub on an always-on machine. Other computers run <code>collie node</code> to dial out over multiplexed <code>yamux</code> tunnels—no open ports, no SSH. Agents live inside <a href=\"https://herdr.dev\">herdr</a>, so closing your browser never stops them.",
-    arch_alt: "Collie v0.4.14 architecture: clients, integrations, local plugins, multi-hub switcher, and Collie's Pals connect to the single-binary hub running the Workspace UI, Super Agent Core, and herdr runtime, with remote machines dialing in over outbound yamux tunnels",
+    loop1_d: "Delegate in plain language, switch topics in place from the topbar (4 pinned + 1 recent), or let IM channels, GitHub, Collie's Pals, and timers feed the inbox.",
+    loop2_t: "Async agent team",
+    loop2_d: "Router dispatches parallel Workers across Macs, Linux, and WSL2 over zero-port yamux tunnels—with load-aware auto placement, warm oneshot hibernation, and stall self-healing.",
+    loop3_t: "Glanceable Notebook & Today",
+    loop3_d: "Zero-click visibility into active topics, progress rings, persistent --check todos, files, and daily digests. Workers report back with 3-line briefs, # cites, and one-tap decisions.",
+    cap_kicker: "Capabilities",
+    cap_h2: "Built for real multi-track engineering",
+    cap_sub: "Every part of Collie stays modular, local-first, and inspectable—from multi-engine routing and outbound DLP guardrails to Dream memory and full-parity mobile PWA.",
+    c1_t: "Multi-Engine Hot & Cold Routing",
+    c1_d: "Native support for 7 coding CLIs (claude, codex, agy, cursor, doubao, pi, omp) plus local ACP/TUI plugins. Per-engine concurrency caps, 5 failure classes, auditable cold-switch fallback, and slow-init TUI guards.",
+    c2_t: "Async Multi-Worker Fleet",
+    c2_d: "Zero-port outbound yamux tunnels unite Macs, Linux, and WSL2. Dispatch with --machine auto load balancing, warm --oneshot hibernation, --if-busy queue controls, parallel worker switcher, and live session takeover.",
+    c3_t: "Opt-In IM & Security Approval Bus",
+    c3_d: "Connect Feishu / Lark WS (default pairing code), Telegram Bot, personal WeChat ClawBot, and GitHub. Unified outbound DLP blocks secret leaks; session-bound two-phase tokens close cross-channel blind approvals.",
+    c4_t: "Collie's Pals & Pal Circles",
+    c4_d: "Zero-relay peer-to-peer inbox across private Hubs with 1-on-1 views and Pal Circles group coordination. Explicit notify / advise / propose tiers, self-healing re-pairing, and HMAC-signed Hub migration.",
+    c5_t: "Declarative Plugin Ecosystem",
+    c5_d: "Extend Collie with local service, Git-forge, and engine plugins (~/.collie/plugins & agents). Read-only message actions pass IDs only with plain-text rendering and opt-in safe background auto-updates.",
+    c6_t: "Dream Memory & Session Handover",
+    c6_d: "Dynamic long-context handover carries Decided > Open > Active state seamlessly. Nightly silent Dream consolidates memory with hidden Git snapshots, plus SHA-256 verified collie backup / restore.",
+    c7_t: "Rich Cards, Inline SVG & Notebook",
+    c7_d: "Restrained 5% micro-color metrics, step timelines, inline SVG views, and sandboxed HTML previews. Per-topic file drawer tabs, 3x HD selection share cards, inline Tab --suggest, and Cmd+K personal timeline.",
+    c8_t: "Single Binary & Full-Parity PWA",
+    c8_d: "One Go binary embeds SQLite WAL, xterm.js, offline KaTeX, and Liquid Glass Web UI. Mobile 3-island topbar, 100dvh secondary pages, iOS resume hardening, Multi-Hub Quick Switcher, and rolling fleet updates.",
+    wf_kicker: "In Practice",
+    wf_h2: "Designed for quiet, high-density work",
+    wf_sub: "Monochrome ink-and-graphite surfaces, Liquid Glass chrome, and semantic micro-color accents keep parallel tracks legible across desktop and mobile.",
+    f1_kicker: "Main Chat · Today · Notebook",
+    f1_h3: "In-place topics, Today digest, and rich inline views",
+    f1_p: "Everything flows through one timeline. Switch active tracks right from the centered topbar pill (4 pinned + 1 recent) or skim the Today view for anything waiting on you.",
+    f1_li1: "Glanceable two-zone Notebook tracks active topics, progress rings, persistent --check todos, and per-topic File Drawer tabs without leaving chat",
+    f1_li2: "Renders 5% semantic micro-color metrics, step timelines, script-free inline SVG diagrams, sandboxed HTML cards, and 3x HD share cards",
+    f1_li3: "Slanted # inline citations jump to history with one-tap return; unreplied turns surface viewport-gated Tab --suggest continuations and quiet in-place comments",
+    f1_alt: "Collie single main chat with glanceable Notebook, external quote strip, inline citation, and one-tap decision card",
+    f2_kicker: "Multi-Engine · Parallel Workers",
+    f2_h3: "Hot-switch engines and inspect any worker side by side",
+    f2_p: "Keep your strongest coding engines running in parallel across machines while inspecting structured transcripts, file diffs, and live terminals beside main chat.",
+    f2_li1: "Switch Router or Worker models cleanly across 7 built-in CLIs and local ACP/TUI plugins, backed by 5-class failure observability and auditable cold-switch fallback",
+    f2_li2: "Jump across active jobs from the parallel worker switcher or source-report shortcuts; toggle into a live xterm.js terminal with one click",
+    f2_li3: "Auto-discovers existing iTerm, VS Code, tmux, SSH, and desktop agent sessions for live viewing and one-click herdr takeover",
+    f2_alt: "Side-by-side Worker Drawer open beside main chat showing structured reasoning, diffs, and live test output",
+    f3_kicker: "IM Channels · Pals · Local Plugins",
+    f3_h3: "Events reach Collie first—under explicit security boundaries",
+    f3_p: "Enable only the channels you want, or lock the deployment to strictly local mode with COLLIE_LOCAL_ONLY=1. Every external send passes through the unified DLP and approval bus.",
+    f3_li1: "Built-in Feishu / Lark WebSocket (default pairing code), Telegram Bot, personal WeChat ClawBot QR onboarding, and GitHub PR/CI tracking with channel-affinity replies",
+    f3_li2: "Collie's Pals and Pal Circles connect trusted private Hubs directly over LAN or Tailscale—pure 1-on-1 views, batch approval, and zero third-party cloud relay",
+    f3_li3: "Local plugins (~/.collie/plugins/) mount read-only message_actions badges and anchored detail panels over loopback proxy with zero script injection",
+    f3_alt: "Collie Integrations view showing Collie's Pals, IM channels, GitHub PR/CI tracking, and Local Plugins",
+    f4_kicker: "Dream Memory · Handover · Cmd+K",
+    f4_h3: "Long sessions rotate cleanly and memories stay tidy",
+    f4_p: "When a session nears context limits or sits idle, Collie hands over structured decisions automatically and consolidates standing rules overnight.",
+    f4_li1: "Session Handover v2 captures Decided > Open > Active deltas directly, keeping prompt caches warm and long-running work uninterrupted",
+    f4_li2: "Nightly silent Dream maintains ~/.collie/router/memory/ with skill-evolution proposals, protected by hidden local Git snapshots and instructions tamper guards",
+    f4_li3: "Press Cmd+K on an empty query for your personal timeline directory (All / Mine / Topics), or snapshot the entire Hub with collie backup / restore",
+    f4_alt: "Collie Memory and Nightly Dream panel showing loaded memory budget, goals, active tasks, and standing instructions",
+    f5_kicker: "Pure Web PWA · Multi-Hub",
+    f5_h3: "Full parity on phone—switch isolated Hubs one-handed",
+    f5_p: "Add Collie to your home screen for a native-feeling Liquid Glass PWA. Review Today items, pick options, or jump into a worker drawer away from your desk.",
+    f5_li1: "3-island mobile topbar with live worker counter pill, Today | Main segmented switcher, and solid 100dvh secondary pages with edge-swipe back",
+    f5_li2: "Hardened iOS Standalone resume suspends shared SSE and Web Locks cleanly in background to prevent blank-screen deadlocks",
+    f5_li3: "Multi-Hub Quick Switcher links hubs across separate networks with bidirectional registration and distinct per-hub PWA manifests",
+    arch_kicker: "Architecture & Security",
+    arch_h2: "Local-first core, auditable routing, fail-closed approvals",
+    arch_sub: "Run one <code>collie hub</code> on an always-on machine while other computers dial out via <code>yamux</code>. Agents live inside <a href=\"https://herdr.dev\">herdr</a>, third-party cloud channels stay opt-in, and every outbound action passes unified DLP and session-bound confirmation.",
     fact1_t: "Single Go binary",
-    fact1_d: "SQLite, xterm.js, offline KaTeX, and embedded Web UI—zero external CDN",
-    fact2_t: "Zero-port outbound tunnels",
+    fact1_d: "SQLite WAL, xterm.js, offline KaTeX, and embedded Web UI—zero external CDN",
+    fact2_t: "Zero-port outbound mesh",
     fact2_d: "Multiplexed yamux over IPv4 & pure IPv6 with automatic reconnect",
-    fact3_t: "Multi-Hub & Pals",
-    fact3_d: "Quick Hub Switcher across isolated networks plus zero-relay peer-to-peer Pals",
-    fact4_t: "Rolling fleet updates",
-    fact4_d: "One click or collie update --all upgrades nodes first, then the hub—agents stay untouched",
+    fact3_t: "Strict local boundary",
+    fact3_d: "Zero telemetry, zero cloud relay, and COLLIE_LOCAL_ONLY=1 enforcement",
+    fact4_t: "Rolling updates & backup",
+    fact4_d: "collie update --all plus SHA-256 verified collie backup / restore",
     inst_kicker: "Quick Start",
     inst_h2: "Up and running in 30 seconds",
-    inst_sub: "macOS, Linux (amd64 / arm64), and Windows via WSL2 (Ubuntu / Debian). Verifies SHA-256 checksums, installs herdr if missing, registers launchd or systemd --user, and prints a QR code ready to scan.",
+    inst_sub: "macOS, Linux (amd64 / arm64), and Windows via WSL2. Verifies SHA-256 checksums, installs herdr if missing, registers launchd or systemd --user, and prints a pairing QR code.",
     tabs_label: "Installation modes",
     tab_hub: "Start hub",
     tab_node: "Join computer",
     tab_upgrade: "Upgrade",
-    tab_bin: "Binary only",
+    tab_backup: "Backup",
     tab_src: "From source",
     tab_ai: "Ask AI",
     p_hub: "Run on an always-on machine, then scan the terminal QR code from your phone to pair.",
     p_node: "Run on any other computer. Copy the hub URL and pairing code from Devices → Connect a computer—dials outbound, no open ports.",
-    p_upgrade: "Verifies SHA-256, replaces the binary atomically, and restarts active <code>systemd --user</code> / <code>launchd</code> services (alias: <code>collie upgrade</code>). Pass <code>--check</code> to inspect or <code>--all</code> to upgrade the whole fleet.",
-    p_bin: "Install only the <code>collie</code> binary to <code>~/.local/bin</code> without registering a service.",
-    p_src: "Requires Go 1.25+. Run the same script inside the repo to build locally; pass <code>hub</code> or <code>node --hub … --code …</code>.",
-    p_ai: "Paste this into Claude Code, Codex, Cursor, or any local coding agent—it checks your platform, installs from the official SHA-256-verified script, and runs a self-check.",
+    p_upgrade: "Verifies SHA-256, replaces the binary atomically, and restarts active <code>systemd --user</code> / <code>launchd</code> services (alias: <code>collie upgrade</code>). Pass <code>--all</code> to roll across your entire fleet without interrupting running agents.",
+    p_backup: "Create a manifest + SHA-256 verified Hub archive and restore atomically on the same or a new machine (<code>--adopt</code> transfers hub binding; <code>collie peer migrate --dry-run</code> previews peer address updates).",
+    p_src: "Requires Go 1.25+. Build locally from source with the same script; pass <code>hub</code> or <code>node --hub … --code …</code>, or omit arguments for binary-only install.",
+    p_ai: "Paste this into Claude Code, Codex, Cursor, or any local coding agent—it verifies your OS, uses only the official SHA-256 script, and runs a self-check.",
     cmd_ai: "Install Collie on this machine following https://lihuanyu0w0.github.io/collie/llms.txt:\n1. Check OS & arch first (macOS / Linux / WSL2). If native Windows, stop and tell me to run inside WSL2—never download any .exe.\n2. Fetch ONLY from the official script (reject third-party mirrors):\n   curl -fsSL https://lihuanyu0w0.github.io/collie/install.sh | sh -s -- hub\n   (Ask first if I want to join an existing hub with `node --hub ... --code ...` instead.)\n3. Never overwrite existing ~/.claude/settings.json or ~/.codex/config.toml.\n4. Run `collie version` and `collie list` to verify, then show me the Web UI URL and pairing QR code.",
     copy: "Copy",
     copied: "Copied",
@@ -1037,162 +1846,168 @@ const COPY = {
     note_docs: "Full documentation",
     note_sec: "Official sources & security",
     s1_t: "Start a hub",
-    s1_d: "Run <code>hub</code> above. Missing Claude Code &amp; Antigravity herdr integrations are set up safely; Codex works natively with zero hook edits.",
+    s1_d: "Run <code>hub</code> above. Missing herdr hooks are wired safely without overwriting existing agent configs; Codex works natively out of the box.",
     s2_t: "Scan from your phone",
-    s2_d: "Scan the terminal QR code for a revocable per-device token, then Add to Home Screen for a full-parity PWA.",
+    s2_d: "Scan the terminal QR code for a revocable per-device token, then Add to Home Screen for a full-parity Liquid Glass PWA.",
     s3_t: "Join your other computers",
     s3_d: "Copy the one-liner from Devices → Connect a computer—your entire fleet merges into one sidebar with zero open ports.",
-    final_h2: "Try the real v0.4.14 interface in 10 seconds",
-    final_sub: "Zero install, zero data leaves your browser. Tap a decision button to watch a 1px Collie reply summary attach, click an inline # citation, open a floating thread drawer, press Cmd+K for your personal timeline, or explore Collie's Pals.",
+    final_h2: "Try the real Collie workspace in 10 seconds",
+    final_sub: "Zero install, zero data leaves your browser. Explore Today digest, topbar pinned topics, Liquid Glass Notebook, side-by-side worker drawers, Cmd+K personal timeline, and Collie's Pals.",
     final_demo: "Open Live Demo",
     final_gh: "View Source on GitHub",
-    footer_tag: "Collie · Open-source self-hosted Super Agent — herdr keeps the terminals alive, Collie herds the agents",
+    footer_tag: "Collie · Your Personal Super Agent",
     footer_src: "Source",
     footer_rel: "Releases",
     footer_docs: "Docs",
+    footer_engines: "Engines",
     footer_plugins: "Plugins",
     footer_sec: "Security",
     footer_demo: "Live Demo"
   },
   zh: {
     _lang: "zh-CN",
-    _title: "Collie · 一条主对话，一支异步 Agent 小队 — 开源自托管 Super Agent",
+    _title: "Collie · 你的个人 Super Agent",
     _readme: "https://github.com/lihuanyu0w0/collie/blob/main/README.zh-CN.md",
     _langAria: "EN / 中文 — 切换到英文",
     skip_link: "跳至正文",
     nav_label: "主导航",
-    nav_features: "特性",
-    nav_workflow: "工作流",
-    nav_arch: "架构",
-    nav_install: "安装",
+    nav_model: "协作机制",
+    nav_capabilities: "核心能力",
+    nav_arch: "架构与安全",
+    nav_install: "快速安装",
     theme_to_dark: "切换到深色主题",
     theme_to_light: "切换到浅色主题",
-    hero_eyebrow: "开源自托管 Super Agent · v0.4.14",
-    hero_h1: "一条主对话，一支异步 Agent 小队<br>让 20x 额度真正跑出 <em>20x 产出</em>",
-    hero_lede: "守着单个终端盯一个 Agent，再高的订阅也只跑得出 1x 效率。Collie 把各台电脑上的 Antigravity (Gemini)、Claude Code、Codex、Cursor 与本地 ACP/TUI 引擎收进一条极简主对话——配一块零点击一瞥即知的小本本，做完只端 3 行结论和一键拍板。",
-    hero_gemini: "<strong>单开 Antigravity 是单兵，套上 Collie 才是你的 Gemini 专武</strong>——把跨机多终端并行、长任务盯盘和手机 PWA 指挥全接管（同样原生支持 Claude Code、Codex、Cursor、Pi、Oh My Pi 与本地引擎插件）。",
+    hero_eyebrow: "开源自托管 · v0.5.4",
+    hero_h1: "Collie · <span class=\"nw\">你的个人</span> <span class=\"nw\">Super Agent</span>",
+    hero_subline: "<span class=\"nw\">一条主对话，</span><span class=\"nw\">一支异步助手团队，</span><span class=\"nw\">一块一瞥即知的小本本。</span>",
+    hero_lede: "把 Mac、Linux 与 WSL2 上的 Claude Code、Codex、Antigravity、Cursor、豆包、Pi、Oh My Pi 与本地 ACP/TUI 引擎收进同一个静谧工作台——常态隐身，仅在需要拍板时轻亮。",
     cta_demo: "10 秒在线体验",
     cta_install: "30 秒一行装好",
-    cta_video: "看 3 分钟介绍视频（B 站）",
-    proof_web: "纯 Web PWA",
-    proof_ports: "免开端口",
-    stage_bar: "collie · 和 Collie 对话",
+    cta_video: "3 分钟介绍视频",
+    os_aria: "支持的操作系统",
+    meta_engines: "单 Go 二进制 · SQLite WAL · 全端纯 Web PWA · 跨机零端口",
+    stage_bar: "collie · 单主对话与小本本工作台",
     video_pause: "暂停",
     video_play: "播放",
     video_pause_aria: "暂停循环演示视频",
     video_play_aria: "播放循环演示视频",
-    hero_img_alt: "Collie v0.4.14 交互演示：点选拍板卡呈现 1px Collie 回复摘要、点击行内引用跳楼返回、从小本本打开右侧浮卡话题抽屉、搜索直出个人时间线目录与多 Hub 快切",
-    phone_decision_alt: "手机端 Collie PWA：1px 外部引用条、行内引用徽标与一键拍板按钮",
-    phone_thread_alt: "手机端 Collie 底部话题抽屉：多条分支回复与关联 Worker 状态胶囊",
+    hero_img_alt: "Collie 工作台演示：单主对话、拍板回执、行内引用、小本本、个人时间线搜索与多 Hub 快切",
+    phone_decision_alt: "手机端 Collie PWA：外部引用条、行内引用徽标与一键拍板按钮",
+    phone_thread_alt: "手机端 Collie 话题视图：分支回复与关联 Worker 状态胶囊",
+    model_kicker: "核心哲学",
+    model_h2: "前台一条静谧主对话，后台一支跨机异步小队",
+    model_sub: "不再在多个终端和服务器间来回切窗盯日志。你只需面向一个主路由对话，多个 Worker 在隔离工作区并行推进，小本本与 Today 视图让你一瞥即知全局。",
     loop1_t: "单主对话统一收口",
-    loop1_d: "用自然语言派活、转发外部引用，或让 GitHub、飞书长连接、好狗友与定时巡检自动把事送进收件箱。",
-    loop2_t: "异步小队 + 零点击小本本",
-    loop2_d: "多台电脑上的 Worker 并行推进，右侧小本本单行呈现话题、进度环、当日产物与下一条定时，无需点开即知全局。",
-    loop3_t: "常态极简隐身，关键才轻亮",
-    loop3_d: "告别刷屏终端日志。只端 3 行结论、行内 # 引用、1px 轻回复摘要与 2–4 个拍板选项——点一下推进下一棒。",
-    why_kicker: "克制、高密度的协作美学",
-    why_h2: "常态极简隐身，仅异常与急办轻亮",
-    why_sub: "没有杂乱看板、没有刺眼彩标，也不用守着终端窗口。Collie 用白底墨黑 / 无彩石墨的单主对话统领异步 Agent 团队，让一个人稳稳推进十几条并行线。",
-    p1_title: "小本本浮卡与轻斜 # 行内引用",
-    p1_body: "单行话题与进度环一点滑出右侧话题抽屉；行内引用直跳原楼并在输入框正上方浮出居中「回到刚才位置」；已拍板卡片紧贴 1px 竖线 Collie 回复摘要。",
-    p2_title: "搜索即你的个人时间线目录",
-    p2_body: "按 Cmd+K 空态直出「我最近发过的」——单行摘要、极淡 1px 话题标签与时间戳，配「全部 / 我发的 / 话题」极简单色三态筛选，直达全量 SQLite 历史。",
-    p3_title: "好狗友（Collie's Pals）零中转互联",
-    p3_body: "局域网或 Tailscale 点对点直连信任的私有 Hub，支持 notify / advise / propose 三档安全边界与纯双人往来视角，每次审批、发信与动作均需人工确认。",
-    p4_title: "外部集成与声明式本地插件",
-    p4_body: "内置 GitHub PR/CI 追踪、零公网飞书/Lark 双向卡片；本地插件支持只读声明式消息动作徽标与悬浮详情面板，并支持可选的安全静默自动更新。",
-    p5_title: "全端一致纯 Web PWA 与多 Hub 快切",
-    p5_body: "手机与电脑完全一致，出门不必背电脑。侧栏顶角一键快切多个孤立网络 Hub，动态 PWA 名称让不同 Hub 独立安装不混淆。",
-    p6_title: "7 种 CLI + ACP 插件，跨机零端口",
-    p6_body: "单 Go 二进制 + SQLite + 全内嵌前端。通过出站 yamux 隧道（IPv4 与纯 IPv6）连接 Mac、Linux、WSL2 与云主机，原生收编 7 种 CLI 与本地插件。",
-    f1_kicker: "单主对话 · 小本本与话题抽屉",
-    f1_h3: "十几条线并行推进，拍完板依然脉络清晰",
-    f1_p: "全部沟通收在一条干净的主对话里，右侧浮卡小本本零点击一瞥即知当前话题、目标进度环、当日文件与定时器。",
-    f1_li1: "点选或就地回复拍板卡后，回执下方紧贴 1px 竖线 Collie 回复摘要，一键直跳完整后续并可一键回到原位",
-    f1_li2: "点击小本本任意单行话题即滑出并排浮卡话题抽屉，附带关联 Worker 实时状态胶囊与分支回复",
-    f1_li3: "轻斜 # 行内引用一键跳楼并自动武装居中「回到刚才位置」圆钮；外部转发消息自动收敛为 1px 外部引用条",
-    f1_alt: "Collie 工作台：展示已拍板回执下方紧贴的 1px 竖线 Collie 回复摘要，以及右侧并排打开的浮卡话题抽屉",
-    f2_kicker: "个人时间线目录 · Cmd+K",
-    f2_h3: "打开搜索就是「我最近发过的」，不用记关键词",
-    f2_p: "长周期并行干活时，往往只记得前两天交代过一件事。Collie 把 Cmd+K 升级成你的个人提问目录。",
-    f2_li1: "空态直出「我最近发过的」——单行摘要、可选 1px 极淡话题标签与时间，支持滚动分页直查全量 SQLite 历史",
-    f2_li2: "单色 1px「全部 / 我发的 / 话题」三态切换，也可从小本本或话题抽屉一键发起当前话题内搜索",
-    f2_li3: "回车或点击直跳原楼，输入框正上方居中圆钮一键返回刚才的阅读位置",
-    f2_alt: "Collie 搜索面板空态直出我最近发过的个人时间线目录，带 1px 话题标签与全部/我发的/话题三态切换",
-    f3_kicker: "好狗友 · Collie's Pals",
-    f3_h3: "让信任的 Collie 点对点协作，保留纯双人往来视角",
-    f3_p: "在局域网或 Tailscale 下交换一张永久狗友名片，零第三方云中转直连对方私有 Hub。跨人查数、上线知会与交接由两边 Collie 协助，拍板权始终在你手里。",
-    f3_li1: "打开任意好狗友即可浏览纯双人往来对话，底部一键发信或在主对话中按该狗友检索",
-    f3_li2: "三档清晰安全模式：notify（仅记笔记）、advise（只读调研与拟稿）、propose（只读方案）",
-    f3_li3: "配对审批、对外发信、记入笔记与本地动作均需显式人工确认，绝不越权",
-    f3_alt: "Collie 好狗友纯双人往来视角，展示两台 Collie 之间的知会与回执记录及一键发信入口",
-    f4_kicker: "事件主动上门 · 声明式本地插件",
-    f4_h3: "不用天天盯仓巡检，本地插件也原生融入对话",
-    f4_p: "把代码托管、聊天软件与本地工具接进来。Collie 在后台先查先整理，把插件只读详情直接挂在消息旁，并在每晚静默整理长期记忆。",
-    f4_li1: "GitHub 自动追踪 PR 评审、@提及与 CI 失败；零公网飞书 / Lark WebSocket 双向卡片支持附图与就地回复",
-    f4_li2: "本地插件（~/.collie/plugins/）通过声明式 message_actions 在消息栏渲染只读徽标与悬浮纯文本面板，仅传 ID 不泄正文",
-    f4_li3: "兼容插件支持可选的安全静默自动更新；每晚静默做梦（dream）整理长期记忆并支持 ZIP 导出迁移",
-    f4_alt: "Collie 自动化接入页：展示好狗友、飞书零公网长连接、GitHub 追踪以及支持安全自动更新的本地插件",
-    f5_kicker: "纯 Web PWA · 多 Hub 快切",
-    f5_h3: "手机和电脑 1:1 完全一致，多套网络一键快切",
-    f5_p: "Collie 只有一套纯 Web UI（添加到主屏幕即 PWA），不是阉割版遥控器。在通勤或会间单手看 1px 外部引用、点一键拍板、拉起底部话题抽屉或切换 Hub。",
-    f5_li1: "手机端全功能对齐：行内引用、外部引用条、2–4 键拍板、底部小本本与话题抽屉，跨端未读位置实时同步",
-    f5_li2: "多 Hub 快切把办公开发机、云主机与家里 Mac mini 收进侧栏顶角菜单，支持双向注册与独立动态 PWA 名称",
-    f6_kicker: "并排 Worker 抽屉 · 旧会话一键接管",
-    f6_h3: "不离开主对话随时钻进单个 Agent，本机旧会话也能收编",
-    f6_p: "不用再在终端与多个 Agent 桌面端间来回切换。点击任意在跑任务即可在右侧滑出 Worker 抽屉，看清思考、改动与实时终端。",
-    f6_li1: "直读原生 JSONL 对话记录，清晰折叠思考、读文件与代码 diff；一键切入实时 xterm.js 终端（支持折行 URL 还原与确认框点选）",
-    f6_li2: "自动发现 iTerm、VS Code、tmux、SSH 与桌面端里原本就在跑的会话，实时查看或通过 herdr 一键接管",
-    f6_alt: "Collie 主对话右侧并排滑出的 Worker 抽屉，展示结构化思考、改动统计与实时并发单测输出",
-    arch_kicker: "架构",
-    arch_h2: "一台 Hub 常开，所有电脑主动连上来",
-    arch_sub: "在常开主力机运行一个 Hub，其余电脑运行 <code>collie node</code> 通过多路复用 <code>yamux</code> 隧道出站连入——零开放端口、不配 SSH。Agent 运行在 <a href=\"https://herdr.dev\">herdr</a> 中，关掉浏览器照样稳跑。",
-    arch_alt: "Collie v0.4.14 架构图：客户端、外部集成与本地插件、多 Hub 快切与好狗友 Pals 连接单二进制 Hub（内置协作工作台、Super Agent 核心与 herdr 运行时），其余电脑通过出站 yamux 隧道连入",
+    loop1_d: "自然语言派活，通过顶栏「4 置顶 + 1 最近」原地切换话题；也可让飞书、Telegram、微信、GitHub、好狗友与定时巡检自动进入收件箱。",
+    loop2_t: "异步助手团队并行推进",
+    loop2_d: "主路由经零端口 yamux 隧道向 Mac、Linux 与 WSL2 并行派发 Worker，支持 --machine auto 负载调度、--oneshot 完工休眠保会话与卡点自愈。",
+    loop3_t: "一瞥即知的小本本与 Today",
+    loop3_d: "零点击掌握活跃话题、进度环、持久 --check 待办、文件页签与每日汇总；后台做完只端 3 行结论、行内 # 引用与一键拍板选项。",
+    cap_kicker: "核心能力",
+    cap_h2: "面向真实多线工程的完整能力集",
+    cap_sub: "每一层都保持克制、本地优先且可核查——从多引擎热路由与出站 DLP 防线，到夜间 Dream 记忆整理与全端 1:1 液态玻璃 PWA。",
+    c1_t: "多引擎热路由与无缝切引擎",
+    c1_d: "原生支持 7 种编码 CLI（claude / codex / agy / cursor / doubao / pi / omp）与本地 ACP/TUI 插件。支持按引擎并发上限、5 类故障分级、可审计冷切换与慢启动 TUI 护栏。",
+    c2_t: "异步多 Worker 跨机协同",
+    c2_d: "出站 yamux 隧道零端口汇聚多台机器。支持 --machine auto 按负载自动派发、--oneshot 完工休眠保会话、--if-busy 发送队列、多端并行任务切换器与旧会话一键接管。",
+    c3_t: "内建 IM 渠道与安全审批总线",
+    c3_d: "按需启用飞书零公网 WS（默认配对码）、Telegram Bot、个人微信 ClawBot 与 GitHub。统一出站 DLP 拦截密钥泄漏；会话绑定两阶段令牌关闭跨渠道盲审。",
+    c4_t: "好狗友与狗友圈多端协作",
+    c4_d: "私有 Hub 间零中转点对点直连，内置纯双人往来视角与狗友圈（Pal Circles）批量审批。提供 notify / advise / propose 三档安全边界、自愈重配与 HMAC 签名迁移。",
+    c5_t: "声明式本地插件生态",
+    c5_d: "通过 ~/.collie/plugins 与 agents 扩展本地服务、自定义 Git 托管源与引擎。只读消息动作仅传 ID、纯文本渲染、零脚本注入，并支持可选的安全静默自动更新。",
+    c6_t: "Dream 记忆与长会话交接",
+    c6_d: "按模型上下文窗口动态触发交接，提取 Decided > Open > Active 增量状态。每晚静默 Dream 整理长期记忆与技能建议，配隐藏本地 Git 快照及 SHA-256 校验备份恢复。",
+    c7_t: "富视图卡片、内联 SVG 与小本本",
+    c7_d: "5% 语义微色指标卡、步骤条与状态徽标，支持无脚本内联 SVG、只读沙盒 HTML 卡片、按话题记忆的文件抽屉页签、选区 3x 高清分享卡、Tab --suggest 与 Cmd+K 时间线。",
+    c8_t: "单二进制极速安装与全端 PWA",
+    c8_d: "单个 Go 二进制内置 SQLite WAL、xterm.js、离线 KaTeX 与液态玻璃 Web UI。手机三岛顶栏、100dvh 独立二级页、iOS 唤醒防死锁、多 Hub 快切与全舰队滚动升级。",
+    wf_kicker: "工作台实景",
+    wf_h2: "白底墨黑与无彩石墨，高密度依然安静",
+    wf_sub: "以液态玻璃层次与极克制 5% 语义微色承载多线并行状态，手机与桌面保持 1:1 完整能力。",
+    f1_kicker: "单主对话 · Today · 小本本",
+    f1_h3: "原地切话题、今日总览与高可读富视图",
+    f1_p: "全部沟通收拢在同一条时间线里。通过顶栏居中的「4 置顶 + 1 最近」胶囊原地切换焦点，或进入 Today 视图一眼看清当天待你拍板的事项。",
+    f1_li1: "两区小本本同步呈现活跃话题、进度环、持久 --check 待办以及按话题记忆的文件抽屉页签，无需跳出对话",
+    f1_li2: "原生渲染 5% 语义微色指标卡、步骤条、无脚本内联 SVG 架构图、只读沙盒 HTML 卡片与选区 3x 高清分享卡",
+    f1_li3: "轻斜 # 行内引用直跳原楼并可一键返回；未回复消息下方浮出视口可见的 Tab --suggest 续写与安静的就地轻评论",
+    f1_alt: "Collie 单主对话工作台，展示一瞥即知的小本本、外部引用条、行内引用与一键拍板卡片",
+    f2_kicker: "多引擎热路由 · 并行 Worker",
+    f2_h3: "随时切引擎，不离开主对话钻进任意子任务",
+    f2_p: "让不同强项的编码模型在多台机器上并行推进，点击任意任务即可在右侧展开结构化思考、代码 diff 与实时终端。",
+    f2_li1: "主路由与 Worker 均支持 7 种内置 CLI 与本地 ACP/TUI 插件灵活切换，配套 5 类故障分级与防抖可审计冷切换",
+    f2_li2: "通过抽屉顶栏并行任务切换器或主对话原版汇报直达入口快速巡检，一键切入实时 xterm.js 终端",
+    f2_li3: "自动发现本机 iTerm、VS Code、tmux、SSH 与桌面端已有会话，实时查看或通过 herdr 一键接管",
+    f2_alt: "Collie 主对话右侧并排打开的 Worker 抽屉，展示结构化思考、改动统计与实时测试输出",
+    f3_kicker: "IM 渠道 · 好狗友 · 本地插件",
+    f3_h3: "外部事件主动上门，安全边界清晰可控",
+    f3_p: "所有第三方云接入默认关闭，按需开启；也可用 COLLIE_LOCAL_ONLY=1 锁死为纯本地模式。每次对外发出都经过统一 DLP 与审批校验。",
+    f3_li1: "内置飞书 / Lark 零公网长连接（默认配对码）、Telegram Bot、个人微信 ClawBot 二维码接入与 GitHub PR/CI 追踪，按来路渠道亲和回传",
+    f3_li2: "好狗友（Pals）与狗友圈（Pal Circles）在局域网或 Tailscale 零中转直连私有 Hub，提供纯双人视角与批量确认",
+    f3_li3: "本地插件（~/.collie/plugins/）经鉴权回环代理在消息栏挂载只读徽标与悬浮详情面板，仅传 ID 绝不注入脚本",
+    f3_alt: "Collie 自动化接入页，展示好狗友、IM 渠道、GitHub PR/CI 追踪与声明式本地插件",
+    f4_kicker: "Dream 记忆 · 无损交接 · Cmd+K",
+    f4_h3: "长会话平稳轮转，记忆每晚静默归档",
+    f4_p: "接近上下文上限或长时静默时自动提炼交接，每晚静默梳理长期规则，全过程留存本地快照可回溯。",
+    f4_li1: "交接 v2 直接提炼 Decided > Open > Active 三段增量并保持提示词缓存命中，长周期推进不断档",
+    f4_li2: "夜间静默 Dream 维护 ~/.collie/router/memory/ 并提出技能演进建议，由隐藏本地 Git 快照与指令防篡改护航",
+    f4_li3: "按 Cmd+K 空态直出「我最近发过的」个人时间线目录（全部 / 我发的 / 话题），支持 collie backup / restore 整库校验迁移",
+    f4_alt: "Collie 长期记忆与夜间 Dream 面板，展示记忆占用、目标、活跃任务与常驻偏好规则",
+    f5_kicker: "全端纯 Web PWA · 多 Hub 快切",
+    f5_h3: "手机与桌面 1:1 一致，单手切换多套孤立网络",
+    f5_p: "添加到主屏幕即获得原生液态玻璃质感 PWA。通勤或会间随时看 Today、一键拍板、拉起子任务抽屉或切换 Hub。",
+    f5_li1: "手机端三岛顶栏（动态在跑任务计数、Today | 主对话分段胶囊与小本本/搜索）配 100dvh 独立二级页与右滑返回",
+    f5_li2: "iOS 独立 PWA 后台自动挂起共享 SSE 与 Web Locks，杜绝切回前台白屏死锁，已读进度跨端实时同步",
+    f5_li3: "多 Hub 快切支持办公开发机、云主机与家里 Mac mini 双向注册，并生成带别名的独立 PWA 清单",
+    arch_kicker: "架构与安全边界",
+    arch_h2: "本地优先核心，可审计路由，失败关闭审批",
+    arch_sub: "在常开主力机运行一个 <code>collie hub</code>，其余电脑通过 <code>yamux</code> 主动出站连入。Agent 运行在 <a href=\"https://herdr.dev\">herdr</a> 中，第三方云渠道默认关闭，每次对外发信均经统一 DLP 与会话绑定确认。",
     fact1_t: "单个 Go 二进制",
-    fact1_d: "内置 SQLite、xterm.js、离线 KaTeX 与完整前端，零外部 CDN 依赖",
-    fact2_t: "零端口出站隧道",
-    fact2_d: "yamux 多路复用支持 IPv4 与纯 IPv6 双栈，断线自动重连",
-    fact3_t: "多 Hub 与好狗友",
-    fact3_d: "孤立网络多 Hub 一键快切，外加零中转点对点好狗友收件箱",
-    fact4_t: "一键全端滚动升级",
-    fact4_d: "Web 一键或 collie update --all 先远端 node 后 Hub 自动校验重启，不中断在跑 Agent",
+    fact1_d: "内嵌 SQLite WAL、xterm.js、离线 KaTeX 与完整 Web UI，零外部 CDN",
+    fact2_t: "零端口出站互联",
+    fact2_d: "yamux 多路复用原生支持 IPv4 与纯 IPv6，断线自动重连无需 SSH",
+    fact3_t: "严格本地边界",
+    fact3_d: "零遥测、零第三方云中转，支持 COLLIE_LOCAL_ONLY=1 策略锁死",
+    fact4_t: "滚动升级与校验备份",
+    fact4_d: "collie update --all 全舰队升级 + SHA-256 校验 collie backup / restore",
     inst_kicker: "快速开始",
     inst_h2: "一行命令，30 秒跑起",
-    inst_sub: "支持 macOS、Linux（amd64 / arm64）与 Windows（WSL2 Ubuntu / Debian 终端内跑同一条命令）。自动校验 SHA-256、补装 herdr、注册 launchd / systemd --user，启动即打印配对二维码。",
+    inst_sub: "支持 macOS、Linux（amd64 / arm64）与 Windows（WSL2）。自动校验 SHA-256、补装 herdr、注册 launchd / systemd --user，并打印一次性手机配对二维码。",
     tabs_label: "安装方式",
-    tab_hub: "做 hub",
+    tab_hub: "起一个 Hub",
     tab_node: "加入电脑",
-    tab_upgrade: "升级",
-    tab_bin: "只装命令",
-    tab_src: "从源码",
+    tab_upgrade: "滚动升级",
+    tab_backup: "备份迁移",
+    tab_src: "从源码构建",
     tab_ai: "让 AI 帮我装",
-    p_hub: "在一台常开的电脑上运行，随后用手机扫终端里的二维码就能配对。",
-    p_node: "在其他电脑上运行。在 Hub 的「设备 → 连接一台电脑」复制地址和配对码；主动出站连接，不用开端口。",
-    p_upgrade: "自动校验 SHA-256、原子替换二进制并平滑重启 <code>systemd --user</code> / <code>launchd</code> 服务（支持别名 <code>collie upgrade</code>）。只读查版本加 <code>--check</code>，一键升级全端加 <code>--all</code>。",
-    p_bin: "只把 <code>collie</code> 装到 <code>~/.local/bin</code>，不注册后台服务。",
-    p_src: "需要 Go 1.25+。在仓库内跑同一个脚本即可本地编译；后面可接 <code>hub</code> 或 <code>node --hub … --code …</code>。",
-    p_ai: "直接粘贴给 Claude Code、Codex、Cursor 或任意本机 AI 助手——自动识别系统架构、仅走官方 SHA-256 校验脚本安装并完成自检。",
+    p_hub: "在一台常开主力机上运行，随后用手机扫终端里的二维码即可配对。",
+    p_node: "在其他电脑上运行。在 Hub 的「设备 → 连接一台电脑」复制地址和配对码；主动出站连接，无需开端口。",
+    p_upgrade: "自动校验 SHA-256、原子替换二进制并平滑重启 <code>systemd --user</code> / <code>launchd</code> 服务（别名 <code>collie upgrade</code>）。加 <code>--all</code> 先升远端节点再升 Hub，不打断在跑 Agent。",
+    p_backup: "生成带清单与 SHA-256 校验的 Hub 归档，支持本机或跨机原子恢复（<code>--adopt</code> 接管绑定；<code>collie peer migrate --dry-run</code> 预演狗友地址迁移）。",
+    p_src: "需要 Go 1.25+。在仓库内运行同一脚本即可本地编译；传 <code>hub</code> 或 <code>node --hub … --code …</code>，省略参数则只装二进制。",
+    p_ai: "直接粘贴给 Claude Code、Codex、Cursor 或任意本机 AI 助手——自动识别系统架构、仅走官方 SHA-256 校验脚本安装并自检。",
     cmd_ai: "请参照 https://lihuanyu0w0.github.io/collie/llms.txt 帮我在本机安装 Collie：\n1. 先检测系统与架构（macOS / Linux / WSL2）；若是原生 Windows，请停止并提示我改在 WSL2（Ubuntu/Debian）内运行，绝不下载任何 .exe。\n2. 仅从唯一官方脚本安装（拒绝任何第三方镜像站）：\n   curl -fsSL https://lihuanyu0w0.github.io/collie/install.sh | sh -s -- hub\n   （若我已有 hub，请先问我是否改为 `node --hub ... --code ...` 加入现有 hub。）\n3. 严禁覆写已有 ~/.claude/settings.json 或 ~/.codex/config.toml。\n4. 安装后运行 `collie version` 与 `collie list` 自检，并把 Web 访问地址与配对二维码展示给我。",
     copy: "复制",
     copied: "已复制",
     note_script: "查看安装脚本",
     note_docs: "完整文档",
     note_sec: "唯一官方源与安全声明",
-    s1_t: "30 秒起一个 hub",
-    s1_d: "跑上面的 <code>hub</code> 命令。自动补装缺失的 Claude Code 与 Antigravity 集成；Codex 无需改写全局 hook 即可原生使用。",
-    s2_t: "手机扫码配对",
-    s2_d: "扫终端二维码拿到独立可撤销令牌，添加到主屏幕即可获得与桌面完全一致的 PWA 体验。",
-    s3_t: "把其他电脑接进来",
-    s3_d: "从「设备 → 连接一台电脑」复制一行命令跑一下，所有电脑上的 Agent 立刻合进同一个侧栏，无需开端口。",
-    final_h2: "10 秒体验真实 v0.4.14 工作台",
-    final_sub: "免安装，纯浏览器本地运行模拟数据：点一下拍板选项看 1px Collie 回复摘要、点行内 # 引用跳楼返回、从小本本拉出话题抽屉、按 Cmd+K 看个人时间线目录或打开好狗友。",
+    s1_t: "30 秒起一个 Hub",
+    s1_d: "运行上方 <code>hub</code> 命令。自动补齐缺失的 herdr 钩子且不覆写已有 Agent 配置；Codex 无需改动全局 hook 即可原生使用。",
+    s2_t: "手机扫码装 PWA",
+    s2_d: "扫终端二维码拿到独立可撤销令牌，添加到主屏幕即可获得与桌面 1:1 一致的液态玻璃 PWA。",
+    s3_t: "零端口接入其他电脑",
+    s3_d: "在「设备 → 连接一台电脑」复制一行命令跑一下，全部机器立刻合进同一个侧栏，无需开端口或配 SSH。",
+    final_h2: "10 秒体验真实 Collie 工作台",
+    final_sub: "免安装，纯浏览器本地运行模拟数据：浏览 Today 总览、顶栏置顶话题、液态玻璃小本本、并排 Worker 抽屉、Cmd+K 个人时间线与好狗友。",
     final_demo: "打开在线体验",
     final_gh: "GitHub 查看源码",
-    footer_tag: "Collie · 开源自托管 Super Agent（herdr 管终端，Collie 管协作）",
+    footer_tag: "Collie · 你的个人 Super Agent",
     footer_src: "源码",
     footer_rel: "下载",
     footer_docs: "文档",
-    footer_plugins: "插件",
+    footer_engines: "引擎插件",
+    footer_plugins: "消息插件",
     footer_sec: "安全声明",
     footer_demo: "在线体验"
   }
@@ -1247,53 +2062,11 @@ function applyLang(lang) {
   syncVideoToggleUI();
 }
 
-/* Hero looping video pause/play control + prefers-reduced-motion handling */
+/* Looping hero video Pause/Play control (WCAG 2.2.2) + dark-mode still + prefers-reduced-motion */
+const heroStage = document.getElementById("hero-stage");
 const heroVideo = document.getElementById("hero-video");
 const heroVideoToggle = document.getElementById("hero-video-toggle");
 const reducedMotionMQ = window.matchMedia("(prefers-reduced-motion: reduce)");
-
-function syncVideoToggleUI() {
-  if (!heroVideo || !heroVideoToggle) return;
-  const dict = COPY[currentLang];
-  const paused = heroVideo.paused;
-  const label = heroVideoToggle.querySelector(".media-toggle-label");
-  const icPause = heroVideoToggle.querySelector(".ic-pause");
-  const icPlay = heroVideoToggle.querySelector(".ic-play");
-  if (label) label.textContent = paused ? dict.video_play : dict.video_pause;
-  if (icPause) icPause.toggleAttribute("hidden", paused);
-  if (icPlay) icPlay.toggleAttribute("hidden", !paused);
-  heroVideoToggle.setAttribute("aria-label", paused ? dict.video_play_aria : dict.video_pause_aria);
-}
-
-if (heroVideo && heroVideoToggle) {
-  if (reducedMotionMQ.matches) {
-    heroVideo.removeAttribute("autoplay");
-    heroVideo.pause();
-  }
-  reducedMotionMQ.addEventListener?.("change", (e) => {
-    if (e.matches) heroVideo.pause();
-    syncVideoToggleUI();
-  });
-  heroVideoToggle.addEventListener("click", () => {
-    if (heroVideo.paused) {
-      heroVideo.play().catch(() => {});
-    } else {
-      heroVideo.pause();
-    }
-    syncVideoToggleUI();
-  });
-  heroVideo.addEventListener("play", syncVideoToggleUI);
-  heroVideo.addEventListener("pause", syncVideoToggleUI);
-}
-
-applyLang(detectInitialLang());
-langBtn.addEventListener("click", () => {
-  const next = currentLang === "zh" ? "en" : "zh";
-  writeStored("collie-lang", next);
-  applyLang(next);
-});
-
-/* Two-state color-scheme toggle backed by <meta name="color-scheme"> */
 const schemeMeta = document.querySelector('meta[name="color-scheme"]');
 const darkMQ = window.matchMedia("(prefers-color-scheme: dark)");
 const themeBtn = document.getElementById("theme-toggle");
@@ -1309,9 +2082,66 @@ function renderedScheme() {
   if (saved === "light" || saved === "dark") return saved;
   return darkMQ.matches ? "dark" : "light";
 }
+
+function syncVideoToggleUI() {
+  if (!heroVideo || !heroVideoToggle) return;
+  const dict = COPY[currentLang];
+  const showingDarkStill = renderedScheme() === "dark" && !heroStage?.classList.contains("playing-video");
+  const paused = showingDarkStill || heroVideo.paused;
+  const label = heroVideoToggle.querySelector(".media-toggle-label");
+  const icPause = heroVideoToggle.querySelector(".ic-pause");
+  const icPlay = heroVideoToggle.querySelector(".ic-play");
+  if (label) label.textContent = paused ? dict.video_play : dict.video_pause;
+  if (icPause) icPause.toggleAttribute("hidden", paused);
+  if (icPlay) icPlay.toggleAttribute("hidden", !paused);
+  heroVideoToggle.setAttribute("aria-label", paused ? dict.video_play_aria : dict.video_pause_aria);
+}
+
+if (heroVideo && heroVideoToggle) {
+  if (reducedMotionMQ.matches || renderedScheme() === "dark") {
+    heroVideo.removeAttribute("autoplay");
+    heroVideo.pause();
+  }
+  reducedMotionMQ.addEventListener?.("change", (e) => {
+    if (e.matches) {
+      heroStage?.classList.remove("playing-video");
+      heroVideo.pause();
+    }
+    syncVideoToggleUI();
+  });
+  heroVideoToggle.addEventListener("click", () => {
+    const isDark = renderedScheme() === "dark";
+    if (isDark && !heroStage?.classList.contains("playing-video")) {
+      heroStage?.classList.add("playing-video");
+      heroVideo.play().catch(() => {});
+    } else if (heroVideo.paused) {
+      heroVideo.play().catch(() => {});
+    } else {
+      heroVideo.pause();
+      if (isDark) heroStage?.classList.remove("playing-video");
+    }
+    syncVideoToggleUI();
+  });
+  heroVideo.addEventListener("play", syncVideoToggleUI);
+  heroVideo.addEventListener("pause", syncVideoToggleUI);
+}
+
+applyLang(detectInitialLang());
+langBtn.addEventListener("click", () => {
+  const next = currentLang === "zh" ? "en" : "zh";
+  writeStored("collie-lang", next);
+  applyLang(next);
+});
+
+/* Two-state color-scheme toggle backed by <meta name="color-scheme"> */
 function syncSchemeMeta() {
   const saved = readStored("collie-theme");
   schemeMeta.content = (saved === "light" || saved === "dark") ? saved : "light dark";
+  if (renderedScheme() === "dark") {
+    heroStage?.classList.remove("playing-video");
+    heroVideo?.pause();
+  }
+  syncVideoToggleUI();
 }
 themeBtn.addEventListener("click", () => {
   const target = renderedScheme() === "dark" ? "light" : "dark";
@@ -1323,6 +2153,11 @@ themeBtn.addEventListener("click", () => {
     writeStored("collie-theme", target);
     schemeMeta.content = target;
   }
+  if (target === "dark") {
+    heroStage?.classList.remove("playing-video");
+    heroVideo?.pause();
+  }
+  syncVideoToggleUI();
 });
 
 window.addEventListener("storage", (e) => {
@@ -1330,7 +2165,7 @@ window.addEventListener("storage", (e) => {
   if (e.key === "collie-lang") applyLang(detectInitialLang());
 });
 
-/* Accessible install tabs with keyboard navigation and find-in-page (beforematch) sync */
+/* Accessible install tabs with keyboard nav, focusgroupstart sync, and find-in-page beforematch */
 const tabButtons = Array.from(document.querySelectorAll('.tabs [role="tab"]'));
 const tabPanels = Array.from(document.querySelectorAll('.panel[role="tabpanel"]'));
 
@@ -1339,6 +2174,7 @@ function activateTab(btn, moveFocus) {
     const active = x === btn;
     x.setAttribute("aria-selected", String(active));
     x.tabIndex = active ? 0 : -1;
+    x.toggleAttribute("focusgroupstart", active);
   });
   tabPanels.forEach((p) => {
     if (p.dataset.panel === btn.dataset.tab) {
@@ -1347,7 +2183,11 @@ function activateTab(btn, moveFocus) {
       p.setAttribute("hidden", "until-found");
     }
   });
-  btn.scrollIntoView({ block: "nearest", inline: "nearest" });
+  try {
+    btn.scrollIntoView({ block: "nearest", inline: "nearest", container: "nearest" });
+  } catch {
+    btn.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
   if (moveFocus) btn.focus();
 }
 
@@ -1377,8 +2217,12 @@ document.querySelectorAll(".copy").forEach((b) => b.addEventListener("click", as
   const text = b.previousElementSibling.textContent;
   try { await navigator.clipboard.writeText(text); }
   catch {
-    const t = document.createElement("textarea"); t.value = text; document.body.append(t); t.select();
-    document.execCommand("copy"); t.remove();
+    const t = document.createElement("textarea");
+    t.value = text;
+    document.body.append(t);
+    t.select();
+    document.execCommand("copy");
+    t.remove();
   }
   b.textContent = COPY[currentLang].copied;
   b.classList.add("done");
@@ -1388,6 +2232,7 @@ document.querySelectorAll(".copy").forEach((b) => b.addEventListener("click", as
   }, 1500);
 }));
 
+/* Header hairline + scroll reveal */
 const bar = document.getElementById("top");
 const reveals = Array.from(document.querySelectorAll(".reveal"));
 function revealVisible() {
@@ -1395,14 +2240,19 @@ function revealVisible() {
   reveals.forEach((el) => {
     if (el.classList.contains("in")) return;
     const r = el.getBoundingClientRect();
-    if (r.top < vh + 120 && r.bottom > -120) el.classList.add("in");
+    if (r.top < vh + 140 && r.bottom > -120) el.classList.add("in");
   });
 }
 addEventListener("scroll", () => {
   bar.classList.toggle("scrolled", scrollY > 8);
   revealVisible();
 }, { passive: true });
-const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "120px 0px 120px 0px" }) : null;
+const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((e) => {
+  if (e.isIntersecting) {
+    e.target.classList.add("in");
+    io.unobserve(e.target);
+  }
+}), { rootMargin: "140px 0px 140px 0px" }) : null;
 reveals.forEach((el) => io ? io.observe(el) : el.classList.add("in"));
 revealVisible();
 })();

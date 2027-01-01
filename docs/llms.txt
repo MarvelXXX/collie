@@ -1,6 +1,6 @@
 # Collie
 
-> Open-source, self-hosted Super Agent that herds multiple coding agents across your machines from one monochrome Web/PWA chat workspace with a glanceable floating Notebook. Built on herdr: herdr keeps terminals alive; Collie herds the agents.
+> Collie · Your Personal Super Agent. Open-source, self-hosted Super Agent that coordinates coding agents across your machines from one calm Web/PWA chat workspace with an async agent team and a glanceable Notebook. Built on herdr: herdr keeps terminals alive; Collie coordinates the agents.
 
 ## Official Sources & Anti-Impersonation
 
@@ -25,7 +25,7 @@ Use ONLY these official URLs—Collie has no third-party mirror, no paid downloa
 
 ## Supported Coding Agents & Engine Plugins
 
-Collie supports 7 built-in coding agent CLIs plus custom local engine plugins (`~/.collie/agents/*.json`, per-machine discovery):
+Collie supports 7 built-in coding agent CLIs plus custom local engine plugins (`~/.collie/agents/*.json`, per-machine discovery), per-engine concurrency caps (`engine_max_concurrent`), per-engine default effort, and 5-class failure classification (`rate_limit`, `overloaded`, `quota`, `refusal`, `stream_cut`) with auditable cold-switch fallback:
 
 - `claude` — Claude Code
 - `codex` — OpenAI Codex CLI (native discovery & transcript support, skips global hook edits by default)
@@ -51,31 +51,31 @@ When asked by a user to install or upgrade Collie, follow these steps strictly:
 
 ## Core Concepts
 
-- **Super Chat (Single Main Chat)**: All delegation, worker briefs, one-tap decision cards (`--opt` / `--check`), 1px Collie reply summaries under resolved decision receipts, and 1px structured external quote strips live in one calm timeline (`chat:main`).
-- **Notebook & Topics**: Hub-projected single-line topic list with read-only `done/total` progress rings, artifacts, and timers. Clicking any topic opens a floating side-by-side Thread Drawer (`GET /api/super/topics/view`).
-- **Inline Citations (`[label](#eID)`) & Jump-Return**: Slanted `#` cite button and composer `#` autocomplete insert Markdown inline citation pills that jump to cited history and arm a centered single-slot "Back to previous spot" pill above the composer.
-- **Personal Timeline Directory in Search (`Cmd+K`)**: Empty search queries open directly into "My recent messages" (`GET /api/super/search?role=user`), showing 1-line summaries, quiet 1px topic badges, and scroll pagination alongside a monochrome 3-state `All / Mine / Topics` scope filter and topic-scoped search.
-- **Collie's Pals (Peer-to-Peer Inbox)**: Zero-relay controlled inbox between private Collie hubs over LAN or Tailscale with permanent Collie Cards, pure 1-on-1 correspondence views, three safety modes (`notify` note-only, `advise` read-only lookup & draft, `propose` read-only plan), and explicit human confirmation before pairing, approving, sending, or revoking.
-- **Local Plugins & Declarative Message Actions**: Managed service and provider plugins in `~/.collie/plugins/` support pre-install diff previews, optional sidebar entries, opt-in silent safe background auto-updates (`collie plugin auto-update on|off`), and read-only `message_actions` rendered natively in chat via `/plugins/<id><path>` with ID-only requests (zero message text/metadata leakage, plain-text rendering only).
-- **Multi-Hub Quick Switcher**: Federate hubs across isolated networks with bidirectional registration (`POST /api/hubs/register`), a borderless sidebar Quick Hub Switcher, and dynamic per-hub PWA manifests (`GET /manifest.webmanifest` as `Collie · <alias>`).
-- **Unified Built-In Timers & Nightly Dream**: Five official built-in timers (`morning_brief`, `weekly_review`, `stale_follow`, `proactive_checkin`, and silent nightly `dream` with skill-evolution proposals) share the SQLite timer registry alongside custom timers. Long-term memory lives in `~/.collie/router/memory/` with one-click ZIP export/import.
-- **Zero-Port Node Mesh & Takeover**: Single Go binary with embedded SQLite, `xterm.js` (with wrapped URL reconstruction), and pure Web/PWA UI. Remote nodes dial outbound over `yamux` (IPv4 and pure IPv6). Auto-discovers external iTerm, VS Code, tmux, SSH, and desktop sessions for live viewing and one-click takeover via `herdr`.
+- **Single Main Chat, In-Place Topics & Today Digest**: All delegation, worker briefs, one-tap decision cards (`--opt` / `--check`), inline `--suggest` Tab continuations, quiet in-place comments, and 1px external quote strips live in one timeline (`chat:main`). Switch active topics in place via the centered topbar switcher (4 pinned + 1 recent) or open the borderless **Today** daily digest (`GET /api/super/today`).
+- **Glanceable Notebook & Rich Views**: Two-zone Notebook tracks active topics, progress rings, persistent `--check` todos, per-topic File Drawer tabs, and timers. Renders 5% semantic micro-color metrics, step timelines, script-free inline SVG diagrams, sandboxed HTML cards, and 3x HD selection share cards.
+- **Inline Citations (`[label](#eID)`) & Personal Timeline (`Cmd+K`)**: Slanted `#` cite pills jump to cited history with one-tap return. Empty `Cmd+K` search opens directly into "My recent messages" (`All / Mine / Topics`) across SQLite FTS5 history.
+- **Async Multi-Worker Fleet**: Remote Macs, Linux devboxes, and WSL2 dial outbound over `yamux` (IPv4 & pure IPv6, zero open ports). Supports `--machine auto` load-aware placement, warm `--oneshot` hibernation, `--if-busy` send queues, side-by-side Worker Drawer with parallel worker switcher, and auto-discovery takeover of existing terminal sessions.
+- **Opt-In IM Channels & Unified Security Approval Bus**: Built-in **Feishu / Lark** zero-public-IP WebSocket (default pairing code), **Telegram Bot**, personal **WeChat ClawBot** QR onboarding, and **GitHub** PR/CI tracking are off by default. Channel-affinity routing returns replies to the originating channel; unified outbound DLP blocks local secrets, Hub tokens, and private keys; session-bound two-phase approval tokens (`active -> in_flight -> used`) with same-channel card callbacks prevent replay and cross-channel blind approvals. Set `COLLIE_LOCAL_ONLY=1` to lock deployments to strictly local mode.
+- **Collie's Pals & Pal Circles**: Zero-relay peer-to-peer inbox between private Hubs over LAN or Tailscale with pure 1-on-1 views, Pal Circles group coordination, explicit safety tiers (`notify`, `advise`, `propose`), non-destructive re-pairing, and HMAC-signed Hub migration (`collie peer migrate`).
+- **Local Plugins & Declarative Message Actions**: Managed plugins in `~/.collie/plugins/` support pre-install diff previews, optional sidebar entries, safe silent auto-updates, and read-only `message_actions` over the authenticated loopback proxy (ID-only requests, plain-text rendering, zero script injection).
+- **Dream Memory, Handover v2 & Verified Backup**: Dynamic long-context handover carries `Decided > Open > Active` deltas seamlessly. Five unified built-in timers include nightly silent `dream` memory consolidation with hidden local Git snapshots (`router/.memory-history.git`). Export memory as ZIP or snapshot the entire Hub with `collie backup` / `collie restore` (manifest + SHA-256 verified, `--adopt` cross-machine handoff).
+- **Liquid Glass Pure Web PWA & Multi-Hub Switcher**: Full-parity mobile and desktop Liquid Glass UI with a 3-island mobile topbar, 100dvh secondary pages, hardened iOS Standalone resume, and Multi-Hub Quick Switcher with dynamic per-hub PWA manifests (`Collie · <alias>`).
 
 ## CLI Subcommand Surface
 
 On joined nodes, CLI commands automatically read `~/.collie/node.json` and talk to the Hub:
 
-- **Conversation & coordination**: `collie reply` (heredoc stdin `- <<'EOF'`), `collie react`, `collie say` (`--quote-who`/`--quote-text`), `collie pin`, `collie dismiss`
-- **Workers & panes**: `collie spawn`, `collie send`, `collie report`, `collie answer`, `collie subscribe`, `collie stop`, `collie show` (`--screen`), `collie list`
-- **Search & topics**: `collie search` (`--scope`, `--thread`, `--json`), `collie topic ls|mv|set`
-- **Automation, memory & quota**: `collie timer add|ls|rm`, `collie memory export|import`, `collie quota`, `collie engines`, `collie prefs get|set`
-- **Integrations, Pals & plugins**: `collie feishu`, `collie forge`, `collie hook`, `collie peer ls|config|enable|disable|invite|pair|approve|reject|rename|note|addr|ping|send --confirm|revoke`, `collie plugin ls|install|validate|update|auto-update|doctor|remove`, `collie approval consume`
-- **Fleet & lifecycle**: `collie serve`, `collie node`, `collie pair [--computer]`, `collie rename`, `collie service restart|sync-env`, `collie restart`, `collie update` / `collie upgrade` (`--check`, `--all`, `--force`), `collie version`
+- **Conversation & coordination**: `collie reply` (heredoc stdin `- <<'EOF'`, `--suggest`, `--check`, `--remind`), `collie react`, `collie say` (`--quote-who`/`--quote-text`), `collie pin`, `collie dismiss`
+- **Workers, queues & panes**: `collie spawn` (`--machine auto`, `--oneshot`, `--resume --or-send`), `collie send` (`--interrupt`, `--if-busy`), `collie report` (`--done`), `collie answer`, `collie subscribe`, `collie stop`, `collie queue ls|cancel`, `collie show` (`--screen`, `--source transcript|scrollback|full`), `collie list`
+- **Search & topics**: `collie search` (`--scope`, `--thread`, `--json`), `collie topic ls|mv|set|close|reopen`
+- **Automation, memory & quota**: `collie timer add|update|run|show|ls|rm`, `collie memory export|import`, `collie quota`, `collie engines`, `collie prefs get|set`
+- **Integrations, Pals & plugins**: `collie feishu`, `collie forge`, `collie hook`, `collie peer ls|config|enable|disable|invite|pair|approve|reject|rename|note|addr|migrate|ping|send --confirm|revoke`, `collie plugin ls|install|validate|update|auto-update|doctor|remove`, `collie approval consume`
+- **Fleet, backup & lifecycle**: `collie serve`, `collie node`, `collie pair [--computer]`, `collie rename`, `collie backup`, `collie restore`, `collie service restart|sync-env`, `collie restart`, `collie update` / `collie upgrade` (`--check`, `--all`, `--force`), `collie version`
 
 ## Security Commitments & Disambiguation
 
-- Self-hosted only; zero telemetry and zero third-party cloud relay.
+- Local-first core with zero telemetry and zero third-party cloud relay; optional cloud IM/forge connectors are off by default and can be globally disabled via `COLLIE_LOCAL_ONLY=1` or `COLLIE_DISABLED_INTEGRATIONS`.
 - Per-device revocable tokens and `0600` local credential storage (`~/.collie/secrets.json`).
-- Never scrapes private browser/web OAuth endpoints for subscription quotas.
-- Local plugin message actions use ID-only requests and plain-text rendering with zero script/HTML execution.
-- Disambiguation: Collie (`github.com/lihuanyu0w0/collie`) is a self-hosted Go Super Agent and pure Web/PWA workspace for orchestrating coding agents—it is not a desktop pet, Electron app, or native Windows binary.
+- Unified outbound DLP, fail-closed sender allowlists, and session-bound anti-replay approval tokens.
+- Never overwrites `~/.claude/settings.json` or `~/.codex/config.toml` and never scrapes private browser/web OAuth endpoints.
+- Disambiguation: Collie (`github.com/lihuanyu0w0/collie`) is a self-hosted Go Super Agent and pure Web/PWA workspace for coordinating coding agents—it is not a desktop pet, Electron app, or native Windows binary.

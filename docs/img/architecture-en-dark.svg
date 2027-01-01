@@ -1,141 +1,75 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 656" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', 'Helvetica Neue', sans-serif">
-  <style>
-    .bg { fill: #0b0b0c; }
-    .box { fill: #131315; stroke: #26262b; stroke-width: 1; }
-    .inner { fill: #0f0f11; stroke: #26262b; stroke-width: 1; }
-    .core { fill: #141417; stroke: #d4d4d0; stroke-width: 1.1; }
-    .hub { fill: none; stroke: #d4d4d0; stroke-width: 1.25; }
-    .chip { fill: #18181c; stroke: #2b2b31; stroke-width: 1; }
-    .t { fill: #ededeb; font-size: 14.5px; font-weight: 600; }
-    .t2 { fill: #ededeb; font-size: 13px; font-weight: 600; }
-    .s { fill: #a6a6a0; font-size: 11.2px; }
-    .m { fill: #7c7c76; font-size: 10.8px; }
-    .m-mask { fill: #7c7c76; font-size: 10.8px; paint-order: stroke; stroke: #0b0b0c; stroke-width: 7px; stroke-linejoin: round; }
-    .k { fill: #ededeb; font-size: 11.5px; font-family: 'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, monospace; }
-    .a { stroke: #7c7c76; stroke-width: 1.15; fill: none; marker-end: url(#arr); }
-    .ad { stroke: #7c7c76; stroke-width: 1.15; fill: none; stroke-dasharray: 4 4; marker-end: url(#arr); }
-    .ac { stroke: #d4d4d0; stroke-width: 1.25; fill: none; marker-end: url(#arrc); }
-    .head { fill: #7c7c76; }
-    .headc { fill: #d4d4d0; }
-    .dot { fill: #f0a35e; }
-  </style>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 500" width="1040" height="500" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', 'Helvetica Neue', sans-serif">
   <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path class="head" d="M0,1 L10,5 L0,9 z"/></marker>
-    <marker id="arrc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path class="headc" d="M0,1 L10,5 L0,9 z"/></marker>
+    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M1,1.5 L9,5 L1,8.5 z" fill="#8b8b85"/>
+    </marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M1,1.5 L9,5 L1,8.5 z" fill="#559f76"/>
+    </marker>
   </defs>
-  <rect class="bg" width="1000" height="656" rx="14"/>
+  <rect x="1" y="1" width="1038" height="498" rx="16" fill="#151519" stroke="#282830" stroke-width="1"/>
+  <text x="28" y="34" font-size="15" font-weight="650" fill="#ededeb">Collie Architecture · Local-First Hub &amp; Security Bus</text>
+  <text x="1012" y="34" font-size="12" fill="#8b8b85" text-anchor="end">Single Go binary · Zero-port yamux mesh · Opt-in channels</text>
+  <line x1="28" y1="54" x2="1012" y2="54" stroke="#282830" stroke-width="1"/>
 
-  <!-- Multi-Hub browser arc -->
-  <path class="ad" d="M182,48 V26 H824 V46"/>
-  <text class="m" x="503" y="19" text-anchor="middle">Quick Hub Switcher: connect browsers directly to hubs in isolated networks with per-hub PWA manifests</text>
+  <!-- Upper Zone: Local-First Core vs Opt-In External Channels -->
+  <rect x="28" y="72" width="466" height="132" rx="12" fill="#131c26" stroke="#273b52" stroke-width="1"/>
+  <rect x="46" y="88" width="122" height="22" rx="11" fill="#1a293a"/>
+  <text x="107" y="103" font-size="11" font-weight="600" fill="#8db9e6" text-anchor="middle">Local-First Core</text>
+  <text x="180" y="103" font-size="13" font-weight="620" fill="#ededeb">Zero telemetry · Zero cloud relay</text>
+  <text x="46" y="135" font-size="12.5" fill="#adada7">• Single Go binary + SQLite WAL + embedded Liquid Glass PWA</text>
+  <text x="46" y="159" font-size="12.5" fill="#adada7">• Macs, Linux &amp; WSL2 dial out over yamux (IPv4 &amp; pure IPv6)</text>
+  <text x="46" y="183" font-size="12.5" fill="#adada7">• Direct P2P Pals &amp; Circles · enforce COLLIE_LOCAL_ONLY=1</text>
 
-  <!-- Top row: Clients / Integrations / Multi-Hub & Pals -->
-  <rect class="box" x="32" y="50" width="300" height="68" rx="10"/>
-  <text class="t" x="50" y="77">Phone · Tablet · Desktop</text>
-  <text class="s" x="50" y="100">QR pairing · synced unread · pure Web PWA</text>
+  <circle cx="520" cy="138" r="14" fill="#1b1b20" stroke="#3e3e49" stroke-width="1"/>
+  <path d="M514 135.5h12M523 133l3 2.5-3 2.5M526 140.5h-12M517 138l-3 2.5 3 2.5" fill="none" stroke="#adada7" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
 
-  <rect class="box" x="350" y="50" width="312" height="68" rx="10"/>
-  <text class="t" x="368" y="77">GitHub · Feishu/Lark · Plugins</text>
-  <text class="s" x="368" y="100">PR/CI · zero-IP WS cards · cron &amp; webhooks</text>
+  <rect x="546" y="72" width="466" height="132" rx="12" fill="#221b12" stroke="#483722" stroke-width="1"/>
+  <rect x="564" y="88" width="122" height="22" rx="11" fill="#302516"/>
+  <text x="625" y="103" font-size="11" font-weight="600" fill="#e5b070" text-anchor="middle">Opt-In Channels</text>
+  <text x="698" y="103" font-size="13" font-weight="620" fill="#ededeb">Off by default · Allowlisted</text>
+  <text x="564" y="135" font-size="12.5" fill="#adada7">• Feishu WS (pairing code), Telegram Bot &amp; WeChat ClawBot</text>
+  <text x="564" y="159" font-size="12.5" fill="#adada7">• GitHub &amp; pluggable Git forges with channel-affinity routing</text>
+  <text x="564" y="183" font-size="12.5" fill="#adada7">• Loopback local plugins: ID-only actions, zero script injection</text>
 
-  <rect class="box" x="680" y="50" width="288" height="68" rx="10" stroke-dasharray="5 4"/>
-  <text class="t" x="698" y="77">Other Hubs · Collie's Pals</text>
-  <text class="s" x="698" y="100">Quick switcher · zero-relay P2P pal inbox</text>
+  <line x1="28" y1="224" x2="1012" y2="224" stroke="#282830" stroke-width="1"/>
+  <rect x="404" y="213" width="232" height="22" rx="11" fill="#151519"/>
+  <text x="520" y="228" font-size="11.5" font-weight="600" fill="#8b8b85" text-anchor="middle">Hub Execution &amp; Security Loop</text>
 
-  <!-- Top -> Hub arrows -->
-  <path class="a" d="M182,118 V162"/>
-  <text class="m" x="192" y="145">HTTP + SSE</text>
-  <path class="a" d="M506,118 V162"/>
-  <text class="m" x="516" y="145">Events &amp; /plugins/*</text>
-  <path class="ad" d="M824,118 V162"/>
-  <text class="m" x="834" y="145">P2P inbox</text>
+  <!-- Lower Zone: 3-Stage Closed Loop -->
+  <rect x="28" y="248" width="296" height="150" rx="12" fill="#131c26" stroke="#273b52" stroke-width="1"/>
+  <rect x="46" y="264" width="90" height="21" rx="10.5" fill="#1a293a"/>
+  <text x="91" y="278.5" font-size="11" font-weight="620" fill="#8db9e6" text-anchor="middle">01 Hot Route</text>
+  <text x="46" y="308" font-size="14" font-weight="640" fill="#ededeb">Router &amp; Multi-Engine</text>
+  <text x="46" y="332" font-size="12" fill="#adada7">7 CLIs + ~/.collie/agents ACP/TUI</text>
+  <text x="46" y="353" font-size="12" fill="#adada7">5 failure classes &amp; auditable cold-switch</text>
+  <text x="46" y="374" font-size="12" fill="#adada7">Slow-init guard · per-engine concurrency</text>
 
-  <!-- Main Hub enclosure -->
-  <rect class="hub" x="20" y="166" width="960" height="304" rx="14"/>
-  <circle class="dot" cx="44" cy="191" r="4"/>
-  <text class="t" x="56" y="196">collie hub</text>
-  <text class="s" x="140" y="196">Always-on machine · Single Go binary + SQLite + embedded Web UI</text>
+  <rect x="372" y="248" width="296" height="150" rx="12" fill="#231617" stroke="#4a2a2c" stroke-width="1"/>
+  <rect x="390" y="264" width="92" height="21" rx="10.5" fill="#331e20"/>
+  <text x="436" y="278.5" font-size="11" font-weight="620" fill="#e59690" text-anchor="middle">02 DLP Gate</text>
+  <text x="390" y="308" font-size="14" font-weight="640" fill="#ededeb">Workers &amp; Outbound DLP</text>
+  <text x="390" y="332" font-size="12" fill="#adada7">Parallel herdr workers (--machine auto)</text>
+  <text x="390" y="353" font-size="12" fill="#adada7">Unified DLP blocks secrets &amp; private keys</text>
+  <text x="390" y="374" font-size="12" fill="#adada7">Warm --oneshot sleep · stall self-heal</text>
 
-  <!-- Left column: Workspace UI -->
-  <rect class="inner" x="38" y="212" width="268" height="240" rx="10"/>
-  <text class="t2" x="54" y="239">Collaboration Workspace</text>
-  <text class="s" x="54" y="266">Floating Notebook &amp; side thread drawer</text>
-  <text class="s" x="54" y="292">Inline # cites, jump &amp; return-to-spot</text>
-  <text class="s" x="54" y="318">1px reply summaries &amp; external quotes</text>
-  <text class="s" x="54" y="344">Search timeline (All / Mine / Topics)</text>
-  <text class="s" x="54" y="370">1-on-1 Pals &amp; read-only plugin actions</text>
-  <line x1="54" y1="408" x2="290" y2="408" stroke="#26262b" stroke-width="1"/>
-  <text class="m" x="54" y="432">Per-device revocable tokens · Self-hosted</text>
+  <rect x="716" y="248" width="296" height="150" rx="12" fill="#13211a" stroke="#274736" stroke-width="1"/>
+  <rect x="734" y="264" width="92" height="21" rx="10.5" fill="#1a3125"/>
+  <text x="780" y="278.5" font-size="11" font-weight="620" fill="#7fd1a3" text-anchor="middle">03 Approve</text>
+  <text x="734" y="308" font-size="14" font-weight="640" fill="#ededeb">Notebook, Approval &amp; Dream</text>
+  <text x="734" y="332" font-size="12" fill="#adada7">Session-bound two-phase anti-replay tokens</text>
+  <text x="734" y="353" font-size="12" fill="#adada7">Same-channel callbacks (no blind approvals)</text>
+  <text x="734" y="374" font-size="12" fill="#adada7">Dream Git snapshots &amp; SHA-256 Hub backup</text>
 
-  <!-- Center column: Super Agent Core -->
-  <rect class="core" x="322" y="212" width="388" height="240" rx="10"/>
-  <text class="t2" x="340" y="239">Collie · Super Agent Core</text>
+  <path d="M 324 323 C 338 314, 356 314, 369 323" fill="none" stroke="#8b8b85" stroke-width="1.4" marker-end="url(#arr)"/>
+  <text x="347" y="307" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="10.5" fill="#8b8b85" text-anchor="middle">spawn</text>
 
-  <rect class="inner" x="340" y="255" width="108" height="54" rx="8"/>
-  <text class="t2" x="352" y="278">Inbox</text>
-  <text class="m" x="352" y="297">Policy · Dedup</text>
+  <path d="M 668 323 C 682 314, 700 314, 713 323" fill="none" stroke="#8b8b85" stroke-width="1.4" marker-end="url(#arr)"/>
+  <text x="691" y="307" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="10.5" fill="#8b8b85" text-anchor="middle">report</text>
 
-  <rect class="inner" x="462" y="255" width="108" height="54" rx="8"/>
-  <text class="t2" x="474" y="278">Router</text>
-  <text class="m" x="474" y="297">Triage · Brief</text>
+  <path d="M 864 398 C 864 438, 790 438, 520 438 C 250 438, 176 438, 176 401" fill="none" stroke="#559f76" stroke-width="1.45" stroke-dasharray="5 4" marker-end="url(#arr-g)"/>
+  <rect x="304" y="425" width="432" height="24" rx="12" fill="#13211a" stroke="#274736" stroke-width="1"/>
+  <text x="520" y="441" font-size="11.2" font-weight="550" fill="#7fd1a3" text-anchor="middle">Human confirmation · Decided &gt; Open &gt; Active handover · Next turn</text>
 
-  <rect class="inner" x="584" y="255" width="108" height="54" rx="8"/>
-  <text class="t2" x="596" y="278">Worker × N</text>
-  <text class="m" x="596" y="297">Parallel fleet</text>
-
-  <path class="ac" d="M448,282 H460"/>
-  <path class="ac" d="M570,282 H582"/>
-  <path class="ac" d="M638,309 V330 H394 V311"/>
-  <text class="m" x="516" y="348" text-anchor="middle">collie report: results &amp; stalls return; self-heals before pinging you</text>
-  <line x1="340" y1="364" x2="692" y2="364" stroke="#26262b" stroke-width="1"/>
-  <text class="s" x="340" y="387">Multi-CLI Router &amp; Workers (7 CLIs + ACP / TUI plugins)</text>
-  <text class="s" x="340" y="411">SQLite state + ~/.collie/router/memory/ long-term notes</text>
-  <text class="s" x="340" y="435">Silent nightly dream · built-in timers · quota tracking</text>
-
-  <!-- Right column: herdr + Plugin Runtime -->
-  <rect class="inner" x="726" y="212" width="236" height="240" rx="10"/>
-  <text class="t2" x="742" y="239">herdr + Plugin Runtime</text>
-  <text class="s" x="742" y="262">Persistent panes survive closing tabs</text>
-
-  <rect class="chip" x="742" y="276" width="98" height="28" rx="6"/>
-  <text class="k" x="791" y="294" text-anchor="middle">claude</text>
-  <rect class="chip" x="848" y="276" width="98" height="28" rx="6"/>
-  <text class="k" x="897" y="294" text-anchor="middle">codex</text>
-
-  <rect class="chip" x="742" y="312" width="98" height="28" rx="6"/>
-  <text class="k" x="791" y="330" text-anchor="middle">antigravity</text>
-  <rect class="chip" x="848" y="312" width="98" height="28" rx="6"/>
-  <text class="k" x="897" y="330" text-anchor="middle">cursor</text>
-
-  <rect class="chip" x="742" y="348" width="98" height="28" rx="6"/>
-  <text class="k" x="791" y="366" text-anchor="middle">pi · omp</text>
-  <rect class="chip" x="848" y="348" width="98" height="28" rx="6"/>
-  <text class="k" x="897" y="366" text-anchor="middle">ACP · TUI</text>
-
-  <line x1="742" y1="392" x2="946" y2="392" stroke="#26262b" stroke-width="1"/>
-  <text class="m" x="742" y="414">Local plugins (~/.collie/plugins)</text>
-  <text class="m" x="742" y="436">Take over iTerm / VS Code / desktop</text>
-
-  <!-- Node -> Hub yamux tunnels -->
-  <path class="a" d="M182,526 V474"/>
-  <path class="a" d="M506,526 V474"/>
-  <path class="a" d="M824,526 V474"/>
-  <rect class="bg" x="236" y="492" width="540" height="20" rx="4"/>
-  <text class="m" x="506" y="506" text-anchor="middle">Outbound yamux tunnels: zero open ports, no SSH, dual-stack IPv4 &amp; pure IPv6</text>
-
-  <!-- Bottom row: Nodes -->
-  <rect class="box" x="32" y="530" width="300" height="96" rx="10"/>
-  <text class="t" x="50" y="558">Your Mac</text>
-  <text class="k" x="50" y="582">collie node + herdr</text>
-  <text class="s" x="50" y="606">Behind NAT · local :17788 Dock PWA</text>
-
-  <rect class="box" x="350" y="530" width="312" height="96" rx="10"/>
-  <text class="t" x="368" y="558">Linux / WSL2 Devbox</text>
-  <text class="k" x="368" y="582">collie node + herdr</text>
-  <text class="s" x="368" y="606">Per-machine ~/.collie/agents/*.json discovery</text>
-
-  <rect class="box" x="680" y="530" width="288" height="96" rx="10"/>
-  <text class="t" x="698" y="558">Cloud VM / Server</text>
-  <text class="k" x="698" y="582">collie node + herdr</text>
-  <text class="s" x="698" y="606">collie update --all without stopping agents</text>
+  <text x="520" y="481" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="11.2" fill="#8b8b85" text-anchor="middle">[ Control: Single-Chat Hub  ·  Mesh: Outbound yamux Nodes  ·  Trust: DLP &amp; Session Approvals ]</text>
 </svg>

@@ -1,141 +1,75 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 656" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Noto Sans CJK SC', 'PingFang SC', 'Hiragino Sans GB', 'Segoe UI', sans-serif">
-  <style>
-    .bg { fill: #ffffff; }
-    .box { fill: #f8f8f7; stroke: #dcdcd7; stroke-width: 1; }
-    .inner { fill: #ffffff; stroke: #e2e2dd; stroke-width: 1; }
-    .core { fill: #f7f7f5; stroke: #18181b; stroke-width: 1.1; }
-    .hub { fill: none; stroke: #18181b; stroke-width: 1.25; }
-    .chip { fill: #f8f8f7; stroke: #dcdcd7; stroke-width: 1; }
-    .t { fill: #111111; font-size: 15px; font-weight: 600; }
-    .t2 { fill: #111111; font-size: 13.5px; font-weight: 600; }
-    .s { fill: #52524c; font-size: 12px; }
-    .m { fill: #76766f; font-size: 11.2px; }
-    .m-mask { fill: #76766f; font-size: 11.2px; paint-order: stroke; stroke: #ffffff; stroke-width: 7px; stroke-linejoin: round; }
-    .k { fill: #111111; font-size: 11.5px; font-family: 'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, monospace; }
-    .a { stroke: #76766f; stroke-width: 1.15; fill: none; marker-end: url(#arr); }
-    .ad { stroke: #76766f; stroke-width: 1.15; fill: none; stroke-dasharray: 4 4; marker-end: url(#arr); }
-    .ac { stroke: #18181b; stroke-width: 1.25; fill: none; marker-end: url(#arrc); }
-    .head { fill: #76766f; }
-    .headc { fill: #18181b; }
-    .dot { fill: #b45309; }
-  </style>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 500" width="1040" height="500" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', sans-serif">
   <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path class="head" d="M0,1 L10,5 L0,9 z"/></marker>
-    <marker id="arrc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path class="headc" d="M0,1 L10,5 L0,9 z"/></marker>
+    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M1,1.5 L9,5 L1,8.5 z" fill="#6d6d66"/>
+    </marker>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M1,1.5 L9,5 L1,8.5 z" fill="#488e68"/>
+    </marker>
   </defs>
-  <rect class="bg" width="1000" height="656" rx="14"/>
+  <rect x="1" y="1" width="1038" height="498" rx="16" fill="#f8f8f7" stroke="#e3e3de" stroke-width="1"/>
+  <text x="28" y="34" font-size="15" font-weight="650" fill="#111111">Collie 架构 · 本地优先 Hub 与安全审批总线</text>
+  <text x="1012" y="34" font-size="12" fill="#6d6d66" text-anchor="end">单 Go 二进制 · 零端口 yamux 互联 · 外部渠道按需启用</text>
+  <line x1="28" y1="54" x2="1012" y2="54" stroke="#e3e3de" stroke-width="1"/>
 
-  <!-- Multi-Hub browser arc -->
-  <path class="ad" d="M182,48 V26 H824 V46"/>
-  <text class="m" x="503" y="19" text-anchor="middle">多 Hub 快切：浏览器直连不同网络里的多个 Hub，侧栏与 PWA 独立标识</text>
+  <!-- Upper Zone: Local-First Core vs Opt-In External Channels -->
+  <rect x="28" y="72" width="466" height="132" rx="12" fill="#f2f6fb" stroke="#c6d7eb" stroke-width="1"/>
+  <rect x="46" y="88" width="116" height="22" rx="11" fill="#e3edf8"/>
+  <text x="104" y="103" font-size="11" font-weight="600" fill="#224e7a" text-anchor="middle">本地优先核心层</text>
+  <text x="174" y="103" font-size="13" font-weight="620" fill="#111111">零遥测 · 零第三方云中转</text>
+  <text x="46" y="135" font-size="12.5" fill="#4f4f49">• 单 Go 二进制 + SQLite WAL + 全内嵌液态玻璃 Web PWA</text>
+  <text x="46" y="159" font-size="12.5" fill="#4f4f49">• Mac / Linux / WSL2 经出站 yamux 隧道连入（IPv4/IPv6）</text>
+  <text x="46" y="183" font-size="12.5" fill="#4f4f49">• 好狗友 &amp; 狗友圈直连，可设 COLLIE_LOCAL_ONLY=1 锁死</text>
 
-  <!-- Top row: Clients / Integrations / Multi-Hub & Pals -->
-  <rect class="box" x="32" y="50" width="300" height="68" rx="10"/>
-  <text class="t" x="50" y="77">手机 · 平板 · 电脑浏览器</text>
-  <text class="s" x="50" y="100">扫码配对 · 跨端未读同步 · PWA 独立应用</text>
+  <circle cx="520" cy="138" r="14" fill="#ffffff" stroke="#c9c9c2" stroke-width="1"/>
+  <path d="M514 135.5h12M523 133l3 2.5-3 2.5M526 140.5h-12M517 138l-3 2.5 3 2.5" fill="none" stroke="#4f4f49" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
 
-  <rect class="box" x="350" y="50" width="312" height="68" rx="10"/>
-  <text class="t" x="368" y="77">GitHub · 飞书长连接 · 本地插件</text>
-  <text class="s" x="368" y="100">PR / CI · 双向决策卡片 · 定时巡检与 Webhook</text>
+  <rect x="546" y="72" width="466" height="132" rx="12" fill="#fbf6ee" stroke="#e6d0b0" stroke-width="1"/>
+  <rect x="564" y="88" width="116" height="22" rx="11" fill="#f4e8d3"/>
+  <text x="622" y="103" font-size="11" font-weight="600" fill="#85480a" text-anchor="middle">可选外部接入层</text>
+  <text x="692" y="103" font-size="13" font-weight="620" fill="#111111">默认关闭 · 失败关闭白名单</text>
+  <text x="564" y="135" font-size="12.5" fill="#4f4f49">• 飞书零公网 WS（默认配对码）、Telegram Bot、个人微信</text>
+  <text x="564" y="159" font-size="12.5" fill="#4f4f49">• GitHub 与自定义 CLI 托管源，按来路渠道亲和回传</text>
+  <text x="564" y="183" font-size="12.5" fill="#4f4f49">• ~/.collie/plugins/ 回环代理，消息动作仅传 ID 零脚本</text>
 
-  <rect class="box" x="680" y="50" width="288" height="68" rx="10" stroke-dasharray="5 4"/>
-  <text class="t" x="698" y="77">其他 Hub · 好狗友（Pals）</text>
-  <text class="s" x="698" y="100">零中转点对点收件箱 · 多网络 Hub 快切</text>
+  <line x1="28" y1="224" x2="1012" y2="224" stroke="#e3e3de" stroke-width="1"/>
+  <rect x="404" y="213" width="232" height="22" rx="11" fill="#f8f8f7"/>
+  <text x="520" y="228" font-size="11.5" font-weight="600" fill="#6d6d66" text-anchor="middle">Hub 执行与安全审批闭环</text>
 
-  <!-- Top -> Hub arrows -->
-  <path class="a" d="M182,118 V162"/>
-  <text class="m" x="192" y="145">HTTP + SSE</text>
-  <path class="a" d="M506,118 V162"/>
-  <text class="m" x="516" y="145">事件与 /plugins/*</text>
-  <path class="ad" d="M824,118 V162"/>
-  <text class="m" x="834" y="145">P2P 收件箱</text>
+  <!-- Lower Zone: 3-Stage Closed Loop -->
+  <rect x="28" y="248" width="296" height="150" rx="12" fill="#f2f6fb" stroke="#c6d7eb" stroke-width="1"/>
+  <rect x="46" y="264" width="94" height="21" rx="10.5" fill="#e3edf8"/>
+  <text x="93" y="278.5" font-size="11" font-weight="620" fill="#224e7a" text-anchor="middle">01 引擎热路由</text>
+  <text x="46" y="308" font-size="14" font-weight="640" fill="#111111">主路由与多引擎编排</text>
+  <text x="46" y="332" font-size="12" fill="#4f4f49">7 种内置 CLI + 本地 ACP/TUI 插件</text>
+  <text x="46" y="353" font-size="12" fill="#4f4f49">5 类故障分级与防抖可审计冷切换</text>
+  <text x="46" y="374" font-size="12" fill="#4f4f49">慢启动 TUI 护栏 · 按引擎并发上限</text>
 
-  <!-- Main Hub enclosure -->
-  <rect class="hub" x="20" y="166" width="960" height="304" rx="14"/>
-  <circle class="dot" cx="44" cy="191" r="4"/>
-  <text class="t" x="56" y="196">collie hub</text>
-  <text class="s" x="140" y="196">常开主力机 · 单 Go 二进制 + SQLite + 全内嵌纯 Web UI</text>
+  <rect x="372" y="248" width="296" height="150" rx="12" fill="#faf2f2" stroke="#e4c5c3" stroke-width="1"/>
+  <rect x="390" y="264" width="90" height="21" rx="10.5" fill="#f3e2e1"/>
+  <text x="435" y="278.5" font-size="11" font-weight="620" fill="#8c2f29" text-anchor="middle">02 出站守门</text>
+  <text x="390" y="308" font-size="14" font-weight="640" fill="#111111">异步 Worker 与出站 DLP</text>
+  <text x="390" y="332" font-size="12" fill="#4f4f49">跨机并行 herdr 窗格（--machine auto）</text>
+  <text x="390" y="353" font-size="12" fill="#4f4f49">统一 DLP 阻断本地密钥、令牌与私钥</text>
+  <text x="390" y="374" font-size="12" fill="#4f4f49">--oneshot 完工休眠 · 卡点自动自愈</text>
 
-  <!-- Left column: Workspace UI -->
-  <rect class="inner" x="38" y="212" width="268" height="240" rx="10"/>
-  <text class="t2" x="54" y="239">协作工作台（单主对话）</text>
-  <text class="s" x="54" y="266">小本本单行话题 + 右侧浮卡话题抽屉</text>
-  <text class="s" x="54" y="292">轻斜 # 行内引用跳楼 + 居中返回原位</text>
-  <text class="s" x="54" y="318">拍板卡 1px 回复摘要 + 1px 外部引用条</text>
-  <text class="s" x="54" y="344">搜索直出「我最近发过的」个人时间线</text>
-  <text class="s" x="54" y="370">好狗友纯双人视角 · 插件只读消息动作</text>
-  <line x1="54" y1="408" x2="290" y2="408" stroke="#e2e2dd" stroke-width="1"/>
-  <text class="m" x="54" y="432">每台设备独立可撤销令牌 · 100% 自托管</text>
+  <rect x="716" y="248" width="296" height="150" rx="12" fill="#f1f7f3" stroke="#c3decb" stroke-width="1"/>
+  <rect x="734" y="264" width="90" height="21" rx="10.5" fill="#e2f1e8"/>
+  <text x="779" y="278.5" font-size="11" font-weight="620" fill="#1a5c3b" text-anchor="middle">03 审批落盘</text>
+  <text x="734" y="308" font-size="14" font-weight="640" fill="#111111">小本本、审批与 Dream</text>
+  <text x="734" y="332" font-size="12" fill="#4f4f49">会话绑定两阶段租约，防重放防越权</text>
+  <text x="734" y="353" font-size="12" fill="#4f4f49">同渠道卡片回调确认，关闭跨渠道盲审</text>
+  <text x="734" y="374" font-size="12" fill="#4f4f49">隐藏 Git 记忆快照 + SHA-256 校验备份</text>
 
-  <!-- Center column: Super Agent Core -->
-  <rect class="core" x="322" y="212" width="388" height="240" rx="10"/>
-  <text class="t2" x="340" y="239">Collie · Super Agent 核心</text>
+  <path d="M 324 323 C 338 314, 356 314, 369 323" fill="none" stroke="#6d6d66" stroke-width="1.4" marker-end="url(#arr)"/>
+  <text x="347" y="307" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="10.5" fill="#6d6d66" text-anchor="middle">spawn</text>
 
-  <rect class="inner" x="340" y="255" width="108" height="54" rx="8"/>
-  <text class="t2" x="352" y="278">收件箱</text>
-  <text class="m" x="352" y="297">路由策略 · 去重</text>
+  <path d="M 668 323 C 682 314, 700 314, 713 323" fill="none" stroke="#6d6d66" stroke-width="1.4" marker-end="url(#arr)"/>
+  <text x="691" y="307" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="10.5" fill="#6d6d66" text-anchor="middle">report</text>
 
-  <rect class="inner" x="462" y="255" width="108" height="54" rx="8"/>
-  <text class="t2" x="474" y="278">Router</text>
-  <text class="m" x="474" y="297">多引擎 · 3 行结论</text>
+  <path d="M 864 398 C 864 438, 790 438, 520 438 C 250 438, 176 438, 176 401" fill="none" stroke="#488e68" stroke-width="1.45" stroke-dasharray="5 4" marker-end="url(#arr-g)"/>
+  <rect x="318" y="425" width="404" height="24" rx="12" fill="#f1f7f3" stroke="#c3decb" stroke-width="1"/>
+  <text x="520" y="441" font-size="11.2" font-weight="550" fill="#1a5c3b" text-anchor="middle">人工显式确认 · Decided &gt; Open &gt; Active 交接 · 下一轮安全续跑</text>
 
-  <rect class="inner" x="584" y="255" width="108" height="54" rx="8"/>
-  <text class="t2" x="596" y="278">Worker × N</text>
-  <text class="m" x="596" y="297">跨机并行执行</text>
-
-  <path class="ac" d="M448,282 H460"/>
-  <path class="ac" d="M570,282 H582"/>
-  <path class="ac" d="M638,309 V330 H394 V311"/>
-  <text class="m" x="516" y="348" text-anchor="middle">collie report：结果与卡点自动回流，遇错先自愈</text>
-  <line x1="340" y1="364" x2="692" y2="364" stroke="#e2e2dd" stroke-width="1"/>
-  <text class="s" x="340" y="387">Router / Worker 均支持 7 种 CLI 与本地 ACP / TUI 插件</text>
-  <text class="s" x="340" y="411">SQLite 持久化状态 + ~/.collie/router/memory/ 长期记忆</text>
-  <text class="s" x="340" y="435">夜间静默整理（dream）· 内置巡检定时器 · 额度监控</text>
-
-  <!-- Right column: herdr + Plugin Runtime -->
-  <rect class="inner" x="726" y="212" width="236" height="240" rx="10"/>
-  <text class="t2" x="742" y="239">herdr + 插件运行时</text>
-  <text class="s" x="742" y="262">常驻终端窗格，关掉网页继续运行</text>
-
-  <rect class="chip" x="742" y="276" width="98" height="28" rx="6"/>
-  <text class="k" x="791" y="294" text-anchor="middle">claude</text>
-  <rect class="chip" x="848" y="276" width="98" height="28" rx="6"/>
-  <text class="k" x="897" y="294" text-anchor="middle">codex</text>
-
-  <rect class="chip" x="742" y="312" width="98" height="28" rx="6"/>
-  <text class="k" x="791" y="330" text-anchor="middle">antigravity</text>
-  <rect class="chip" x="848" y="312" width="98" height="28" rx="6"/>
-  <text class="k" x="897" y="330" text-anchor="middle">cursor</text>
-
-  <rect class="chip" x="742" y="348" width="98" height="28" rx="6"/>
-  <text class="k" x="791" y="366" text-anchor="middle">pi · omp</text>
-  <rect class="chip" x="848" y="348" width="98" height="28" rx="6"/>
-  <text class="k" x="897" y="366" text-anchor="middle">ACP · TUI</text>
-
-  <line x1="742" y1="392" x2="946" y2="392" stroke="#e2e2dd" stroke-width="1"/>
-  <text class="m" x="742" y="414">本地服务 / 代码托管插件（回环代理）</text>
-  <text class="m" x="742" y="436">发现并一键接管 iTerm / VS Code / 桌面端</text>
-
-  <!-- Node -> Hub yamux tunnels -->
-  <path class="a" d="M182,526 V474"/>
-  <path class="a" d="M506,526 V474"/>
-  <path class="a" d="M824,526 V474"/>
-  <rect class="bg" x="236" y="492" width="540" height="20" rx="4"/>
-  <text class="m" x="506" y="506" text-anchor="middle">出站 yamux 多路复用隧道：零开放端口、不配 SSH，原生支持 IPv4 与纯 IPv6 双栈</text>
-
-  <!-- Bottom row: Nodes -->
-  <rect class="box" x="32" y="530" width="300" height="96" rx="10"/>
-  <text class="t" x="50" y="558">你的 Mac</text>
-  <text class="k" x="50" y="582">collie node + herdr</text>
-  <text class="s" x="50" y="606">穿透 NAT 自动重连 · 本机 :17788 独立 Dock App</text>
-
-  <rect class="box" x="350" y="530" width="312" height="96" rx="10"/>
-  <text class="t" x="368" y="558">Linux / WSL2 开发机</text>
-  <text class="k" x="368" y="582">collie node + herdr</text>
-  <text class="s" x="368" y="606">按机发现 ~/.collie/agents/*.json 与原生会话</text>
-
-  <rect class="box" x="680" y="530" width="288" height="96" rx="10"/>
-  <text class="t" x="698" y="558">云主机 / 服务器</text>
-  <text class="k" x="698" y="582">collie node + herdr</text>
-  <text class="s" x="698" y="606">collie update --all 滚动升级，不打断在跑任务</text>
+  <text x="520" y="481" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="11.2" fill="#6d6d66" text-anchor="middle">[ 控制面: 单主对话 Hub  ·  互联面: 出站 yamux 节点  ·  信任面: 统一 DLP 与会话审批 ]</text>
 </svg>
