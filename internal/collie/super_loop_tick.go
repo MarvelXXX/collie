@@ -268,13 +268,16 @@ func (sp *Super) tickRouter(parent context.Context) bool {
 	}
 	routerStale := sp.detectRouterStaleWorking(ctx, live, now)
 	if !sp.verifyRouterPendingAck(ctx, live, routerStale, now) {
+		settleDeferred := false
 		if a, ok := live[routerName]; ok && routerAtIdleBoundary(a.Status, routerStale) {
-			sp.routerSettled(ctx, a.Pane)
-			if len(plan.deliveries[routerName]) > 0 && !sp.handingOver() && !sp.dreaming() && !sp.isHubUpdating() {
+			settleDeferred = sp.routerSettledDeferred(ctx, a.Pane)
+			if !settleDeferred && len(plan.deliveries[routerName]) > 0 && !sp.handingOver() && !sp.dreaming() && !sp.isHubUpdating() {
 				sp.refreshRouterUsage(ctx, a, now)
 			}
 		}
-		sp.dispatchRouterTick(parent, ctx, live, plan.deliveries[routerName], routerStale, now)
+		if !settleDeferred {
+			sp.dispatchRouterTick(parent, ctx, live, plan.deliveries[routerName], routerStale, now)
+		}
 	}
 	sp.finalizeRouterTick(ctx, live, &plan, routerStale, now)
 	return herdrRecovered

@@ -350,6 +350,11 @@ func (sp *Super) closeStaleRouterWorkspaces(ctx context.Context) {
 }
 
 func (sp *Super) RestartRouter(ctx context.Context) error {
+	sp.mu.Lock()
+	sp.routerLastModelColdRestartAt = time.Time{}
+	sp.routerModelColdRestartKey = ""
+	sp.routerModelColdRestartIDs = nil
+	sp.mu.Unlock()
 	return sp.restartRouter(ctx, false)
 }
 

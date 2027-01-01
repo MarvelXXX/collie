@@ -63,6 +63,19 @@ const routerErrChromePrefix = `[\s●⏺✦•○❯›>│┃|├└╰⎿╭�
 // configuration failures that cannot self-heal via retries.
 const modelConfigErrPattern = `(?:plan\s+)?model\s+not\s+specified\b|you\s+must\s+specify\s+a\s+valid\s+model\b|invalid\s+model\s+selection\b|failed\s+to\s+construct\s+executor[^\n]{0,80}(?:(?:invalid|unknown|unsupported|missing|unspecified|cannot\s+resolve|not\s+(?:found|specified|configured))\b[^\n]{0,30}\bmodel\b|\bmodel\b[^\n]{0,30}(?:not\s+(?:found|specified|supported|available|configured)|invalid|unknown|unsupported)\b|\bmodel\s+(?:is\s+)?required\b)`
 
+// modelNotFoundErrPattern matches catalog-lookup failures with strict word
+// boundaries so unrelated phrases like "unknown modeless option" never match.
+const modelNotFoundErrPattern = `\b(?:unknown\s+model|model\s+not\s+found)\b`
+
+// modelNotFoundLinePattern restricts unprefixed lines to unambiguous lookup
+// errors so ordinary prose like "Unknown model behavior is documented below."
+// never matches.
+const modelNotFoundLinePattern = `\b(?:unknown\s+model(?:\s+key\b|\s*[:=])|model\s+not\s+found\b)`
+
+// routerModelNotFoundLineRe matches bare or lightly prefixed CLI error lines
+// (including extra whitespace after Error) without matching arbitrary prose.
+var routerModelNotFoundLineRe = regexp.MustCompile(`(?i)^(?:(?:error|agent\s+executor\s+error|executor\s+error)\s*[:：]?\s+` + modelNotFoundErrPattern + `|failed\s+to\s+construct\s+executor\s*[:：]?\s+[^\n]{0,80}` + modelNotFoundErrPattern + `|` + modelNotFoundLinePattern + `)`)
+
 // agentHardNonQuotaErrPattern matches explicit CLI/API/auth/region/gRPC/HTTP
 // crash markers that are unambiguous errors regardless of surrounding quota
 // discussion phrasing.
@@ -128,7 +141,7 @@ func isAgentErrLine(line string) bool {
 	body := trimWorkerErrorLine(l)
 	if agentHardNonQuotaErrRe.MatchString(body) || cliAuthUnindentedErrCodeRe.MatchString(body) ||
 		agentErrPrefixRe.MatchString(l) || matchCLIAuthBannerLine(l) != "" ||
-		isContentBlockErrorBanner(body) {
+		routerModelNotFoundLineRe.MatchString(body) || isContentBlockErrorBanner(body) {
 		return true
 	}
 	if !agentQuotaErrRe.MatchString(l) {
@@ -164,7 +177,7 @@ func isRouterNormalAssistantLine(trimmed string) bool {
 	}
 	if agentHardNonQuotaErrRe.MatchString(body) || cliAuthUnindentedErrCodeRe.MatchString(body) ||
 		agentErrPrefixRe.MatchString(body) || matchCLIAuthBannerLine(trimmed) != "" ||
-		isContentBlockErrorBanner(body) {
+		routerModelNotFoundLineRe.MatchString(body) || isContentBlockErrorBanner(body) {
 		return false
 	}
 	if (workerSummaryLeadRe.MatchString(body) || routerAssistantFatalLeadRe.MatchString(body)) &&
@@ -265,7 +278,8 @@ func routerScreenErrorWithBoundary(lines []string, boundary collieInputBoundary)
 			}
 			if isRouterPromptChromeLine(next) || isToolCallHeaderLine(next) || isToolOutputLine(next) ||
 				hasExplicitErrorPrefix(next) || strings.HasPrefix(next, "⎿") ||
-				agentHardNonQuotaErrRe.MatchString(next) || agentErrPrefixRe.MatchString(next) {
+				agentHardNonQuotaErrRe.MatchString(next) || agentErrPrefixRe.MatchString(next) ||
+				routerModelNotFoundLineRe.MatchString(next) {
 				break
 			}
 			tailStart = j + 1

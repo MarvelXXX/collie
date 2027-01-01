@@ -3068,12 +3068,13 @@ const (
 	routerUnflushedReasonIdleCold        = "idle_cold_cache"
 	routerUnflushedReasonQuotaSwitch     = "quota_switch"
 	routerUnflushedReasonContextOverflow = "context_overflow"
+	routerUnflushedReasonModelRestart    = "model_restart"
 	routerUnflushedReasonRefusalSwitch   = "refusal_switch"
 	routerUnflushedReasonFailureSwitch   = "failure_switch"
 )
 
 func (p *routerUnflushedPrev) usesTranscriptTail() bool {
-	return p != nil && (p.Reason == routerUnflushedReasonQuotaSwitch || p.Reason == routerUnflushedReasonContextOverflow || p.Reason == routerUnflushedReasonFailureSwitch)
+	return p != nil && (p.Reason == routerUnflushedReasonQuotaSwitch || p.Reason == routerUnflushedReasonContextOverflow || p.Reason == routerUnflushedReasonModelRestart || p.Reason == routerUnflushedReasonFailureSwitch)
 }
 
 // routerUnflushedPrev records a previous router session replaced without a
@@ -3116,7 +3117,7 @@ func (p *routerUnflushedPrev) startNoteWithExcerpt(memPrefix string, hasExcerpt 
 	} else if p.Kind != "" {
 		refs = append(refs, "kind "+p.Kind)
 	}
-	if p.Reason == routerUnflushedReasonQuotaSwitch || p.Reason == routerUnflushedReasonContextOverflow || p.Reason == routerUnflushedReasonRefusalSwitch {
+	if p.Reason == routerUnflushedReasonQuotaSwitch || p.Reason == routerUnflushedReasonContextOverflow || p.Reason == routerUnflushedReasonModelRestart || p.Reason == routerUnflushedReasonRefusalSwitch {
 		if len(refs) == 0 && !hasExcerpt {
 			return ""
 		}
@@ -3124,6 +3125,8 @@ func (p *routerUnflushedPrev) startNoteWithExcerpt(memPrefix string, hasExcerpt 
 		switch p.Reason {
 		case routerUnflushedReasonContextOverflow:
 			cause = "hit the context length limit and cold-switched without a memory handover"
+		case routerUnflushedReasonModelRestart:
+			cause = "hit a model lookup error and cold-restarted without a memory handover"
 		case routerUnflushedReasonRefusalSwitch:
 			cause = "stopped by an upstream safety classifier and cold-switched to a clean session without a memory handover"
 		}

@@ -343,7 +343,7 @@ func classifyRouterErrorCode(detail string) string {
 	}
 	switch {
 	case has("executable file not found", "command not found", "no such file or directory",
-		"enoent", "not installed", "isn't installed", "is not installed",
+		"enoent", "not installed", "not_installed", "isn't installed", "is not installed",
 		"没装", "未安装", "没有安装", "找不到命令", "无法找到该命令"):
 		return "not_installed"
 	case isHardBudgetOr402Error(detail) || isQuotaExhaustedError(detail):
@@ -362,8 +362,8 @@ func classifyRouterErrorCode(detail string) string {
 	case isCLIAuthNotSignedIn(detail) || has("unauthorized", "unauthenticated", "invalid api key", "invalid apikey",
 		"api key", "apikey", "credential", "credentials", "not logged in", "not signed in",
 		"please log in", "please login", "log in", "login", "sign in", "auth token",
-		"token expired", "token has expired", "reauth", "authentication", "auth failed",
-		"401", "403", "permission denied",
+		"token expired", "token has expired", "reauth", "authentication", "auth failed", "auth_unavailable",
+		"401", "403", "permission denied", "permission_denied",
 		"登录", "登陆", "未登录", "凭据", "凭证", "认证", "授权", "过期", "失效", "重新登录"):
 		return "auth"
 	case has("quota", "insufficient balance", "balance", "billing", "payment", "credit",

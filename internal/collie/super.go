@@ -333,6 +333,9 @@ type dreamHandover struct {
 	lastHandoverSessionLoaded     bool                 // true once last_handover_session KV has been loaded from SQLite
 	routerLastSoftPreRotateAt     time.Time            // cooldown timestamp preventing high-frequency soft idle pre-rotations
 	routerLastContextColdSwitchAt time.Time            // anti-loop cooldown timestamp for automatic context_length_exceeded cold-switch rescue
+	routerLastModelColdRestartAt  time.Time            // anti-loop cooldown timestamp for automatic model-not-found cold-restart rescue
+	routerModelColdRestartKey     string               // canonical target key (kind|model) for routerLastModelColdRestartAt
+	routerModelColdRestartIDs     map[string]bool      // trigger IDs already replayed once by automatic model-not-found cold restart
 	activeHandoverLoaded          bool                 // true once active_handover presence in SQLite is synced in memory
 	activeHandoverPresent         bool                 // true while an active_handover marker may exist in SQLite
 	activeHandoverGen             uint64               // monotonic mutation counter for active_handover KV writes
