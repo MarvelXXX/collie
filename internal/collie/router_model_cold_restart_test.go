@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -931,6 +932,179 @@ func TestRouterModelNotFoundAllChatRepliedWithUnfinishedNonChatTriggers(t *testi
 			t.Fatalf("tick 2 must deliver queued new chat: prompts=%d sNew=%q", prompts2, sNew2)
 		}
 	})
+
+	t.Run("sole chat replied via --re before NudgeRouter takes fast-path without restart or replay leak", func(t *testing.T) {
+		modelErrScreen := "Reply with `collie reply`.\nunknown model key MODEL_KEY: model not found\n❯ \n"
+		for _, preMarked := range []bool{true, false} {
+			name := "pre_handled"
+			if !preMarked {
+				name = "not_pre_handled"
+			}
+			t.Run(name, func(t *testing.T) {
+				sp, fake := newModelColdRestartTestSuper(t, modelErrScreen)
+				var readCalls atomic.Int32
+				fake.mu.Lock()
+				fake.onPaneRead = func() {
+					readCalls.Add(1)
+				}
+				fake.mu.Unlock()
+				now := time.Now().UTC().Truncate(time.Second)
+				sp.nowFn = func() time.Time { return now }
+
+				sp.mu.Lock()
+				u1 := sp.addEntryLocked("user", mainThread, "Sole chat answered via --re", "", "")
+				u1.At = now.Add(-40 * time.Second)
+				tChat := sp.ingestLocked("chat", mainThread, "you", u1.Text, "", "", u1.ID)
+				tChat.Status = "delivered"
+				tChat.Targets = nil
+				r1 := sp.addEntryLocked("collie", mainThread, "Replied explicitly.", "", "")
+				r1.Re = &Quote{Entry: u1.ID}
+				r1.At = now.Add(-30 * time.Second)
+				if preMarked {
+					sp.markRouterTriggersHandledLocked([]string{tChat.ID}, now.Add(-29*time.Second))
+				}
+				// NudgeRouter refreshed routerAskedAt past r1.At so hadAnyReply == false.
+				sp.routerAskedAt = time.Now().Add(-10 * time.Second)
+				sp.routerAskedChat = true
+				sp.routerTurnTriggers = []string{tChat.ID}
+				sp.routerTurnDeliverAfter = map[string]int64{tChat.ID: idNum(u1.ID)}
+				sp.routerTurnPane = "w-old:p1"
+				sp.routerTurnSession = "sess-old-1"
+				sp.mu.Unlock()
+
+				sp.routerSettled(ctx, "w-old:p1")
+				waitRouterLaunchDone(t, sp)
+
+				_, created, _, _, _ := fake.snapshot()
+				sp.mu.Lock()
+				hChat := sp.isRouterTriggerHandledLocked(tChat.ID)
+				sChat := tChat.Status
+				turnTrigs := slices.Clone(sp.routerTurnTriggers)
+				replayed := len(sp.routerModelColdRestartIDs)
+				rErr := sp.routerErr
+				sp.mu.Unlock()
+				if readCalls.Load() != 0 || len(created) != 0 || !hChat || sChat == "queued" || len(turnTrigs) != 0 || replayed != 0 || rErr != nil {
+					t.Fatalf("expected fast-path settlement without pane.read/restart/replay leak: reads=%d created=%v handled=%v status=%q turnTrigs=%v replayed=%d err=%+v",
+						readCalls.Load(), created, hChat, sChat, turnTrigs, replayed, rErr)
+				}
+			})
+		}
+	})
+
+	t.Run("chat replied via --re before NudgeRouter with unfinished non-chat excludes chat from remainingIDs and replay dedupe", func(t *testing.T) {
+		modelErrScreen := "Reply with `collie reply`.\nunknown model key MODEL_KEY: model not found\n❯ \n"
+		for _, preMarked := range []bool{true, false} {
+			name := "pre_handled"
+			if !preMarked {
+				name = "not_pre_handled"
+			}
+			t.Run(name, func(t *testing.T) {
+				sp, fake := newModelColdRestartTestSuper(t, modelErrScreen)
+				now := time.Now().UTC().Truncate(time.Second)
+				sp.nowFn = func() time.Time { return now }
+
+				sp.mu.Lock()
+				u1 := sp.addEntryLocked("user", mainThread, "Chat replied via --re", "", "")
+				u1.At = now.Add(-40 * time.Second)
+				tChat := sp.ingestLocked("chat", mainThread, "you", u1.Text, "", "", u1.ID)
+				tChat.Status = "delivered"
+				tChat.Targets = nil
+				tTimer := sp.ingestLocked("timer", mainThread, "m-re-rem", "Remaining timer", "", "", "m-re-rem")
+				tTimer.Status = "delivered"
+				tTimer.Targets = nil
+				sp.st.Timers = []*Timer{{ID: "m-re-rem", Runs: []TimerRun{{TriggerID: tTimer.ID, FiredAt: now.Add(-35 * time.Second), Status: timerRunStatusRunning}}}}
+				tWorker := sp.ingestLocked("worker", mainThread, "wk-re-rem", "Remaining worker", "", "", "wk-re-rem")
+				tWorker.Status = "delivered"
+				tWorker.Targets = nil
+				r1 := sp.addEntryLocked("collie", mainThread, "Replied explicitly.", "", "")
+				r1.Re = &Quote{Entry: u1.ID}
+				r1.At = now.Add(-30 * time.Second)
+				if preMarked {
+					sp.markRouterTriggersHandledLocked([]string{tChat.ID}, now.Add(-29*time.Second))
+				}
+				// NudgeRouter refreshed routerAskedAt past r1.At so hadAnyReply == false.
+				sp.routerAskedAt = time.Now().Add(-10 * time.Second)
+				sp.routerAskedChat = true
+				sp.routerTurnTriggers = []string{tChat.ID, tTimer.ID, tWorker.ID}
+				sp.routerTurnDeliverAfter = map[string]int64{tChat.ID: idNum(u1.ID)}
+				sp.routerTurnPane = "w-old:p1"
+				sp.routerTurnSession = "sess-old-1"
+				sp.mu.Unlock()
+
+				sp.routerSettled(ctx, "w-old:p1")
+				waitRouterLaunchDone(t, sp)
+
+				_, created, _, _, _ := fake.snapshot()
+				sp.mu.Lock()
+				hChat := sp.isRouterTriggerHandledLocked(tChat.ID)
+				hTimer := sp.isRouterTriggerHandledLocked(tTimer.ID)
+				hWorker := sp.isRouterTriggerHandledLocked(tWorker.ID)
+				sChat, sTimer, sWorker := tChat.Status, tTimer.Status, tWorker.Status
+				runStatus := sp.st.Timers[0].Runs[0].Status
+				hasChatReplay := sp.routerModelColdRestartIDs[tChat.ID]
+				hasTimerReplay := sp.routerModelColdRestartIDs[tTimer.ID]
+				hasWorkerReplay := sp.routerModelColdRestartIDs[tWorker.ID]
+				sp.mu.Unlock()
+
+				if len(created) != 1 || !hChat || sChat == "queued" {
+					t.Fatalf("expected 1 restart keeping --re chat handled: created=%v handled=%v status=%q", created, hChat, sChat)
+				}
+				if hTimer || sTimer != "queued" || runStatus != timerRunStatusRunning || hWorker || sWorker != "queued" {
+					t.Fatalf("unfinished non-chat must remain queued: hTimer=%v sTimer=%q run=%q hWorker=%v sWorker=%q",
+						hTimer, sTimer, runStatus, hWorker, sWorker)
+				}
+				if hasChatReplay || !hasTimerReplay || !hasWorkerReplay {
+					t.Fatalf("replay dedupe leaked or dropped IDs: chat=%v timer=%v worker=%v",
+						hasChatReplay, hasTimerReplay, hasWorkerReplay)
+				}
+			})
+		}
+	})
+
+	t.Run("chat replied via --re before NudgeRouter with unanswered chat excludes answered chat from replay dedupe", func(t *testing.T) {
+		modelErrScreen := "Reply with `collie reply`.\nunknown model key MODEL_KEY: model not found\n❯ \n"
+		sp, fake := newModelColdRestartTestSuper(t, modelErrScreen)
+		now := time.Now().UTC().Truncate(time.Second)
+		sp.nowFn = func() time.Time { return now }
+
+		sp.mu.Lock()
+		u1 := sp.addEntryLocked("user", mainThread, "First chat answered via --re", "", "")
+		u1.At = now.Add(-40 * time.Second)
+		u2 := sp.addEntryLocked("user", mainThread, "Second chat unanswered", "", "")
+		u2.At = now.Add(-38 * time.Second)
+		t1 := sp.ingestLocked("chat", mainThread, "you", u1.Text, "", "", u1.ID)
+		t1.Status = "delivered"
+		t1.Targets = nil
+		t2 := sp.ingestLocked("chat", mainThread, "you", u2.Text, "", "", u2.ID)
+		t2.Status = "delivered"
+		t2.Targets = nil
+		r1 := sp.addEntryLocked("collie", mainThread, "Answered first chat.", "", "")
+		r1.Re = &Quote{Entry: u1.ID}
+		r1.At = now.Add(-30 * time.Second)
+		sp.markRouterTriggersHandledLocked([]string{t1.ID}, now.Add(-29*time.Second))
+		sp.routerAskedAt = time.Now().Add(-10 * time.Second)
+		sp.routerAskedChat = true
+		sp.routerTurnTriggers = []string{t1.ID, t2.ID}
+		sp.routerTurnDeliverAfter = map[string]int64{t1.ID: idNum(u2.ID), t2.ID: idNum(u2.ID)}
+		sp.routerTurnPane = "w-old:p1"
+		sp.routerTurnSession = "sess-old-1"
+		sp.mu.Unlock()
+
+		sp.routerSettled(ctx, "w-old:p1")
+		waitRouterLaunchDone(t, sp)
+
+		_, created, _, _, _ := fake.snapshot()
+		sp.mu.Lock()
+		h1, s1 := sp.isRouterTriggerHandledLocked(t1.ID), t1.Status
+		h2, s2 := sp.isRouterTriggerHandledLocked(t2.ID), t2.Status
+		has1 := sp.routerModelColdRestartIDs[t1.ID]
+		has2 := sp.routerModelColdRestartIDs[t2.ID]
+		sp.mu.Unlock()
+		if len(created) != 1 || !h1 || s1 == "queued" || h2 || s2 != "queued" || has1 || !has2 {
+			t.Fatalf("partial --re chat before NudgeRouter wrong: created=%v t1=(h=%v,s=%q,rep=%v) t2=(h=%v,s=%q,rep=%v)",
+				created, h1, s1, has1, h2, s2, has2)
+		}
+	})
 }
 
 func TestRouterModelNotFoundPartialReplyPreservesChatAndTimer(t *testing.T) {
@@ -1103,6 +1277,89 @@ func TestRouterModelNotFoundBlocksConcurrentRequestHandover(t *testing.T) {
 	if handled || missed || status != "queued" || h != nil || overlap != 0 {
 		t.Fatalf("trigger or barrier corrupted: handled=%v missed=%v status=%q handover=%+v overlap=%d",
 			handled, missed, status, h, overlap)
+	}
+}
+
+func TestRouterSettledHoldsOwnOverlappedClosingBarrierWhenPreExistingHolderReleases(t *testing.T) {
+	ctx := context.Background()
+	modelErrScreen := "Reply with `collie reply`.\nfailed to construct executor: unknown model key MODEL_KEY: model not found\n❯ \n"
+	sp, fake := newModelColdRestartTestSuper(t, modelErrScreen)
+
+	enteredRead := make(chan struct{})
+	releaseRead := make(chan struct{})
+	var readBlocked atomic.Bool
+	fake.mu.Lock()
+	fake.onPaneRead = func() {
+		if readBlocked.CompareAndSwap(false, true) {
+			close(enteredRead)
+			<-releaseRead
+		}
+	}
+	fake.mu.Unlock()
+
+	now := time.Now().UTC().Truncate(time.Second)
+	sp.nowFn = func() time.Time { return now }
+	sp.mu.Lock()
+	uChat := sp.addEntryLocked("user", mainThread, "Protected across barrier release", "", "")
+	uChat.At = now.Add(-16 * time.Second)
+	trig := sp.ingestLocked("chat", mainThread, "you", uChat.Text, "", "", uChat.ID)
+	trig.Status = "delivered"
+	trig.Targets = nil
+	sp.routerAskedAt = time.Now().Add(-15 * time.Second)
+	sp.routerAskedChat = true
+	sp.routerTurnTriggers = []string{trig.ID}
+	sp.routerTurnPane = "w-old:p1"
+	sp.routerTurnSession = "sess-old-1"
+	// Simulate another caller already holding the overlapped-closing barrier.
+	sp.routerOverlappedClosings = 1
+	sp.mu.Unlock()
+
+	settleDone := make(chan struct{})
+	go func() {
+		defer close(settleDone)
+		sp.routerSettled(ctx, "w-old:p1")
+	}()
+
+	select {
+	case <-enteredRead:
+	case <-time.After(5 * time.Second):
+		close(releaseRead)
+		<-settleDone
+		t.Fatal("routerSettled did not enter pane.read")
+	}
+
+	sp.mu.Lock()
+	overlapBoth := sp.routerOverlappedClosings
+	// Release the pre-existing holder while routerSettled is blocked in pane.read.
+	sp.routerOverlappedClosings--
+	overlapAfterOtherRelease := sp.routerOverlappedClosings
+	sp.mu.Unlock()
+
+	if overlapBoth != 2 || overlapAfterOtherRelease != 1 {
+		close(releaseRead)
+		<-settleDone
+		t.Fatalf("refcount gap: overlapBoth=%d (want 2), overlapAfterOtherRelease=%d (want 1)",
+			overlapBoth, overlapAfterOtherRelease)
+	}
+	if _, err := sp.RequestHandover(ctx); err != ErrHandoverRouterBusy {
+		close(releaseRead)
+		<-settleDone
+		t.Fatalf("RequestHandover during pane.read after other holder released = %v, want %v", err, ErrHandoverRouterBusy)
+	}
+
+	close(releaseRead)
+	<-settleDone
+	waitRouterLaunchDone(t, sp)
+
+	closed, created, _, prompts, _ := fake.snapshot()
+	sp.mu.Lock()
+	handled := sp.isRouterTriggerHandledLocked(trig.ID)
+	status := trig.Status
+	overlapFinal := sp.routerOverlappedClosings
+	sp.mu.Unlock()
+	if !slices.Contains(closed, "w-old") || len(created) != 1 || prompts != 0 || handled || status != "queued" || overlapFinal != 0 {
+		t.Fatalf("unexpected post-settlement state: closed=%v created=%v prompts=%d handled=%v status=%q overlap=%d",
+			closed, created, prompts, handled, status, overlapFinal)
 	}
 }
 
@@ -1354,9 +1611,14 @@ func TestRouterModelNotFoundGuardsAndConcurrentCooldown(t *testing.T) {
 			sp.mu.Lock()
 			lastAt := sp.routerLastModelColdRestartAt
 			rErr := sp.routerErr
+			overlapAfter := sp.routerOverlappedClosings
 			sp.routerLaunching = false
 			sp.routerOverlappedClosings = 0
 			sp.mu.Unlock()
+
+			if tc.name == "overlappedClosing" && overlapAfter != 1 {
+				t.Fatalf("overlappedClosing barrier refcount drifted: got %d, want 1", overlapAfter)
+			}
 
 			closed, created, _, _, _ := fake.snapshot()
 			if len(closed) != 0 || len(created) != 0 || !lastAt.IsZero() || rErr == nil {
@@ -1378,7 +1640,7 @@ func TestRouterModelNotFoundGuardsAndConcurrentCooldown(t *testing.T) {
 			go func(idx int) {
 				defer wg.Done()
 				<-start
-				results[idx] = sp.tryAutoColdRestartOnModelNotFound(ctx, "w-old:p1", "unknown model key MODEL_KEY: model not found", nil)
+				results[idx] = sp.tryAutoColdRestartOnModelNotFound(ctx, "w-old:p1", "unknown model key MODEL_KEY: model not found", nil, false)
 			}(i)
 		}
 		close(start)

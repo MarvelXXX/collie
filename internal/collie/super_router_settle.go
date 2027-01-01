@@ -58,12 +58,12 @@ func (sp *Super) routerSettledDeferred(ctx context.Context, pane string) bool {
 	}
 	sp.hubDeliveries++
 	defer sp.finishHubDelivery()
-	barrierAcquired := false
+	ownBarrier := false
 	defer func() {
-		if !barrierAcquired {
+		if !ownBarrier {
 			return
 		}
-		barrierAcquired = false
+		ownBarrier = false
 		sp.mu.Lock()
 		if sp.routerOverlappedClosings > 0 {
 			sp.routerOverlappedClosings--
@@ -101,7 +101,7 @@ func (sp *Super) routerSettledDeferred(ctx context.Context, pane string) bool {
 	sp.routerAskedAt = time.Time{}
 	sp.routerAskedChat = false
 	sp.routerRestoredTurn = nil
-	if (hadAnyReply || len(settledNonChatIDs) > 0) && len(unansweredIDs) == 0 && !hasUnsettledNonChat {
+	if (hadAnyReply || len(answeredIDs) > 0 || len(settledNonChatIDs) > 0) && len(unansweredIDs) == 0 && !hasUnsettledNonChat {
 		now := sp.now()
 		sp.markRouterTriggersHandledLocked(turnTriggers, now)
 		sp.settleRunningTimerTriggersLocked(turnTriggers, timerRunStatusSilent, "", now)
@@ -124,9 +124,7 @@ func (sp *Super) routerSettledDeferred(ctx context.Context, pane string) bool {
 		return false
 	}
 	handledPartial := slices.Clone(settledNonChatIDs)
-	if hadAnyReply {
-		handledPartial = append(handledPartial, answeredIDs...)
-	}
+	handledPartial = append(handledPartial, answeredIDs...)
 	settledSet := make(map[string]bool, len(handledPartial))
 	for _, id := range handledPartial {
 		settledSet[id] = true
@@ -142,14 +140,14 @@ func (sp *Super) routerSettledDeferred(ctx context.Context, pane string) bool {
 		sp.routerTurnTriggers = append([]string(nil), remainingIDs...)
 		// Leave the checkpoint intact until the remaining messages have an
 		// outcome. Screen reads and retry backoff can cross a Hub restart.
+	} else if len(remainingIDs) != len(turnTriggers) {
+		sp.routerTurnTriggers = append([]string(nil), remainingIDs...)
 	}
-	// Acquire the refcounted single-writer barrier before unlocking for
-	// pane.read so a concurrent RequestHandover cannot swallow unsettled
-	// triggers while this turn is being settled.
-	if sp.routerOverlappedClosings == 0 {
-		sp.routerOverlappedClosings++
-		barrierAcquired = true
-	}
+	// Unconditionally acquire our own refcount on the single-writer barrier
+	// before unlocking for pane.read so another holder releasing concurrently
+	// cannot drop the count to 0 while this settlement is still in flight.
+	sp.routerOverlappedClosings++
+	ownBarrier = true
 	sp.mu.Unlock()
 
 	rr, err := sp.s.herdr.Read(ctx, pane, "recent_unwrapped", "text", 60)
@@ -278,30 +276,13 @@ func (sp *Super) routerSettledDeferred(ctx context.Context, pane string) bool {
 		// degrade cleanly to the permanent error notice instead of restarting
 		// forever.
 		if class == routerErrPermanent {
-			coldTriggers := turnTriggers
-			if hadAnyReply || len(settledNonChatIDs) > 0 {
-				coldTriggers = remainingIDs
-			}
+			coldTriggers := remainingIDs
 			if routerContextErrRe.MatchString(msg) {
-				if sp.tryAutoColdRestart(
-					ctx, pane, msg, coldTriggers,
-					routerUnflushedReasonContextOverflow,
-					routerContextOverflowCooldown,
-					"Collie · 上下文超限冷切前的会话",
-					"Collie 当前会话上下文超出模型限制，已自动零整理冷切至新会话并继续处理刚才的消息",
-					barrierAcquired,
-				) {
+				if sp.tryAutoColdSwitchOnContextOverflow(ctx, pane, msg, coldTriggers, ownBarrier) {
 					return false
 				}
 			} else if routerModelNotFoundErrRe.MatchString(msg) && (errCode == "unknown" || errCode == "launch_failed") {
-				if sp.tryAutoColdRestart(
-					ctx, pane, msg, coldTriggers,
-					routerUnflushedReasonModelRestart,
-					routerModelNotFoundCooldown,
-					"Collie · 模型目录异常冷重启前的会话",
-					"Collie 当前进程模型目录异常，正在尝试冷重启至新会话并继续处理刚才的消息",
-					barrierAcquired,
-				) {
+				if sp.tryAutoColdRestartOnModelNotFound(ctx, pane, msg, coldTriggers, ownBarrier) {
 					return false
 				}
 			}
@@ -569,14 +550,14 @@ const (
 // triggers, and overlapping old-close + fresh cold-start. Returns false (letting
 // routerSettled surface the permanent notice) when within the 2m anti-loop
 // cooldown or while paused/updating/handing-over/dreaming.
-func (sp *Super) tryAutoColdSwitchOnContextOverflow(ctx context.Context, pane, rawErr string, turnTriggers []string) bool {
+func (sp *Super) tryAutoColdSwitchOnContextOverflow(ctx context.Context, pane, rawErr string, turnTriggers []string, callerHoldsBarrier bool) bool {
 	return sp.tryAutoColdRestart(
 		ctx, pane, rawErr, turnTriggers,
 		routerUnflushedReasonContextOverflow,
 		routerContextOverflowCooldown,
 		"Collie · 上下文超限冷切前的会话",
 		"Collie 当前会话上下文超出模型限制，已自动零整理冷切至新会话并继续处理刚才的消息",
-		false,
+		callerHoldsBarrier,
 	)
 }
 
@@ -586,14 +567,14 @@ func (sp *Super) tryAutoColdSwitchOnContextOverflow(ctx context.Context, pane, r
 // restart path. Its independent 2m anti-loop cooldown ensures a genuinely
 // invalid model degrades immediately to the permanent error notice on the
 // restarted process instead of looping.
-func (sp *Super) tryAutoColdRestartOnModelNotFound(ctx context.Context, pane, rawErr string, turnTriggers []string) bool {
+func (sp *Super) tryAutoColdRestartOnModelNotFound(ctx context.Context, pane, rawErr string, turnTriggers []string, callerHoldsBarrier bool) bool {
 	return sp.tryAutoColdRestart(
 		ctx, pane, rawErr, turnTriggers,
 		routerUnflushedReasonModelRestart,
 		routerModelNotFoundCooldown,
 		"Collie · 模型目录异常冷重启前的会话",
 		"Collie 当前进程模型目录异常，正在尝试冷重启至新会话并继续处理刚才的消息",
-		false,
+		callerHoldsBarrier,
 	)
 }
 
@@ -606,7 +587,11 @@ func (sp *Super) tryAutoColdRestart(ctx context.Context, pane, rawErr string, tu
 		now = time.Now()
 	}
 	sp.mu.Lock()
-	if sp.st.Settings.Paused || sp.isHubUpdatingLocked() || sp.handoverBusyLocked() || sp.dream != nil || sp.routerLaunching || (!callerHoldsBarrier && sp.routerOverlappedClosings > 0) {
+	otherBarrier := sp.routerOverlappedClosings > 0
+	if callerHoldsBarrier {
+		otherBarrier = sp.routerOverlappedClosings > 1
+	}
+	if sp.st.Settings.Paused || sp.isHubUpdatingLocked() || sp.handoverBusyLocked() || sp.dream != nil || sp.routerLaunching || otherBarrier {
 		sp.mu.Unlock()
 		return false
 	}
